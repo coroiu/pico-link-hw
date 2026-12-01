@@ -16,3 +16,6 @@ hardware/.drc_tmp/
 __pycache__/
 *.lck
 .fitwork/
+
+# Firmware build output
+firmware/build*/
