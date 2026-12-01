@@ -13,6 +13,8 @@ See the design doc for the full rationale:
 
 - `hardware/` — KiCad project: schematic, PCB, footprints, BOM/JLCPCB part numbers.
 - `enclosure/` — OpenSCAD source for the 3D-printed case.
+- `firmware/` — hardware validation test firmware for assembled boards
+  ([build, flash, recovery and tests](firmware/README.md)).
 - `docs/plans/` — design docs.
 - `.planning/`, `.research/` — decision records and research findings, kept
   separate from the ephemeral issue tracker (see `AGENTS.md`).
@@ -22,5 +24,7 @@ implementation pass — see the design doc's "Deliverables" section.
 
 ## Status
 
-No firmware lives in this repo — that's [coroiu/pico-link](https://github.com/coroiu/pico-link).
-This repo only tracks the physical design: PCB, BOM, enclosure.
+The product firmware does not live in this repo — that's
+[coroiu/pico-link](https://github.com/coroiu/pico-link). This repo tracks the
+physical design (PCB, BOM, enclosure) and, in `firmware/`, only a small test
+firmware for validating the hardware.

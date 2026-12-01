@@ -11,9 +11,12 @@ a USB-to-Bluetooth LDAC audio dongle with a screen. This repo replaces the
 project's two stacked off-the-shelf dev boards with one purpose-built board,
 designed for JLCPCB fab + assembly, plus a printed enclosure.
 
-**No firmware lives here.** That's the separate pico-link repo, assumed to
-sit next to this one (`../pico-link`). This repo only tracks the physical
-design: schematic, PCB, BOM, enclosure.
+**No product firmware lives here.** That's the separate pico-link repo,
+assumed to sit next to this one (`../pico-link`). This repo tracks the
+physical design (schematic, PCB, BOM, enclosure) plus one exception:
+[`firmware/`](firmware/README.md) holds a small hardware validation test
+firmware for checking assembled boards. Keep it to that; features belong in
+pico-link.
 
 Full design rationale: [`docs/plans/2026-11-13-custom-hardware-design.md`](docs/plans/2026-11-13-custom-hardware-design.md).
 Settled component/architecture decisions: `.planning/decisions/`.
@@ -57,11 +60,17 @@ Ezurio fallback doc, USB-C/antenna/FPC placement check).
 
 ## This repo has no build/test automation
 
-There's no `cargo build`, no CI, no code to compile. "Quality gates" here
-mean DRC/ERC in KiCad and dimension/fit checks in OpenSCAD — what's actually
-available for these differs by tool, and an agent should say plainly which
-checks it could and couldn't run rather than lumping both under one blanket
-disclaimer:
+There's no CI and there are no automated tests. "Quality gates" here mean
+DRC/ERC in KiCad, dimension/fit checks in OpenSCAD and, for `firmware/`, a
+clean build — what's actually available for these differs by tool, and an
+agent should say plainly which checks it could and couldn't run rather than
+lumping them under one blanket disclaimer:
+
+- **Firmware**: the pico-sdk build in
+  [`firmware/README.md`](firmware/README.md). After any change there, build it
+  and report errors and the warning count. A successful build says nothing
+  about hardware behaviour: claim that only for what was run on a board.
+  Flashing or rebooting a connected board is a physical action; ask the user.
 
 - **KiCad**: `kicad-cli` is installed on this machine and runs headlessly —
   no GUI needed. `kicad-cli sch erc --severity-all --exit-code-violations`
