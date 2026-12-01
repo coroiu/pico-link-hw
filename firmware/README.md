@@ -204,6 +204,9 @@ can be selected during boot and disturb the flash. By these figures the pin
 sits between about 0.9 V and 1.8 V until firmware runs, which is not a valid
 high. Whether this board is affected is unknown until it is tried.
 
+First rule out the knob: if the knob switch (GPIO28) is stuck low, both the
+flash and RAM builds go straight back to the bootloader.
+
 Signs: `picotool load -v` fails to verify, or the board returns as the `RP2350`
 drive instead of a serial port after loading. Then copy
 `pico_link_hwtest_ram.uf2` to the drive (or

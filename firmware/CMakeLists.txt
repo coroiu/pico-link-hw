@@ -67,6 +67,10 @@ function(add_hwtest target)
     pico_set_program_version(${target} "0.1")
     pico_set_program_description(${target} "Pico Link custom board hardware test")
 
+    # The boot ROM checks this hash and falls back to the USB bootloader
+    # instead of running a corrupted image.
+    pico_hash_binary(${target})
+
     pico_add_extra_outputs(${target})
 endfunction()
 
