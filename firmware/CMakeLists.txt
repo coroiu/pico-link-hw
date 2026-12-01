@@ -25,6 +25,7 @@ function(add_hwtest target)
         src/test_memory.c
         src/test_display.c
         src/test_input.c
+        src/test_bt_scan.c
         src/test_esp32.c
     )
 

@@ -55,7 +55,7 @@ static const char *const ACTIVITY_NAMES[ACT_COUNT] = {
     "idle menu",       "system info",    "flash test",   "PSRAM test",
     "ADC test",        "display test",   "input test",   "BOOTSEL button test",
     "ESP32 boot test", "ESP32 HCI test", "ESP32 bridge", "watchdog self-test",
-    "hard fault self-test",
+    "hard fault self-test", "Bluetooth scan",
 };
 
 static struct {
