@@ -161,7 +161,9 @@ like a common dev board, so esptool's default reset should work:
 esptool.py --port <port> chip_id          # harmless first check
 ```
 
-`U` puts the ESP32 into download mode first, for `--before no_reset`. Leave the
+`U` puts the ESP32 into download mode first, for `--before no_reset` (opening
+and closing the port also moves DTR/RTS, so if the ESP32 has left download mode
+by then, use `u` and the default reset). Leave the
 bridge by pressing the encoder knob, or by opening the port at 300 baud; the
 ESP32 is then reset into normal boot. `B` is passed through while bridging,
 but `picotool reboot -f -u` and the 1200 baud touch still work. If
@@ -194,7 +196,7 @@ but does not answer".
 
 ## If it will not boot from flash
 
-There is a known risk on this revision. U103's chip select (GPIO47) is pulled
+There is an untested risk on this revision (bead `pilink-6b0`). U103's chip select (GPIO47) is pulled
 up only by R105, **100 k**, while the RP2350 enables that pad's pull-down
 (36-113 k at 3.3 V, datasheet) out of reset. Raspberry Pi's hardware design
 guide calls for **10 k** on a second chip select, because otherwise the PSRAM
