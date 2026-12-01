@@ -28,6 +28,7 @@ static void print_menu(void) {
         "  e  ESP32 normal boot log         E  ESP32 download mode + sync\n"
         "  h  ESP32 HCI_Reset check         u  ESP32 USB-UART bridge\n"
         "  U  bridge, ESP32 already in download mode\n"
+        "  n  Bluetooth scan for nearby devices (radio + antenna)\n"
         "  W  self-test: hang -> bootloader X  self-test: hard fault -> bootloader\n"
         "  r  reboot this firmware          B  USB bootloader (any time)\n"
         "  ?  this menu\n> ");
@@ -71,6 +72,7 @@ static void run_command(int c) {
         case 'e': recovery_set_activity(ACT_ESP_BOOT); test_esp32_boot(false); break;
         case 'E': recovery_set_activity(ACT_ESP_BOOT); test_esp32_boot(true); break;
         case 'h': recovery_set_activity(ACT_HCI); test_esp32_hci(); break;
+        case 'n': recovery_set_activity(ACT_BT_SCAN); test_bt_scan(); break;
         case 'u': recovery_set_activity(ACT_BRIDGE); test_esp32_bridge(false); break;
         case 'U': recovery_set_activity(ACT_BRIDGE); test_esp32_bridge(true); break;
         case 'W': watchdog_self_test(); break;

@@ -1,6 +1,6 @@
 // ESP32-WROOM-32UE (U201): reset and boot straps, boot log, download mode,
-// a USB-to-UART bridge for esptool, and an HCI_Reset check. Nothing here
-// needs the antenna. Every wait is bounded, so an absent or dead module only
+// a USB-to-UART bridge for esptool, an HCI_Reset check and the HCI session
+// used by the Bluetooth scan. Nothing in this file needs the antenna. Every wait is bounded, so an absent or dead module only
 // produces a FAIL.
 
 #include <stdio.h>
@@ -300,6 +300,35 @@ void test_esp32_hci(void) {
 
     for (int i = 0; i < 4; i++) gpio_init(hci_pins[i]);
     flash_uart_stop();
+}
+
+// ---------------------------------------------------------------------------
+// HCI session for other tests (test_bt_scan.c)
+
+bool esp32_hci_open(void) {
+    flash_uart_start(ROM_BAUD);
+    const uint hci_pins[] = {PIN_ESP_HCI_TX, PIN_ESP_HCI_RX, PIN_ESP_HCI_CTS, PIN_ESP_HCI_RTS};
+    for (int i = 0; i < 4; i++) gpio_set_function(hci_pins[i], GPIO_FUNC_UART);
+    gpio_pull_up(PIN_ESP_HCI_RX);
+    gpio_pull_up(PIN_ESP_HCI_CTS);
+
+    esp32_reset(false);
+    size_t log_len = capture_for(3000);
+    bool example_seen = capture_has(log_len, "CONTROLLER_UART_HCI");
+
+    uart_init(HCI_UART, HCI_BAUD);
+    uart_set_hw_flow(HCI_UART, true, true);
+    while (uart_is_readable(HCI_UART)) (void)uart_getc(HCI_UART);
+    return example_seen;
+}
+
+void esp32_hci_close(void) {
+    uart_deinit(HCI_UART);
+    const uint hci_pins[] = {PIN_ESP_HCI_TX, PIN_ESP_HCI_RX, PIN_ESP_HCI_CTS, PIN_ESP_HCI_RTS};
+    for (int i = 0; i < 4; i++) gpio_init(hci_pins[i]);
+    flash_uart_stop();
+    // Reset so the radio does not carry on scanning.
+    esp32_reset(false);
 }
 
 // ---------------------------------------------------------------------------

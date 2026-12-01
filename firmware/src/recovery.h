@@ -21,6 +21,7 @@ typedef enum {
     ACT_BRIDGE,
     ACT_WATCHDOG_TEST,
     ACT_FAULT_TEST,
+    ACT_BT_SCAN,
     ACT_COUNT
 } activity_t;
 

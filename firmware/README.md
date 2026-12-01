@@ -115,8 +115,8 @@ a debugger using the watchdog) reports as one group.
 
 Suggested order on a new board: recovery (`picotool reboot -f -u`, `W`, `X`),
 then `i f p a k s`, the ESP32 (`e E`), the display with a panel fitted, and the
-HCI check after flashing the controller firmware. The antenna is not needed for
-any test. A missing display or a dead ESP32 cannot hang the firmware.
+HCI check and the Bluetooth scan after flashing the controller firmware. Only
+the scan (`n`) needs the antenna. A missing display or a dead ESP32 cannot hang the firmware.
 
 | Key | Test | A pass shows | It does not show |
 | --- | --- | --- | --- |
@@ -130,6 +130,7 @@ any test. A missing display or a dead ESP32 cannot hang the firmware.
 | `e` | ESP32 normal boot | EN reset works, ROM boot log arrives on UART0, EN and BOOT0 pull up | That the flashed application is correct; RP2350-to-ESP32 direction |
 | `E` | ESP32 download mode | BOOT0 strap works; ROM answers SYNC, so UART0 works both ways | Flash writing; anything about the radio |
 | `h` | HCI_Reset | UART1 including CTS/RTS to a running controller firmware | Radio, antenna, Bluetooth operation |
+| `n` | Bluetooth scan (classic inquiry, then LE) | The radio receives (anything listed) and transmits (an inquiry reply or scan response) | Antenna quality: a loose antenna still hears close devices. Compare signal strength from one spot, antenna on and off. Pairing or audio |
 | `u`/`U` | USB-UART bridge | esptool can talk to the ESP32 through the RP2350 | (it is a tool, not a test) |
 
 ### Display notes
