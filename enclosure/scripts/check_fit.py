@@ -22,6 +22,10 @@ it. The PRINTED front shell is not: front_shell.scad renders
 front_shell_printable() (front_shell() mirrored in X, pilink-8hx.9), so the
 face-frame checks here use front_shell() through a wrapper, and
 printed_front_handedness_checks() checks the printed render against the board.
+The antenna mount is the other way round (pilink-atv): the printed
+antenna_mount_printable() is used and placed by a rotation, which in this
+left-handed frame is a det -1 matrix, and printed_antenna_handedness_check()
+checks its cable channel ends up at the right end, in the front cavity.
 """
 import argparse
 import glob
@@ -537,6 +541,36 @@ def printed_front_handedness_checks(rec, failed, fv, printed, pcb_path, ev):
             failed.append("handedness " + ref)
 
 
+def printed_antenna_handedness_check(rec, failed, av, placed, ev, parts):
+    """pilink-atv: the printed antenna mount (antenna_mount_printable(), placed
+    by a rotation) must put its cable channel + strain-relief clip where the
+    pigtail route needs them: in the FRONT cavity (Z < PCB front), where the
+    cable arrives through the top-wall notch, and at the land's right end
+    (exit CABLE_CHANNEL_EXIT_X_INSET in from MOUNT_X_MAX), toward U201's U.FL
+    and the notch. Only the channel boss and clip reach below the board's top
+    edge (Q < QTOP), so those vertices locate them. The U.FL X comes from the
+    PCB envelope (U201 courtyard on the .kicad_pcb)."""
+    v = placed.vertices[placed.vertices[:, 1] < ev["QTOP"] - 1e-6]
+    if not len(v):
+        rec("printed antenna mount handedness", "FAIL", "no channel/clip geometry below the board top edge")
+        failed.append("antenna handedness")
+        return
+    cx = (v[:, 0].min() + v[:, 0].max()) / 2
+    want_x = av["MOUNT_X_MAX"] - av["CABLE_CHANNEL_EXIT_X_INSET"]
+    zmax = v[:, 2].max()
+    ub = parts["U201.ufl_plug"][0].bounds
+    ufl_x = (ub[0][0] + ub[1][0]) / 2
+    front_ok = zmax < ev["Z_PCB_FRONT"]
+    x_ok = abs(cx - want_x) < 0.05 and cx > (av["MOUNT_X_MIN"] + av["MOUNT_X_MAX"]) / 2
+    rec("printed antenna mount handedness (channel+clip side and end)", "OK" if front_ok and x_ok else "FAIL",
+        "channel+clip at face X %.2f..%.2f (centre %.2f, want %.2f = right end; U.FL plug X %.2f from the PCB, notch X %.0f..%.0f), "
+        "Z %.2f..%.2f (%s cavity, PCB front Z %.2f)" % (
+            v[:, 0].min(), v[:, 0].max(), cx, want_x, ufl_x, av["PIGTAIL_NOTCH_X0"], av["PIGTAIL_NOTCH_X1"],
+            v[:, 2].min(), zmax, "front" if front_ok else "BACK", ev["Z_PCB_FRONT"]))
+    if not (front_ok and x_ok):
+        failed.append("antenna handedness")
+
+
 def shell_fastener_checks(rec, failed, check, fv, bv, ev, meta, front, back, fins, pcb, parts):
     """pilink-8hx.7: screws from the back through counterbored back-shell
     bosses and the PCB into heat-set inserts in front-shell standoffs, plus
@@ -772,7 +806,10 @@ def main():
     plunger = wrapper("plunger", "button_plunger.scad", ["button_plungers_x4"], "button_plunger();")
     plunger_pr = wrapper("plunger_pressed", "button_plunger.scad", ["button_plungers_x4"], "button_plunger();", ["PREVIEW_PRESSED=true"])
     knob = wrapper("knob", "knob.scad", ["knob"], "knob();")
-    ant = wrapper("antenna", "antenna_mount.scad", ["demo_assembly"], "antenna_mount();")
+    # pilink-atv: the printed mount (antenna_mount_printable(), antenna_mount()
+    # mirrored in Y), placed below by a rotation, not antenna_mount() itself.
+    ant = wrapper("antenna", "antenna_mount.scad", ["demo_assembly", "antenna_mount_printable"],
+                  "antenna_mount_printable();")
     for nm, m in (("front (face frame)", front), ("back (face frame, mirrored in Z)", back), ("pigtail spool", spool), ("fins (face frame)", fins),
                   ("plunger", plunger), ("knob", knob), ("antenna mount", ant)):
         if m is not None:
@@ -943,13 +980,24 @@ def main():
         wall_inner_q = fv["FACE_H"] - fv["WALL"]            # 54
         win0, win1 = fv["FACE_T"], BODY_T - bv["BACK_WALL_T"]  # inner face .. inner back wall
         span = hi[1] - lo[1]
-        d0 = (win0 + win1) / 2 - (lo[1] + hi[1]) / 2
-        T = np.array([[1, 0, 0, av["MOUNT_X_MIN"]], [0, 0, -1, wall_inner_q], [0, 1, 0, d0], [0, 0, 0, 1.0]])
+        # pilink-atv: local x -> X, local z -> down from the top wall, local y
+        # -> -Z (the printed part's +Y faces the front). The face frame is
+        # left-handed, so a physical rotation of the printed STL is a det -1
+        # matrix here; the det +1 map used before placed a mirror image.
+        R = np.array([[1, 0, 0], [0, 0, -1], [0, -1, 0]], dtype=float)
+        assert round(np.linalg.det(R)) == -1
+        d0 = (win0 + win1) / 2 + (lo[1] + hi[1]) / 2
+        T = np.eye(4)
+        T[:3, :3] = R
+        T[:3, 3] = [av["MOUNT_X_MIN"], wall_inner_q, d0]
         a = ant.copy()
         a.apply_transform(T)
+        if a.volume < 0:
+            a.invert()
         print("  antenna mount: local Y span %.1f mm vs top-wall cavity window %.1f mm (Z %.1f..%.1f), centred; placed at X +%.2f (MOUNT_X_MIN)" % (
             span, win1 - win0, win0, win1, av["MOUNT_X_MIN"]))
-        print("  (placement ASSUMED: local Z -> down from inner top wall Q=%.0f, local Y centred in the cavity depth; the scad has no real placement)" % wall_inner_q)
+        print("  (placement ASSUMED: printed STL rotated, local Z -> down from inner top wall Q=%.0f, local Y -> -Z centred in the cavity depth; the scad has no real placement)" % wall_inner_q)
+        printed_antenna_handedness_check(rec, failed, av, a, ev, parts)
         rec("antenna mount depth span fits top-wall cavity", "OK" if span <= win1 - win0 else "FAIL",
             "%.2f mm span vs %.2f mm available" % (span, win1 - win0))
         if span > win1 - win0:

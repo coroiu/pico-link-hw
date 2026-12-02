@@ -1074,6 +1074,17 @@ or is marked as this file's own assumption.
   own the real top-wall geometry this feature gets instantiated onto; the
   file's own `demo_assembly()` stand-in slab is for local preview only and
   must not be unioned into either shell.
+- **Handedness (`pilink-atv`):** `antenna_mount()` is modelled in a
+  left-handed frame (X left -> right seen from the front, -Y = open edge /
+  channel / clip toward the front cavity, Z down from the top wall), and the
+  part is chiral (exit 6mm in from the right end, channel on one side only).
+  Printed as-is it was the mirror image: rotated into place with the exit at
+  the right end, its channel and clip sat in the back cavity (face Z
+  11.8..13.8) instead of the front cavity (Z 4.3..6.3) the top-wall notch
+  delivers the pigtail to. The file now renders `antenna_mount_printable()`
+  (mirrored in Y; print orientation unchanged), the preview exports and places
+  that, and `check_fit.py` places the same printed STL by a rotation and checks
+  the channel lands at face X 100.05, Z < 7.5.
 - **Position:** face-local X 58.25-106.05mm (`pilink-6lz`; was 57.75-105.55),
   clear of both SW101 (X=44.5mm)
   and SW102 (X=54.5mm) top-edge pinholes by construction (3mm margin past
@@ -1247,7 +1258,9 @@ stays open). Component heights are datasheet-class assumptions listed in
 the display stack are flagged assumed, the M2 socket head is the ISO 4762 maximum; the encoder lead length is the Alps
 drawing's 3.5mm terminal length less the 1.6mm board, J101's pin tail is the
 standard 3.0mm); the antenna mount has no real
-placement in the `.scad`, so the script places it on the top wall's inner
-surface centred in the cavity depth. Distances are sampling-based (they can
+placement in the `.scad`, so the script places the printed part
+(`antenna_mount_printable()`, `pilink-atv`) on the top wall's inner surface
+centred in the cavity depth, by a rotation, and checks its cable channel ends
+up at the land's right end in the front cavity. Distances are sampling-based (they can
 overestimate by about the sample spacing); overlaps are exact booleans, and
 slivers thinner than 20 um count as touching.
