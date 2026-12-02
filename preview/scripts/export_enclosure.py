@@ -34,8 +34,10 @@ mirror before face_to_world: printed part -> world is then a rotation.
 
 The antenna mount has no real placement in the .scad files; like
 check_fit.py it is put against the inner top wall at X = MOUNT_X_MIN,
-centred in the cavity depth (ASSUMED) -- but rotated, never mirrored, since
-it is a printed part.
+centred in the cavity depth (ASSUMED) -- rotated, never mirrored, since it
+is a printed part. antenna_mount() is modelled in the left-handed face-style
+frame too, so the file renders antenna_mount_printable() (mirrored in Y,
+pilink-atv) and that is what is exported and placed here.
 
 The extra openscad renders are run in parallel; per-part failures are logged
 and skipped so one broken file doesn't blank the whole view.
@@ -241,7 +243,7 @@ def main():
         "back_shell": (src("back_shell"), ['PART="back_shell"']),
         "knob": (src("knob"), []),
         "button_plunger": (wrapper("plunger", "button_plunger", ["button_plungers_x4"], "button_plunger();"), []),
-        "antenna_mount": (wrapper("antenna", "antenna_mount", ["demo_assembly"], "antenna_mount();"), []),
+        "antenna_mount": (src("antenna_mount"), []),   # renders antenna_mount_printable()
     }
 
     def render(key):
@@ -289,6 +291,9 @@ def main():
         # local x -> X; local z (away from the land) -> down from the top wall;
         # local y -> centred in the cavity depth, reversed so the whole map is a
         # rotation (det +1 after the face->world mirror), not a reflection.
+        # The printed part's +Y faces the front, so its cable channel + clip
+        # land in the front cavity at the right end (pilink-atv; check_fit.py
+        # uses the same placement and checks that).
         place["antenna_mount"] = [face_to_world @ mat3(
             [[1, 0, 0], [0, 0, -1], [0, -1, 0]],
             (av["MOUNT_X_MIN"], wall_inner_q, zmid + (lo[1] + hi[1]) / 2))]

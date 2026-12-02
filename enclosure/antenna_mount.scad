@@ -543,6 +543,14 @@ module antenna_keepout_reference() {
 // shallow depth (toward the cavity/cable exit), Z = wall-normal (thickness).
 // Origin (0,0,0) is the land's own bottom-left-front corner on the wall's
 // inner surface.
+//
+// pilink-atv: as installed, -Y (the open lip edge, channel and clip) faces
+// the FRONT cavity, where the pigtail arrives through the top-wall notch
+// (see "Cable-run consequence" above), X runs left -> right seen from the
+// front and Z points down, away from the wall. That frame is LEFT-handed,
+// so this module, printed as-is, is the mirror image of the real part. The
+// file renders antenna_mount_printable() instead; see "Printable part" at
+// the end.
 module antenna_mount(
   land_length = MOUNT_LAND_LENGTH,
   land_width = MOUNT_LAND_WIDTH,
@@ -791,4 +799,33 @@ module demo_assembly() {
     color("Blue") cylinder(h = 0.5, d = 1.0, $fn = 12);
 }
 
-demo_assembly();
+/* ============================== Printable part ==============================
+   pilink-atv. antenna_mount() above is modelled in a left-handed frame (see
+   its "Local frame" note): installed, X runs left -> right seen from the
+   front, -Y (open lip edge, channel, clip) faces the front cavity and Z points
+   down from the top wall. OpenSCAD's axes are right-handed, so no rotation of
+   that solid gives the real part, and the mount is chiral: the cable exit is
+   off-centre (6mm in from the right end, nearest U201's U.FL and the pigtail
+   notch at face X 107..114) and the open edge / channel / clip are on one
+   side only. Placed by a rotation with the exit at the right end and the lip
+   facing down, the unmirrored STL put the channel and clip in the BACK cavity
+   (face Z 11.8..13.8), not the front cavity (Z 4.3..6.3) the notch route
+   delivers the pigtail to. Rotating it 180 degrees to bring the channel to
+   the front instead put the exit at the land's LEFT end (face X 64.25).
+
+   antenna_mount_printable() mirrors Y about the land's wall-side edge
+   (y = 0), so in the printed STL +Y faces the front: a right-handed frame
+   (X right, +Y toward the viewer, Z down). Only the handedness changes; print
+   orientation (wall-side face z = 0 on the bed, lip/channel/clip up), every
+   dimension, echo and constant above are untouched. Tools that place this
+   part (enclosure/scripts/check_fit.py, preview/scripts/export_enclosure.py)
+   render this module and place it with a rotation (local y -> face -Z); the
+   check_fit run also checks the printed channel lands in the front cavity at
+   the right end. demo_assembly() above is still the unmirrored local preview
+   (stand-in slab, element and keepout markers); call it by hand to view it. */
+module antenna_mount_printable() {
+  mirror([0, 1, 0])
+    antenna_mount();
+}
+
+antenna_mount_printable();
