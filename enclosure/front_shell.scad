@@ -44,11 +44,26 @@
 // back shell's bosses; and the inner part of the rim carries on past the
 // seam as a lip that locates the PCB laterally (assembly is face-down).
 // See "Shell fasteners" below and common.scad.
+//
+// REVISION pilink-8hx.9 (2026-12-02): the printed part was a MIRROR IMAGE of
+// the intended shell. Every position here is in the face frame (X left ->
+// right AS SEEN FROM THE FRONT, Q up, Z = 0 at the outer face increasing
+// into the body), which is a LEFT-handed frame: OpenSCAD's own axes are
+// right-handed, so geometry built directly in it shows X running right ->
+// left when the outer face is looked at from the front (from -Z, Y up). The
+// knob and its two mounting holes came out on the right, the A/B/X/Y bores
+// on the left, against the real board. The assembly preview and check_fit
+// hid it: both map the face frame into the back shell's right-handed frame
+// with a Z mirror, which un-mirrors this shell on screen but not in the STL.
+// The geometry below is unchanged, still in the face frame (front_shell());
+// the file now renders front_shell_printable(), which mirrors it in X, so
+// the STL's outer face shows the face frame's left -> right layout. See
+// "Printable part" at the end.
 // =================================================================
 
 /* [Fasteners] */
-// Melt-in hole for the M2x4x3.2 heat-set insert, mm: 0.2 under the 3.2 knurl OD, so the knurl cuts in. Insert hole-size charts give 3.0-3.2 for M2 (tighter in PLA, looser in harder plastics); small FDM holes also print ~0.1-0.2 small. Tune to the printer.
-INSERT_HOLE_D = 3.0; // [2.6:0.05:3.4]
+// Melt-in hole for the M2x4x3.2 heat-set insert, mm: 3.25 (pilink-8hx.9: the user asked for +0.25 over the earlier 3.0), modelled 0.05 over the 3.2 knurl OD; small FDM holes print ~0.1-0.2 small, so the printed hole still comes out under the OD and the knurl cuts in. Insert hole-size charts give 3.0-3.2 for M2 as printed. Tune to the printer.
+INSERT_HOLE_D = 3.25; // [2.6:0.05:3.4]
 // Extra pocket depth below the insert, mm: room for displaced plastic and for the screw tip.
 INSERT_POCKET_EXTRA = 1.0; // [0.3:0.1:1.5]
 // Standoff wall around the insert's knurl OD, mm (>= 1.2: 3 perimeters at 0.4).
@@ -386,7 +401,14 @@ assert(len([ for (l = SCREW_LENGTHS_ON_HAND) if (l == SCREW_LEN) l ]) == 1, "SCR
 assert(SCREW_ENGAGEMENT >= SCREW_MIN_ENGAGEMENT, "screw too short: thread engagement in the insert below SCREW_MIN_ENGAGEMENT");
 assert(SCREW_TIP_Z >= INSERT_POCKET_FLOOR_Z + 0.5, "screw too long: tip within 0.5mm of the insert pocket floor");
 assert(INSERT_POCKET_FLOOR_Z >= FACE_T, "insert pocket cuts into the face plate");
-assert(INSERT_HOLE_D < INSERT_OD && INSERT_HOLE_D > SCREW_D + 0.5, "insert melt-in hole vs knurl OD / screw");
+// pilink-8hx.9: the upper bound allows the MODELLED hole to exceed the knurl
+// OD by no more than the LOW end of the FDM small-hole undersize
+// (INSERT_HOLE_D's comment: ~0.1-0.2), so the PRINTED hole stays at or under
+// the OD across that whole range: INSERT_OD + 0.1 = 3.3. Customizer values
+// above that (3.35, 3.4) stop the render on purpose. (Was INSERT_HOLE_D <
+// INSERT_OD, which the requested 3.25 fails.)
+FDM_HOLE_UNDERSIZE_MIN = 0.1;
+assert(INSERT_HOLE_D <= INSERT_OD + FDM_HOLE_UNDERSIZE_MIN && INSERT_HOLE_D > SCREW_D + 0.5, "insert melt-in hole vs knurl OD / screw");
 for (i = [0 : len(STANDOFF_POSITIONS) - 1]) {
     p = STANDOFF_POSITIONS[i];
     r = standoff_od(p) / 2;
@@ -582,7 +604,37 @@ module front_shell() {
     antenna_zone_marker();
 }
 
-front_shell();
+/* ============================== Printable part ==============================
+   pilink-8hx.9. front_shell() above is built in the face frame: X left ->
+   right as seen from the front, Q up, Z = 0 at the outer face and increasing
+   INTO the body. With X and Q fixed that way, a Z axis pointing away from the
+   viewer makes the frame left-handed (the back shell's local frame, whose bz
+   points TOWARD the front viewer, is the right-handed one and needs no
+   correction). Rendered as-is, the solid is the mirror image of the real
+   shell: seen from the front (from -Z, Q up) its X runs right -> left.
+
+   The PCB fixes which one is right. In KiCad's top (F.Cu) view, x runs right
+   and y down, and that is the board as seen from the front of the product
+   (its component side faces the face plate): knob SW303 at board x 14.25 on
+   the left, the A/B/X/Y diamond SW305-308 at x 100.25-116.25 on the right,
+   H1/H4 (x 10 / 29) beside the knob and H2/H3 (x 116.5) beside the buttons.
+
+   front_shell_printable() mirrors X about the face's vertical centreline,
+   model X = FACE_W - face X, which turns the solid into the real shell: the
+   outer face, looked at from the front, now shows face X left -> right like
+   the board's F.Cu side. Only the handedness changes. Print orientation
+   (outer face on the bed, open side up), every face-frame constant, echo and
+   assert above, and the shell's fit against the back shell are untouched.
+   Tools that place this shell in the face frame (enclosure/scripts/
+   check_fit.py, preview/scripts/export_enclosure.py) call front_shell()
+   themselves, or undo this mirror, before their own face -> world Z mirror. */
+module front_shell_printable() {
+    translate([FACE_W, 0, 0])
+        mirror([1, 0, 0])
+            front_shell();
+}
+
+front_shell_printable();
 
 /* ================================ Open items ================================
    (summarized here for anyone reading just this file; also in the PR
