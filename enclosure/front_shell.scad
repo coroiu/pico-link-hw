@@ -402,11 +402,13 @@ assert(SCREW_ENGAGEMENT >= SCREW_MIN_ENGAGEMENT, "screw too short: thread engage
 assert(SCREW_TIP_Z >= INSERT_POCKET_FLOOR_Z + 0.5, "screw too long: tip within 0.5mm of the insert pocket floor");
 assert(INSERT_POCKET_FLOOR_Z >= FACE_T, "insert pocket cuts into the face plate");
 // pilink-8hx.9: the upper bound allows the MODELLED hole to exceed the knurl
-// OD by up to the FDM small-hole undersize (INSERT_HOLE_D's comment: ~0.1-0.2),
-// so the PRINTED hole is at most about the OD -- 3.4, the Customizer range's
-// own maximum. (Was INSERT_HOLE_D < INSERT_OD, which the requested 3.25 fails.)
-FDM_HOLE_UNDERSIZE_MAX = 0.2;
-assert(INSERT_HOLE_D <= INSERT_OD + FDM_HOLE_UNDERSIZE_MAX && INSERT_HOLE_D > SCREW_D + 0.5, "insert melt-in hole vs knurl OD / screw");
+// OD by no more than the LOW end of the FDM small-hole undersize
+// (INSERT_HOLE_D's comment: ~0.1-0.2), so the PRINTED hole stays at or under
+// the OD across that whole range: INSERT_OD + 0.1 = 3.3. Customizer values
+// above that (3.35, 3.4) stop the render on purpose. (Was INSERT_HOLE_D <
+// INSERT_OD, which the requested 3.25 fails.)
+FDM_HOLE_UNDERSIZE_MIN = 0.1;
+assert(INSERT_HOLE_D <= INSERT_OD + FDM_HOLE_UNDERSIZE_MIN && INSERT_HOLE_D > SCREW_D + 0.5, "insert melt-in hole vs knurl OD / screw");
 for (i = [0 : len(STANDOFF_POSITIONS) - 1]) {
     p = STANDOFF_POSITIONS[i];
     r = standoff_od(p) / 2;

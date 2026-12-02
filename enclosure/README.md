@@ -192,7 +192,9 @@ the face plate isn't touched. The hole was Ø3.0 (0.2 under the knurl OD) until
 over the 3.2 knurl OD, but small FDM holes print about 0.1-0.2 small, so the
 printed hole should still land under the OD, in the 3.0-3.2mm range that
 insert hole charts give for M2. The assert now allows a modelled hole up to
-`INSERT_OD` + 0.2 (3.4, the Customizer maximum). It's a Customizer parameter
+`INSERT_OD` + 0.1 (3.3), so the printed hole stays at or under the OD even
+at the low end of that undersize. Customizer values above 3.3 stop the
+render. It's a Customizer parameter
 (`INSERT_HOLE_D`), because the right value depends on the printer and the
 material. H4 sits 3.5mm below the top wall.
 A Ø6.0 standoff there would leave a 0.5mm slot against the wall and a 0.12mm
