@@ -15,6 +15,13 @@ Face frame (the single mapping in enclosure/common.scad, read from there):
   Q = QTOP - board_y     (QTOP 53; bottom of face = 0, top = FACE_H 56)
   Z = 0 at the outer face, increasing into the body (front shell 0..7.5,
       PCB 7.5..9.1, back shell outer face at Z = BODY_T = 18.1)
+This frame is left-handed (seen from the front, X right and Q up, Z points
+away from the viewer), i.e. the mirror image of the real product; that is
+harmless for interference/distance checks as long as every part is placed in
+it. The PRINTED front shell is not: front_shell.scad renders
+front_shell_printable() (front_shell() mirrored in X, pilink-8hx.9), so the
+face-frame checks here use front_shell() through a wrapper, and
+printed_front_handedness_checks() checks the printed render against the board.
 """
 import argparse
 import glob
@@ -467,6 +474,69 @@ def ray_hit(mesh, origin, direction):
     return float(d.min()) if len(d) else None
 
 
+def printed_front_handedness_checks(rec, failed, fv, printed, pcb_path, ev):
+    """pilink-8hx.9: the printed front shell (front_shell.scad rendered as-is,
+    i.e. front_shell_printable()) must not be the mirror image of the board.
+
+    Viewed from the front (from -Z, Q up) a right-handed model's X runs right
+    -> left, so a part at board x must sit at model X = FACE_W - (x + MARGIN_X)
+    in the STL. Positions come straight from the .kicad_pcb (F.Cu, every part
+    checked here is front-side): courtyard centres of SW303 and SW305..SW308
+    (the knob bore and the A/B/X/Y bores, through the face plate) and the
+    H1..H4 hole centres (insert standoffs). Each is probed at the expected
+    printed position, and at the un-mirrored one for the report."""
+    import pcbnew
+    b = pcbnew.LoadBoard(pcb_path)
+    pts = []
+    for d in b.GetDrawings():
+        if d.GetLayer() == pcbnew.Edge_Cuts:
+            pts += [(d.GetStart().x / 1e6, d.GetStart().y / 1e6), (d.GetEnd().x / 1e6, d.GetEnd().y / 1e6)]
+    ox, oy = min(p[0] for p in pts), min(p[1] for p in pts)
+    W, FT, ZF = fv["FACE_W"], fv["FACE_T"], fv["FRONT_SHELL_DEPTH"]
+    r_ann = (fv["INSERT_HOLE_D"] / 2 + fv["STANDOFF_OD"] / 2) / 2   # on the standoff top, off the pocket
+
+    def bore_open(x, q):
+        # A ray from in front of the face along +Z: a bore lets it through the plate.
+        h = ray_hit(printed, [x, q, -1.0], [0, 0, 1])
+        return h is None or h - 1.0 >= FT - 0.05
+
+    def standoff_top(x, q):
+        h = ray_hit(printed, [x + r_ann, q, ZF + 3.0], [0, 0, -1])
+        return None if h is None else ZF + 3.0 - h
+
+    fps = {f.GetReference(): f for f in b.GetFootprints()}
+    for ref in ("SW303", "SW305", "SW306", "SW307", "SW308", "H1", "H2", "H3", "H4"):
+        f = fps.get(ref)
+        if f is None:
+            rec("printed front shell handedness: " + ref, "FAIL", "not on the board")
+            failed.append("handedness " + ref)
+            continue
+        if f.IsFlipped():
+            rec("printed front shell handedness: " + ref, "FAIL", "on B.Cu, expected F.Cu")
+            failed.append("handedness " + ref)
+            continue
+        if ref.startswith("H"):
+            bx, by = f.GetX() / 1e6 - ox, f.GetY() / 1e6 - oy
+        else:
+            bb = f.GetCourtyard(f.GetLayer()).BBox()
+            bx = (bb.GetX() + bb.GetWidth() / 2) / 1e6 - ox
+            by = (bb.GetY() + bb.GetHeight() / 2) / 1e6 - oy
+        fx, q = bx + ev["MARGIN_X"], ev["QTOP"] - by
+        px = W - fx   # where the front view's face X lands in the right-handed STL
+        if ref.startswith("H"):
+            zt, zw = standoff_top(px, q), standoff_top(fx, q)
+            ok = zt is not None and abs(zt - ZF) < 0.05
+            detail = "board (%.2f, %.2f) -> face X %.2f -> STL X %.2f: standoff top Z %s (want %.2f); un-mirrored X %.2f: Z %s" % (
+                bx, by, fx, px, "none" if zt is None else "%.2f" % zt, ZF, fx, "none" if zw is None else "%.2f" % zw)
+        else:
+            ok = bore_open(px, q) and not bore_open(fx, q)
+            detail = "board (%.2f, %.2f) -> face X %.2f -> STL X %.2f: bore %s; un-mirrored X %.2f: %s" % (
+                bx, by, fx, px, "open" if bore_open(px, q) else "SOLID", fx, "open" if bore_open(fx, q) else "solid plate")
+        rec("printed front shell handedness: " + ref, "OK" if ok else "FAIL", detail)
+        if not ok:
+            failed.append("handedness " + ref)
+
+
 def shell_fastener_checks(rec, failed, check, fv, bv, ev, meta, front, back, fins, pcb, parts):
     """pilink-8hx.7: screws from the back through counterbored back-shell
     bosses and the PCB into heat-set inserts in front-shell standoffs, plus
@@ -543,11 +613,15 @@ def shell_fastener_checks(rec, failed, check, fv, bv, ev, meta, front, back, fin
         rec("counterbore %s vs USB-C opening" % name, "OK" if dd >= 2.0 else "FAIL", "%.1f mm of back wall between" % dd)
         if dd < 2.0:
             failed.append("counterbore %s vs USB-C" % name)
-    # Inserts in their melt-in holes: interference by design (knurl OD > hole).
+    # Inserts in their melt-in holes: the knurl has to cut into the PRINTED
+    # hole. Since pilink-8hx.9 the modelled hole (3.25) is a little over the
+    # knurl OD (3.2) and relies on FDM printing small holes ~0.1-0.2 small,
+    # so zero modelled interference is expected; INFO only.
     ins = union([m for n, (m, s, _) in parts.items() if n.startswith("insert_")])
     v, _ = inter(ins, front)
     rec("heat-set inserts vs front-shell melt-in holes", "INFO",
-        "%.2f mm3 of knurl interference in total (OD %.1f in d%.2f holes, by design)" % (v, bv["INSERT_OD"], fv["INSERT_HOLE_D"]))
+        "%.2f mm3 of knurl interference in total as modelled (OD %.1f in d%.2f holes; the printed hole comes out smaller)" % (
+            v, bv["INSERT_OD"], fv["INSERT_HOLE_D"]))
     check("heat-set inserts vs back shell + PCB envelope", ins,
           union([back] + [m for n, (m, s, _) in parts.items() if not n.startswith(("screw_", "insert_")) and n != "PCB"]))
     # Seam: rim gap measured on the meshes, at the bottom wall's outer half.
@@ -684,7 +758,11 @@ def main():
             print("      !", name, l[:200])
         return load_stl(out)
 
-    front = renders.get("front_shell")
+    # pilink-8hx.9: front_shell.scad renders front_shell_printable() (the
+    # face-frame solid mirrored in X so the STL is not the shell's mirror
+    # image); every check below works in the face frame, so use front_shell().
+    printed_front = renders.get("front_shell")
+    front = wrapper("front", "front_shell.scad", ["front_shell_printable"], "front_shell();")
     back = wrapper("back", "back_shell.scad", [], "translate([0,0,BODY_T]) mirror([0,0,1]) back_shell_local();", ['PART="none"'])
     spool = wrapper("spool", "back_shell.scad", [], "translate([0,0,BODY_T]) mirror([0,0,1]) pigtail_spool();", ['PART="none"'])
     # pilink-s98: the fins (+ pads) alone, world frame -> face frame
@@ -928,6 +1006,12 @@ def main():
         "knob Q %.2f, diamond X/B Q %.2f, face centre Q %.2f" % (ky, dy, fv["FACE_H"] / 2))
     if not ok_l:
         failed.append("knob/diamond centreline")
+    # --- printed front shell handedness vs the board (pilink-8hx.9)
+    if printed_front is not None:
+        printed_front_handedness_checks(rec, failed, fv, printed_front, os.path.abspath(args.pcb), ev)
+    else:
+        rec("printed front shell handedness", "FAIL", "front_shell.scad did not render")
+        failed.append("printed front shell handedness")
     # --- pigtail crossing (pilink-6lz): a straight d1.13 probe through the
     # notch across the PCB plane, centred in the notch.
     if front is not None and back is not None:

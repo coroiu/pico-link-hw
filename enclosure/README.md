@@ -61,6 +61,25 @@ coordinates are history; the values here and in `common.scad` supersede them.
 
 ## Front shell (`front_shell.scad`, `pilink-8hx.2`)
 
+**Handedness (`pilink-8hx.9`).** Up to `pilink-8hx.9` the printed front shell
+was the mirror image of the real one: knob bore and H1/H4 standoffs on the
+right seen from the front, A/B/X/Y bores on the left, the reverse of the
+board. The shell is modelled in the face frame (X left -> right seen from the
+front, Q up, Z = 0 at the outer face and increasing into the body). With Z
+pointing away from the viewer that frame is left-handed, and OpenSCAD's axes
+are right-handed, so a solid built straight in it is mirrored. The back shell's
+local frame (bz pointing toward the front) is right-handed and was always
+correct. The assembly preview and `check_fit.py` hid the problem: both map the
+face frame into the world with a Z mirror, which un-mirrors the shell on
+screen but not in the STL. The face-frame geometry is unchanged
+(`front_shell()`). The file now renders `front_shell_printable()`, which is
+`front_shell()` mirrored in X about the face centreline, so the STL's outer
+face, seen from the front, matches the board's F.Cu side (KiCad top view).
+`check_fit.py` runs its face-frame checks on `front_shell()` and probes the
+printed render for SW303, SW305-SW308 and H1-H4 at the positions read from the
+`.kicad_pcb` ("printed front shell handedness" checks). `export_enclosure.py`
+undoes the X mirror before placing the shell.
+
 Parametric front shell (face plate + perimeter skirt) for the upright
 desk-clock body — display window, knob/encoder opening, A/B/X/Y button
 bores, top-edge BOOTSEL/RESET pinholes, and a debug-only visual marker
@@ -166,12 +185,16 @@ face.
 
 **Front shell: standoffs.** Each standoff is Ø6.0 (insert OD 3.2 +
 2 x 1.4mm wall, `STANDOFF_WALL`) and runs from the inner face (Z 2.0) to the
-PCB front (Z 7.5). It has a blind Ø3.0 melt-in hole 5.0 deep (`INSERT_LEN` +
+PCB front (Z 7.5). It has a blind Ø3.25 melt-in hole 5.0 deep (`INSERT_LEN` +
 1.0, for displaced plastic and the screw tip). The floor sits at Z 2.5, so
-the face plate isn't touched. The Ø3.0 hole is 0.2 under the knurl OD, which
-fits the 3.0-3.2mm range that insert hole charts give for M2 (tighter for
-PLA). It's a Customizer parameter (`INSERT_HOLE_D`), because the right value
-depends on the printer and the material. H4 sits 3.5mm below the top wall.
+the face plate isn't touched. The hole was Ø3.0 (0.2 under the knurl OD) until
+`pilink-8hx.9`, when the user asked for +0.25. Modelled at 3.25 it is 0.05
+over the 3.2 knurl OD, but small FDM holes print about 0.1-0.2 small, so the
+printed hole should still land under the OD, in the 3.0-3.2mm range that
+insert hole charts give for M2. The assert now allows a modelled hole up to
+`INSERT_OD` + 0.2 (3.4, the Customizer maximum). It's a Customizer parameter
+(`INSERT_HOLE_D`), because the right value depends on the printer and the
+material. H4 sits 3.5mm below the top wall.
 A Ø6.0 standoff there would leave a 0.5mm slot against the wall and a 0.12mm
 slot against the display panel's ledge collar. Instead it grows to Ø7.5 and
 fuses into both, the same fix the back shell's H4 boss already uses. The
