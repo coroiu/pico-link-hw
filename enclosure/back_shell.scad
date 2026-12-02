@@ -58,7 +58,7 @@
 //   AES   = .planning/decisions/2026-11-15-enclosure-aesthetic-direction.md
 
 /* [Stand] */
-// Body lean back from vertical, degrees (30: user decision 2026-12-02, pilink-8hx.10, after a printed sample tipped forward too easily at 25, the 2026-11-17 value; the ADR started from ~15). Fins, pads and the tip-over estimate all follow it. A smaller lean moves the CoG forward: with the front pads flush behind the rear-bottom edge (FRONT_FOOT_OFFSET 0) the forward tip-over margin (body CoG, fins left out; check_fit.sh 2026-12-02) is ~4.0mm at 30, ~1.4 at 25, and negative below ~22.5 (the assert stops the render; raise FRONT_FOOT_OFFSET to compensate: each +1 adds ~1mm).
+// Body lean back from vertical, degrees (30: user decision 2026-12-02, pilink-8hx.10, after a printed sample tipped forward too easily at 25, the 2026-11-17 value; the ADR started from ~15). Fins, pads and the tip-over estimate all follow it. A smaller lean moves the CoG forward: with the front pads flush behind the rear-bottom edge (FRONT_FOOT_OFFSET 0) the forward tip-over margin (body CoG, fins left out; check_fit.sh 2026-12-02) is ~3.8mm at 30 (with the bottom fill, pilink-8hx.11; ~4.0 without), ~1.2 at 25, and negative below ~22.6 (the assert stops the render; raise FRONT_FOOT_OFFSET to compensate: each +1 adds ~1mm).
 LEAN_DEG = 30; // [8:1:40]
 // How far the fin bottoms reach below the body's lowest (rear-bottom) edge, mm. 0 = flush: the float then comes from the rubber feet only.
 FLOAT_GAP = 0; // [0:0.5:15]
@@ -106,6 +106,12 @@ SCREW_CLEARANCE_D = 2.4; // [2.1:0.05:2.8]
 CBORE_D = 4.4; // [4.0:0.1:5.2]
 // Nominal gap between the two shells' rims, mm. The PCB, not the rims, is the stop: with a gap the four screws always clamp the board (JLCPCB 1.6mm is +/-0.16), with 0 a thin board would rattle.
 SEAM_GAP = 0.2; // [0:0.05:0.4]
+
+/* [Printing] */
+// Steepest overhang the printer handles without support, degrees from vertical (45 = the usual FDM rule). Sets the angle of the bottom fill's chamfer faces.
+PRINT_MAX_OVERHANG = 45; // [30:5:60]
+// Fill under the bottom wall (pilink-8hx.11): the shell prints upright on its fins, and the bottom wall's underside rises off the bed at LEAN_DEG (30 deg from horizontal), which needs support. The fill is a solid wedge from the bed up to that underside, ending in a chamfer at PRINT_MAX_OVERHANG that meets the rim's bottom edge, so it prints with no support. Off: the plain sloped underside (slicer support needed). With FLOAT_GAP > 0 it reaches down to the bed and closes the float under the body.
+BOTTOM_FILL = true;
 
 /* [Render] */
 // What to render: the assembly view, or the printable back shell (with its fins) alone.
@@ -489,6 +495,7 @@ module back_shell_local() {
             back_shell_shell();
             pigtail_spool();
             pcb_mount_boss_solids();
+            bottom_fill();   // pilink-8hx.11, see "Bottom fill" below
         }
         usbc_cutout();
         pigtail_notch_cutout();
@@ -537,7 +544,9 @@ module back_shell_local() {
 //     ~1.4mm ahead of it (~3.3mm counting the fins' own mass); a printed
 //     sample then tipped forward too easily (pilink-8hx.10). At LEAN 30 the
 //     CoG is ~5.4mm behind the edge: front margin ~4.0mm (~5.7mm with the
-//     fins), check_fit.sh 2026-12-02. At LEAN <= ~22 the same pads tip
+//     fins), check_fit.sh 2026-12-02; pilink-8hx.11's bottom fill puts ~1.5 g
+//     ahead of the edge and trims that to ~5.2mm / 3.8mm (5.5mm with the
+//     fins). At LEAN <= ~22.5 the same pads tip
 //     forward and the assert below stops the render; FRONT_FOOT_OFFSET > 0
 //     then pushes them forward, the fin's toe running on under the bottom
 //     wall (embedded in it) to the front foot's centre.
@@ -765,6 +774,94 @@ echo(str("[pilink-8hx.7] back: counterbore d", CBORE_D, " x ", CBORE_DEPTH, " (h
          "), clearance d", SCREW_CLEARANCE_D, ", rim gap ", SEAM_GAP, ", rabbet rim ", RABBET_RIM_T,
          " from bz ", RABBET_BZ0));
 
+// =====================================================================
+// Bottom fill: print the bottom wall without support (pilink-8hx.11)
+// =====================================================================
+// The part prints upright on the fin bottoms, as it stands. The bottom wall's
+// underside (local Qface = 0) then rises off the bed from the rear-bottom edge
+// at LEAN_DEG from horizontal (30 deg: a 60 deg overhang, past the ~45 deg FDM
+// rule) to the rim's bottom edge, w_y(0, BACK_RIM_BZ) = 5.2mm up and
+// w_z(0, BACK_RIM_BZ) = 9.0mm forward at LEAN 30. Slicer support under that
+// 0..5.2mm wedge printed badly (user test print, 2026-12-02). No reshaping of
+// the wall itself can fix it: the rim edge is 9.0mm forward of the bed contact
+// but only 5.2mm up, so it is out of reach of any 45 deg face from the
+// rear-bottom edge. Material has to come up from the bed.
+//
+// The fill is that material: a solid prism under the bottom wall, across the
+// wall's flat width (X CORNER_R .. FACE_W - CORNER_R, where the corner rounds
+// start), whose side-view section (world Z, Y) is
+//   - flat on the bed (FIN_BOTTOM_Y) from FILL_REAR_Z to FILL_FRONT_Z;
+//   - in front, a chamfer at FILL_ANGLE from horizontal up to the rim's bottom
+//     edge, so the whole underside forward of the bed contact is supported and
+//     nothing of the original 30 deg underside is left exposed;
+//   - behind, a face at FILL_ANGLE from the bed up to the rear-bottom edge
+//     (degenerate, zero height, at FLOAT_GAP 0: the edge is on the bed);
+//   - on top, buried FILL_EMBED into the bottom wall (half the rabbet rim, so
+//     it stays clear of the seam rabbet and the cavity).
+// Both chamfers face down at exactly FILL_ANGLE = 90 - PRINT_MAX_OVERHANG,
+// i.e. on the self-supporting limit; the bed contact is
+// BACK_RIM_BZ * sin(FILL_ANGLE - LEAN_DEG) / sin(FILL_ANGLE) long (3.81mm at
+// LEAN 30) whatever the FLOAT_GAP. At LEAN_DEG >= FILL_ANGLE the underside
+// already prints unsupported and there is no fill.
+//
+// It is modelled in the local frame, inside back_shell_local(), so it is part
+// of the shell everywhere the shell is used (check_fit.py's mass model and
+// interference checks included). The fill sits under the body: a straight-on
+// front view sees its chamfer where it used to see the sloped underside, over
+// the same height (bed .. rim), so the front silhouette is unchanged; the side
+// silhouette gains the chamfered corner. ~1.5 g at the defaults (solid).
+//
+// Not covered: the R CORNER_R rounds at the two bottom side edges. Their
+// lowest strip still faces down past the 45 deg limit, out to
+// FILL_CORNER_OVERHANG_W from the fill's side face (1.73mm at LEAN 30), each
+// layer of it carried sideways by the fill beside it.
+FILL_ANGLE = 90 - PRINT_MAX_OVERHANG;                     // chamfer faces, deg from horizontal
+FILL_ON = BOTTOM_FILL && FILL_ANGLE > LEAN_DEG;           // nothing to fix at LEAN_DEG >= FILL_ANGLE
+FILL_EMBED = RABBET_RIM_T / 2;                            // 0.5: buried into the bottom wall
+FILL_RIM = [w_z(0, BACK_RIM_BZ), w_y(0, BACK_RIM_BZ)];    // [Z, Y] rim's bottom edge: (9.0, 5.2) at LEAN 30
+FILL_REAR_Z  = FIN_BOTTOM_Y / tan(FILL_ANGLE);            // rear face meets the bed (0 at FLOAT_GAP 0)
+FILL_FRONT_Z = FILL_RIM[0] - (FILL_RIM[1] - FIN_BOTTOM_Y) / tan(FILL_ANGLE);  // chamfer meets the bed: 3.81 at LEAN 30
+FILL_HEIGHT = FILL_RIM[1] - FIN_BOTTOM_Y;                 // rim edge above the bed
+// cos(phi) <= cos(FILL_ANGLE)/cos(LEAN_DEG) on a corner round prints unsupported
+FILL_CORNER_OVERHANG_W = CORNER_R * sin(acos(min(1, cos(FILL_ANGLE) / cos(LEAN_DEG))));
+assert(!FILL_ON || FILL_FRONT_Z - FILL_REAR_Z > 0.5, "bottom fill: no bed contact");
+
+// Side-view section, world [Y, Z] for the rotate([90, 0, 90]) below (polygon
+// x -> world Y, y -> world Z, extrusion -> world X). The two upper vertices
+// carry both chamfers on well past the wall; the local clip cuts them back.
+module bottom_fill_world() {
+    up = BODY_T + FILL_HEIGHT;
+    rotate([90, 0, 90])
+        linear_extrude(height = FACE_W)
+            polygon([
+                [FIN_BOTTOM_Y, FILL_REAR_Z],
+                [FIN_BOTTOM_Y, FILL_FRONT_Z],
+                [FIN_BOTTOM_Y + up * sin(FILL_ANGLE), FILL_FRONT_Z + up * cos(FILL_ANGLE)],
+                [FIN_BOTTOM_Y + up * sin(FILL_ANGLE), FILL_REAR_Z + up * cos(FILL_ANGLE)]
+            ]);
+}
+
+// Local frame: the world prism clipped to the bottom wall's flat width, to at
+// most FILL_EMBED into the wall and to the rim (the chamfer's extension above
+// the rim edge would otherwise reach past it).
+module bottom_fill() {
+    if (FILL_ON) {
+        big = 4 * (BODY_T + FILL_HEIGHT);
+        intersection() {
+            rotate([LEAN_DEG, 0, 0]) bottom_fill_world();
+            translate([CORNER_R, -big, -big])
+                cube([FACE_W - 2*CORNER_R, big + FILL_EMBED, big + BACK_RIM_BZ]);
+        }
+    }
+}
+echo(FILL_ON
+    ? str("[pilink-8hx.11] bottom fill on: chamfers at ", FILL_ANGLE, " deg from horizontal (underside ",
+          LEAN_DEG, " deg), rim edge (Z, Y) ", FILL_RIM, ", bed contact Z ", FILL_REAR_Z, " .. ",
+          FILL_FRONT_Z, ", height ", FILL_HEIGHT, "; corner-round strip past the limit ",
+          FILL_CORNER_OVERHANG_W, " mm")
+    : str("[pilink-8hx.11] bottom fill off (BOTTOM_FILL ", BOTTOM_FILL, ", underside ", LEAN_DEG,
+          " deg vs the ", FILL_ANGLE, " deg limit)"));
+
 // The printed part: shell + fins. The foot recesses are cut from the shell
 // too: at the defaults the front recess (Z -8.1..-1.2) is wholly behind the
 // rear-bottom edge and misses it, but with FRONT_FOOT_OFFSET > ~1.2 at
@@ -796,16 +893,19 @@ module feet_display() {
 // frame, from check_fit.py's mass model (rendered shells, knob, plungers and
 // antenna mount at 1.24 g/cm3 solid; PCB slab FR4 1.85; component envelope
 // boxes 1.0; display stack box 0.9, ~7.4 g; M2 screws steel -- see check_fit.py
-// "tip-over"). Body ~83 g (81 before pilink-8hx.7 added the standoffs, lip and brass inserts), fins ~9.0 g at the defaults (FIN_REACH 45, LEAN 30; 9.3 g at LEAN 25). Leaving the
+// "tip-over"). Body ~84 g (81 before pilink-8hx.7 added the standoffs, lip and brass inserts; 83 before pilink-8hx.11's bottom fill), fins ~9.0 g at the defaults (FIN_REACH 45, LEAN 30; 9.3 g at LEAN 25). Leaving the
 // fins out moves the CoG forward, i.e. it is conservative for forward
 // tipping (the critical side). Re-measure (check_fit.sh prints it) if the
 // shells or the PCB stack change.
-// Body-local, so LEAN_DEG does not move them. Measured 28.35 / 10.23 at
-// pilink-s98; check_fit.sh WARNs if the mass model drifts > 0.5 mm from these
-// and was OK at LEAN 30 after pilink-8hx.7's standoffs, lip and inserts
-// (pilink-8hx.10).
-COG_Q  = 28.4;    // mm up the face
-COG_BZ = 10.2;    // mm forward of the back wall's outer face
+// Body-local. Measured 28.35 / 10.23 at pilink-s98; check_fit.sh WARNs if
+// the mass model drifts > 0.5 mm from these and was OK at LEAN 30 after
+// pilink-8hx.7's standoffs, lip and inserts (28.39 / 10.21, pilink-8hx.10).
+// pilink-8hx.11's bottom fill (~1.5 g under the bottom wall, part of the
+// shell) moved it to 27.88 / 10.11 at LEAN 30 (check_fit.sh 2026-12-02). The
+// fill's shape follows LEAN_DEG, so these now move a little with the lean
+// too; re-measure when changing LEAN_DEG by more than a few degrees.
+COG_Q  = 27.9;    // mm up the face
+COG_BZ = 10.1;    // mm forward of the back wall's outer face
 COG_Y = w_y(COG_Q, COG_BZ);
 COG_Z = w_z(COG_Q, COG_BZ);
 TIP_MARGIN_FRONT = (FRONT_FOOT_Z + FOOT_DIA/2) - COG_Z;   // CoG to the front feet's front edge

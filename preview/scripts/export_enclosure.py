@@ -111,7 +111,7 @@ def run_openscad(scad, out, defs=()):
 
 PRINT_NOTES = {
     "front_shell": "outer face on the bed, open side up (as modelled, face frame Z = 0 at the face).",
-    "back_shell": "upright on the fin bottoms, as it stands on a desk (pilink-s98). Needs support under the bottom wall (it slopes up at LEAN_DEG, 30 deg by default) and inside under the top wall; see enclosure/README.md.",
+    "back_shell": "upright on the fin bottoms, as it stands on a desk (pilink-s98). The bottom fill (BOTTOM_FILL, pilink-8hx.11) carries the bottom wall from the bed with a 45 deg chamfer, so no support there; inside, the top wall's underside (30 deg from horizontal) and the boss undersides still need 'everywhere' supports; see enclosure/README.md.",
     "knob": "upright as modelled, underside on the bed (knob.scad: print upright, dish up).",
     "button_plunger": "as modelled, flat on the bed.",
     "antenna_mount": "as modelled (own frame, land face on the bed).",
