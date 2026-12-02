@@ -16,7 +16,7 @@ match the kicad-cli PCB export.
 
 Frames, as the .scad files define them (and as enclosure/scripts/check_fit.py
 uses them):
-  face frame (front_shell, knob, plungers, antenna mount):
+  face frame (front_shell's face-frame module, knob, plungers, antenna mount):
       X = board_x + MARGIN_X (2.5), Q = QTOP (53) - board_y, Z = 0 at the outer face
       (MARGIN_X / QTOP come from enclosure/common.scad, the single shared
       board-to-face mapping)
@@ -25,6 +25,12 @@ uses them):
       outer surface), so face -> local is a mirror in Z.
   world frame: rotate([-LEAN_DEG, 0, 0]) applied to the local frame
       (back_shell.scad's PART="back_shell" output, shell + fins, is already world).
+
+The face frame is left-handed (X right and Q up seen from the front, Z away
+from the viewer), so geometry modelled straight in it is a mirror image of the
+real part. That is why front_shell.scad renders front_shell_printable() (X
+mirrored, pilink-8hx.9), and the front shell is placed here by undoing that
+mirror before face_to_world: printed part -> world is then a rotation.
 
 The antenna mount has no real placement in the .scad files; like
 check_fit.py it is put against the inner top wall at X = MOUNT_X_MIN,
@@ -258,8 +264,15 @@ def main():
     write_print_notes(os.path.join(out_dir, "stl"), [k for k, _, _ in PARTS if k in meshes])
 
     # ---- placements in world mm: key -> list of 4x4 transforms
+    # front_shell.scad renders front_shell_printable(): the face-frame solid
+    # mirrored in X about the face centreline (pilink-8hx.9; the face frame is
+    # left-handed, so the unmirrored solid was the shell's mirror image). Undo
+    # that mirror to get back to the face frame; with face_to_world's own Z
+    # mirror the whole placement is a rotation, so the preview shows the part
+    # exactly as printed.
+    printed_to_face = mat3([[-1, 0, 0], [0, 1, 0], [0, 0, 1]], (fv["FACE_W"], 0, 0))
     place = {
-        "front_shell": [face_to_world],
+        "front_shell": [face_to_world @ printed_to_face],
         "back_shell": [np.eye(4)],
     }
     kx = fv["ENCODER_BOARD_CX"] + MARGIN_X
