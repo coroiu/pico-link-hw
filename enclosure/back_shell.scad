@@ -58,8 +58,8 @@
 //   AES   = .planning/decisions/2026-11-15-enclosure-aesthetic-direction.md
 
 /* [Stand] */
-// Body lean back from vertical, degrees (25: user decision 2026-11-17; the ADR started from ~15). Fins, pads and the tip-over estimate all follow it. A smaller lean moves the CoG forward: with the front pads flush behind the rear-bottom edge (FRONT_FOOT_OFFSET 0) the forward tip-over margin is ~1.4mm at 25, ~4.0 at 30, and negative below ~23 (the assert stops the render; raise FRONT_FOOT_OFFSET to compensate: ~+4 at 15).
-LEAN_DEG = 25; // [8:1:40]
+// Body lean back from vertical, degrees (30: user decision 2026-12-02, pilink-8hx.10, after a printed sample tipped forward too easily at 25, the 2026-11-17 value; the ADR started from ~15). Fins, pads and the tip-over estimate all follow it. A smaller lean moves the CoG forward: with the front pads flush behind the rear-bottom edge (FRONT_FOOT_OFFSET 0) the forward tip-over margin (body CoG, fins left out; check_fit.sh 2026-12-02) is ~4.0mm at 30, ~1.4 at 25, and negative below ~22.5 (the assert stops the render; raise FRONT_FOOT_OFFSET to compensate: each +1 adds ~1mm).
+LEAN_DEG = 30; // [8:1:40]
 // How far the fin bottoms reach below the body's lowest (rear-bottom) edge, mm. 0 = flush: the float then comes from the rubber feet only.
 FLOAT_GAP = 0; // [0:0.5:15]
 
@@ -532,10 +532,12 @@ module back_shell_local() {
 //     the hypotenuse (no acute tip, no step at the pad's edge).
 //   - Front (user decision 2026-11-17, LEAN 25): the front pads sit wholly
 //     behind the body's rear-bottom edge, under the fins, their discs' front
-//     edges flush with that edge (FRONT_FOOT_OFFSET 0). At LEAN 25 the CoG is
-//     ~2.7mm behind the edge, so the rubber feet's front edges (Z -1.4) are
-//     ~1.4mm ahead of it (~3.1mm counting the fins' own mass): a thin forward
-//     tip-over margin the user accepted. At LEAN <= ~22 the same pads tip
+//     edges flush with that edge (FRONT_FOOT_OFFSET 0). At LEAN 25 the CoG was
+//     ~2.7mm behind the edge, so the rubber feet's front edges (Z -1.4) were
+//     ~1.4mm ahead of it (~3.3mm counting the fins' own mass); a printed
+//     sample then tipped forward too easily (pilink-8hx.10). At LEAN 30 the
+//     CoG is ~5.4mm behind the edge: front margin ~4.0mm (~5.7mm with the
+//     fins), check_fit.sh 2026-12-02. At LEAN <= ~22 the same pads tip
 //     forward and the assert below stops the render; FRONT_FOOT_OFFSET > 0
 //     then pushes them forward, the fin's toe running on under the bottom
 //     wall (embedded in it) to the front foot's centre.
@@ -794,7 +796,7 @@ module feet_display() {
 // frame, from check_fit.py's mass model (rendered shells, knob, plungers and
 // antenna mount at 1.24 g/cm3 solid; PCB slab FR4 1.85; component envelope
 // boxes 1.0; display stack box 0.9, ~7.4 g; M2 screws steel -- see check_fit.py
-// "tip-over"). Body ~83 g (81 before pilink-8hx.7 added the standoffs, lip and brass inserts), fins ~9.3 g at the defaults (FIN_REACH 45, LEAN 25). Leaving the
+// "tip-over"). Body ~83 g (81 before pilink-8hx.7 added the standoffs, lip and brass inserts), fins ~9.0 g at the defaults (FIN_REACH 45, LEAN 30; 9.3 g at LEAN 25). Leaving the
 // fins out moves the CoG forward, i.e. it is conservative for forward
 // tipping (the critical side). Re-measure (check_fit.sh prints it) if the
 // shells or the PCB stack change.
