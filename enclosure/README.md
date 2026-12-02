@@ -494,10 +494,11 @@ minimum stable stance (a rectangle of four feet). **Confirmed by the user
 before `include <common.scad>`, with OpenSCAD Customizer annotations
 (`/* [Stand] */`, `/* [Fins] */`, `/* [Feet] */`, `/* [Render] */`,
 `// [min:step:max]` ranges, a description line above each; derived values
-live under `/* [Hidden] */`): `LEAN_DEG` (25, the single lean variable,
-user decision 2026-11-17; slider 8..40, but with the default front pads the
-CoG is ahead of them below ~23 and the assert stops the render: raise
-`FRONT_FOOT_OFFSET` for a smaller lean),
+live under `/* [Hidden] */`): `LEAN_DEG` (30, the single lean variable,
+user decision 2026-12-02 after the printed sample tipped over too easily at
+the 2026-11-17 value of 25, `pilink-8hx.10`; slider 8..40, but with the
+default front pads the CoG is ahead of them below ~22.5 and the assert stops
+the render: raise `FRONT_FOOT_OFFSET` for a smaller lean),
 `FLOAT_GAP` (0 = fin bottoms flush with the body's lowest edge, which with
 the body leaning back is the back wall's bottom-outer edge; the float then
 comes from the feet alone), `FIN_T`, `FIN_OFFSET_X`, `FIN_TOP_Q`,
@@ -534,8 +535,8 @@ pad's upright side is counted as hidden by it):
 |---|---|---|
 | 15 (6) | front pads only, up to 1.58mm above the fin bottom | fin bottoms + pads below the body, up to 5.74mm above the fin bottom |
 | 20 (3) | front pads only, up to 1.07mm | not rendered |
-| **25 (0, default)** | **nothing** | up to 5.85mm |
-| 30 (0) | nothing | up to 5.98mm |
+| 25 (0) | nothing | up to 5.85mm |
+| **30 (0, default since `pilink-8hx.10`)** | **nothing** | up to 5.98mm |
 | 40 (0) | nothing | not rendered |
 
 At the default the front pads are wholly behind the rear-bottom edge (pad Z
@@ -544,46 +545,62 @@ body's outline hang only the rubber feet, `FOOT_H - FOOT_RECESS_DEPTH`
 (1.4mm with 2mm feet, 2.4mm with 3mm feet). Seen from above the face normal
 (a seated user looking down) all of it is behind the body.
 
-**Front pads wholly behind the body: why LEAN 25.** The first review asked
+**Front pads wholly behind the body: why LEAN 25, then 30.** The first review asked
 for each front pad to sit entirely under the fin, behind the rear-bottom
 edge. At LEAN 15 that tips forward (CoG 2.6mm *ahead* of the edge, the
 rubber feet's front edges 1.4mm behind it), so the previous cut pushed the
 pads forward under the body. The user then chose LEAN 25 (2026-11-17,
 compared side by side at 20/25/30), which moves the CoG 2.7mm *behind* the
 edge, and the pads went back under the fins, flush behind the edge. The
-forward margin is thin (next paragraph) and the user accepted it ("worst
-case I re-print it"). Each +1 on `FRONT_FOOT_OFFSET` buys ~1mm of margin
-and puts the pad 1mm further under the body.
+forward margin was thin and the user accepted it ("worst case I re-print
+it"). **The printed sample then tipped over too easily (user test,
+2026-12-02), and the user chose LEAN 30 (`pilink-8hx.10`)**, which puts the
+CoG 5.4mm behind the edge, the pads unchanged. Each +1 on
+`FRONT_FOOT_OFFSET` buys ~1mm of margin and puts the pad 1mm further under
+the body.
 
-**Tip-over margin (default config).** Mass model in `check_fit.py`:
+**Tip-over margin (default config, LEAN 30; `check_fit.sh` re-run
+2026-12-02, `pilink-8hx.10`).** Mass model in `check_fit.py`:
 rendered shells, knob, plungers and antenna mount at 1.24 g/cm³ solid, PCB
 slab FR4 1.85, component envelope boxes 1.0, display stack box 0.9 (~7.4 g),
-M2 screws steel: body ~81 g, fins ~9.3 g (runner feet). Body CoG (no fins) at Q 28.35 /
-bz 10.23 (local) = world Z -2.71 at LEAN 25 (after `pilink-8hx.7`: body 83 g with brass inserts at 8.5, CoG Q 28.39 / bz 10.22, world Z -2.74, front margin 1.34mm), i.e. 2.7mm **behind** the
-rear-bottom edge; 31.4mm above the table (FOOT_H 2.0). Feet contact runs Z
--48.25 .. -1.40 (`FIN_REACH` 45, `FRONT_FOOT_OFFSET` 0).
+M2 screws steel, brass inserts 8.5: body 83 g, fins 9.0 g (runner feet;
+shorter at LEAN 30 than the 9.3 g at 25). Body CoG (no fins) at Q 28.39 /
+bz 10.21 (local, lean-independent; the scad's `COG_Q`/`COG_BZ` 28.40 / 10.20
+are within 0.02) = world Z -5.35 at LEAN 30, i.e. 5.4mm **behind** the
+rear-bottom edge; 31.1mm above the table (FOOT_H 2.0). Feet contact runs Z
+-48.25 .. -1.40 (`FIN_REACH` 45, `FRONT_FOOT_OFFSET` 0), unchanged by the
+lean.
 
-- **Front: 1.31mm** (CoG without fins, the conservative case; the scad's
-  rounded `COG_Q`/`COG_BZ` echo 1.36): the body tips forward after ~2.4° of
-  forward tilt. Counting the fins' own mass (CoG Z -4.73) it is **3.33mm**.
-  Either is within the mass model's likely CoG error: thin, accepted by the
-  user. It scales with the lean: ~4.0mm at LEAN 30 (no fins), negative
-  below ~23 (the assert stops the render); raise `FRONT_FOOT_OFFSET` by the
-  shortfall (about +4 at LEAN 15 for the same margin as here).
-- **Back: 43.5mm** (CoG with fins): ~54° before it tips back.
+- **Front: 3.95mm** (CoG without fins, the conservative case; the scad's
+  rounded `COG_Q`/`COG_BZ` echo 3.97): the body tips forward after ~7.2° of
+  forward tilt (was ~2.4° at LEAN 25). Counting the fins' own mass (CoG Z
+  -7.08) it is **5.68mm**. Still an estimate (densities, not a weighed
+  part); whether it is enough in practice is the reprint's call. It shrinks
+  with the lean, ~0.5mm per degree: 1.36mm at LEAN 25 (scad echo),
+  negative below ~22.5 (the assert stops the render); raise
+  `FRONT_FOOT_OFFSET` by the shortfall.
+- **Back: 41.2mm** (CoG with fins): ~53° before it tips back.
 - **Button press:** a press along the face normal at the A/B/X/Y diamond
-  tips it back over the rear feet at ~4.3 N (4.33; was 2.5 N at LEAN 15,
-  since the press now points more downward), above the ADR's ~2.5 N press
-  estimate and above where the ADR's own friction figure (~1.75 N on 110 g,
-  mu ~1.6) says the feet would slide first. The ADR's physical feet test
-  still decides.
+  tips it back over the rear feet at ~7.3 N (7.27; the press now points
+  further down, so its moment arm about the rear feet is only 5.1mm), well
+  above the ADR's ~2.5 N press estimate; the feet would slide first. The
+  ADR's physical feet test still decides.
 - **Knob detent torque (roll sideways over one fin's feet):** restoring
-  moment 0.88 N x 31.2mm = 27.6 N.mm (the CoG sits 2.05mm left of the face
+  moment 0.90 N x 31.4mm = 28.2 N.mm (the CoG sits 1.86mm left of the face
   centre, towards the knob, so the left feet are the near side) against the
-  detent torque's roll component T cos(25°): 9.1 N.mm nominal (10 mN.m),
-  15.4 N.mm worst case (17 mN.m). **~3.0x nominal, ~1.8x worst case.** The
+  detent torque's roll component T cos(30°): 8.7 N.mm nominal (10 mN.m),
+  14.7 N.mm worst case (17 mN.m). **~3.3x nominal, ~1.9x worst case.** The
   ADR's two legs at +/-40mm gave about 3x; the fins' feet are at +/-33.25mm
   (outer edges) on a lighter body.
+
+*Superseded, at LEAN 25 (kept for the record):* body ~81 g (83 g after
+`pilink-8hx.7`), fins ~9.3 g; body CoG world Z -2.71 (-2.74 after
+`pilink-8hx.7`), 2.7mm behind the rear-bottom edge, 31.4mm above the table.
+Front margin 1.31mm without fins (1.34 after `pilink-8hx.7`; ~2.4° of
+tilt), 3.33mm with them; back 43.5mm (~54°); button press to tip back
+~4.3 N; knob roll 27.6 N.mm restoring vs 9.1 / 15.4 N.mm (T cos 25°),
+~3.0x nominal / ~1.8x worst case. The printed sample at this lean tipped
+over too easily (2026-12-02).
 
 `back_shell.scad` carries the body CoG as `COG_Q`/`COG_BZ` and echoes both
 margins for whatever LEAN/feet are chosen; `check_fit.sh` WARNs if those
@@ -596,39 +613,43 @@ and 100mm back clears them by ~19.2mm (opening edge to fin plate 21.9mm,
 to pad 18.75mm, per the scad echo). The fins run at a constant X, so this
 holds along the whole cable run. Antenna pigtail notch (internal, top wall,
 face X 107..114): ~19.2mm to the nearest fin. Fins vs the front shell
-7.5mm (the 0.4mm `FRONT_SHELL_CLEARANCE` clip is not reached at the
+~5.0mm (`check_fit.sh`, 2026-12-02) (the 0.4mm `FRONT_SHELL_CLEARANCE` clip is not reached at the
 default); vs PCB + every envelope body 3.8mm; vs the back cavity: outside
 (clipped flush where the fin's embedded edges reach the cavity). With
 FLOAT 0 the table sits `FOOT_H - FOOT_RECESS_DEPTH` (1.4mm with 2mm feet)
-below the body's lowest edge. At LEAN 25 the USB-C axis points 25° below
-horizontal and a 6.3mm boot meets the table ~30mm along it with the feet
-ignored (scad echo; the table is lower with feet).
+below the body's lowest edge. At LEAN 30 the USB-C axis points 30° below
+horizontal and a 6.3mm boot meets the table ~24.8mm along it with the feet
+ignored (scad echo; ~30mm at the old LEAN 25; the table is lower with feet).
 
 **Printing.** One part, upright on the fin bottoms, as it stands on a desk
 (`export_enclosure.py` writes `stl/back_shell.stl` that way: fin bottoms on
-the bed, 55.2mm tall at the defaults). The fins (bottom on the bed, flat
+the bed, 53.7mm tall at the defaults, from the LEAN 30 render; 55.2mm at
+LEAN 25). The fins (bottom on the bed, flat
 vertical sides, hypotenuse facing up, its rounded edges and heel arc; the
 filled front wedge only meets the back plate from below), the runners' ogee
 section (every layer inside the one below), the recesses (a Ø6.9 bridge
-0.6mm above the bed) and the back wall's outer face (25° from vertical)
-need no support. What does, at LEAN 25:
+0.6mm above the bed) and the back wall's outer face (30° from vertical)
+need no support. What does, at LEAN 30 (figures below derived from the
+LEAN 25 ones by the lean's sine; not re-measured on a slicer):
 
 - **Top wall (inside):** its underside rises toward the open rim at
-  `LEAN_DEG` (25°) from horizontal, cantilevered ~8.6mm off the back wall
+  `LEAN_DEG` (30°) from horizontal, cantilevered ~8.6mm off the back wall
   and spanning 123.5mm between the side walls. Needs support. Because the
   back wall leans back under it, the supports stand on the back wall's
-  inner face (up to ~20mm tall at the rim; ~33mm at LEAN 15), not on the
+  inner face (up to ~17mm tall at the rim; ~20mm at LEAN 25, ~33mm at
+  LEAN 15), not on the
   bed: use "everywhere" supports, not "build plate only". They come out
   through the open front.
 - **Bottom wall (outside):** its underside rises from the rear-bottom edge to
-  10.6 x sin(LEAN) = 4.5mm at the rim (25° from horizontal).
+  10.6 x sin(LEAN) = 5.3mm at the rim (30° from horizontal; 4.5mm at
+  LEAN 25).
   - **FLOAT_GAP = 0:** the rear-bottom edge sits on the bed (a line, the
     front pads' front edges just touching it), and the supports under the
-    bottom wall are a 0..4.5mm wedge.
+    bottom wall are a 0..5.3mm wedge.
   - **FLOAT_GAP > 0:** the whole body hangs on the fins; the bottom wall needs
-    supports FLOAT_GAP .. FLOAT_GAP + 4.5mm tall from the bed.
+    supports FLOAT_GAP .. FLOAT_GAP + 5.3mm tall from the bed.
 - **Minor:** the PCB bosses and spool post are short cylinders off the back
-  wall, now pointing 25° above horizontal (usually fine unsupported); the
+  wall, now pointing 30° above horizontal (usually fine unsupported); the
   USB-C opening's top edge is a 13.2mm bridge.
 - A brim is advisable: a ~55mm-tall part standing on two 3mm fins and four
   small pads.

@@ -30,7 +30,8 @@ stability, USB-C, legs) were answered by the user on 2026-11-15.
 
 - **Form factor:** an **upright body leaning back about 15 degrees** (face
   about 75 degrees from the table; amended 2026-11-17, `pilink-s98`: 25
-  degrees, see Support). One front face carries **knob left,
+  degrees; amended 2026-12-02, `pilink-8hx.10`: 30 degrees, see Support).
+  One front face carries **knob left,
   screen middle, buttons right**.
   - Face about 122 W x 56 H mm.
   - Body about 14 mm thick.
@@ -62,7 +63,8 @@ stability, USB-C, legs) were answered by the user on 2026-11-15.
   for more float. The lean stays a single parameter, `LEAN_DEG`, and the
   fin/foot geometry is derived from it. Print orientation: upright on the
   fin bottoms. This was a user decision on 2026-11-17.
-  **Lean changed to 25° (user decision 2026-11-17, same bead):** after a
+  **Lean changed to 25° (user decision 2026-11-17, same bead; the lean and
+  its margins are superseded by the 2026-12-02 amendment below, 30°):** after a
   side-by-side render review at 20/25/30°, `LEAN_DEG` is 25 (face about 65°
   from the table), not the ~15 above, so the front feet can sit wholly under
   the fins: each front pad's front edge is flush behind the body's
@@ -84,7 +86,8 @@ stability, USB-C, legs) were answered by the user on 2026-11-15.
     feet outer edges at +/-33.25 mm). The "about 3x" under Rationale
     assumed 110 g on legs at +/-40 mm. Still stable; the physical test
     covers it.
-  - The face is now about 65° from the table, not 75°: the viewing-angle
+  - The face is now about 65° from the table, not 75° (about 60° since
+    the 2026-12-02 amendment below): the viewing-angle
     and height figures elsewhere in this ADR assume 15° and are not
     re-derived here.
   - Printing needs support inside under the top wall (up to about 20 mm
@@ -103,6 +106,34 @@ stability, USB-C, legs) were answered by the user on 2026-11-15.
   3.3 mm; the no-fins margin (1.3 mm), back margin, press force and roll
   margins above are unchanged at the stated precision. The runner is the
   `FOOT_STYLE` default in `back_shell.scad` (the other two stay selectable).
+
+  **Amended 2026-12-02 (`pilink-8hx.10`): lean 30°, supersedes the 25°
+  lean above.** The user printed the enclosure and stood it on its fins: it
+  tipped over too easily. That is the thin forward margin flagged in the 25°
+  consequences above, now confirmed in practice. The user decided to go to
+  30° (`LEAN_DEG` 30 in `back_shell.scad`; face about 60° from the table).
+  Nothing else moves: the front pads stay flush behind the rear-bottom edge
+  (`FRONT_FOOT_OFFSET` 0), `FIN_REACH` 45, runner feet. `check_fit.sh` re-run
+  at 30° on the current geometry (2026-12-02; 109 OK, 0 FAIL, 0 WARN):
+  - Body 83 g, fins 9.0 g. Body CoG (no fins) about 5.4 mm behind the
+    rear-bottom edge (world Z -5.35), 31.1 mm above the table.
+  - **Forward tip-over margin 3.95 mm without the fins' mass, 5.68 mm with
+    it (about 7.2° of forward tilt),** up from 1.3 / 3.3 mm (about 2.4°) at
+    25°. Back margin 41.2 mm (about 53°). The file's assert (CoG ahead of
+    the front feet) now trips below about 22.5°, so 30° sits about 7.5°
+    clear of it.
+  - A button press tips the body back at about 7.3 N (was 4.3 N at 25°);
+    the feet would slide first.
+  - **Knob-torque roll margin about 1.9x worst case (17 mN·m) and 3.3x
+    nominal (10 mN·m)** (restoring 0.90 N x 31.4 mm = 28.2 N·mm against
+    T cos 30°), up slightly from 1.8x / 3.0x at 25°.
+  - Printing: the inside supports under the top wall get shorter (about
+    17 mm at the rim, from about 20) and the wedge under the bottom wall
+    taller (0..5.3 mm, from 0..4.5), derived from the lean, not
+    slicer-checked.
+  These are mass-model estimates (assumed densities, not a weighed part).
+  Whether 30° is stable enough in practice needs a reprint and the same
+  stand-and-press test.
 
   The leg wording above, and "between the legs", "leg bosses", "two-leg
   A-frame" and "feet pockets" below, are kept for history.
