@@ -48,7 +48,8 @@ def scad_vars(path, env=None):
     following `include <file.scad>` lines (relative to the including file) so
     constants from enclosure/common.scad are visible."""
     if env is None:
-        env = {"max": max, "min": min, "tan": lambda d: math.tan(math.radians(d)),
+        env = {"true": True, "false": False,
+               "max": max, "min": min, "tan": lambda d: math.tan(math.radians(d)),
                "cos": lambda d: math.cos(math.radians(d)),
                "sin": lambda d: math.sin(math.radians(d))}
     for line in open(path):
@@ -176,12 +177,20 @@ def min_dist(a, b, n=20000):
     """Approximate minimum distance between two meshes (sampling-based, so it
     can overestimate by roughly the sample spacing; 0 => touching/overlap)."""
     from trimesh.proximity import closest_point
+
+    def nearest(mesh, pts, chunk=2000):
+        # In chunks: trimesh's closest_point gathers candidate triangles per
+        # point, and for points far from the mesh (e.g. the USB-C corridor vs
+        # the fins, ~19mm apart) that ran past 8 GB in one call and got the
+        # whole check OOM-killed. Same result, bounded memory.
+        return min(closest_point(mesh, pts[i:i + chunk])[1].min() for i in range(0, len(pts), chunk))
+
     pa = np.vstack([a.vertices, a.sample(n)])
-    d1 = closest_point(b, pa)[1].min()
+    d1 = nearest(b, pa)
     lo, hi = a.bounds[0] - 6, a.bounds[1] + 6
     pb = np.vstack([b.vertices, b.sample(n * 10)])
     pb = pb[np.all((pb >= lo) & (pb <= hi), axis=1)]
-    d2 = closest_point(a, pb)[1].min() if len(pb) else d1
+    d2 = nearest(a, pb) if len(pb) else d1
     return float(min(d1, d2))
 
 
@@ -264,11 +273,28 @@ def face_to_world(lean, body_t):
     return rot_x(-lean) @ mz
 
 
-def body_shadow(bv, lean):
+def bottom_fill_section(bv, lean, gap):
+    """back_shell.scad's bottom fill (pilink-8hx.11) as its exposed side-view
+    section, world [(Z, Y), ...]: bed contact, chamfer up to the rim's bottom
+    edge, the body's underside back to the rear-bottom edge, rear face down to
+    the bed. None when the fill is off or not needed at this lean. Mirrors the
+    FILL_* formulas in back_shell.scad."""
+    ang = 90 - bv.get("PRINT_MAX_OVERHANG", 90)
+    if not bv.get("BOTTOM_FILL", False) or ang <= lean:
+        return None
+    a, ta = math.radians(lean), math.tan(math.radians(ang))
+    rim_z, rim_y = bv["BACK_RIM_BZ"] * math.cos(a), bv["BACK_RIM_BZ"] * math.sin(a)
+    yb = -gap
+    return [(yb / ta, yb), (rim_z - (rim_y - yb) / ta, yb), (rim_z, rim_y), (0.0, 0.0)]
+
+
+def body_shadow(bv, lean, gap=0.0):
     """Everything a straight-on (horizontal, along -Z) front view cannot see
     because the body is in front of it: the body box (local [0,FACE_W] x
     [0,FACE_H] x [0,BODY_T], rounded corners ignored), leaned, swept 300mm
-    back. Fin/pad material outside it is visible from the front."""
+    back, plus the same sweep of the bottom fill under the bottom wall
+    (pilink-8hx.11), which is part of the shell. Fin/pad material outside it
+    is visible from the front."""
     # Grown by TOUCH_TOL so the shell's own outer faces sit strictly inside
     # it: coplanar faces otherwise leave zero-volume slivers in the difference
     # that spoil its bounds.
@@ -279,7 +305,14 @@ def body_shadow(bv, lean):
     w = np.column_stack([corners[:, 0],
                          corners[:, 1] * math.cos(a) + corners[:, 2] * math.sin(a),
                          -corners[:, 1] * math.sin(a) + corners[:, 2] * math.cos(a)])
-    return trimesh.convex.convex_hull(np.vstack([w, w - [0, 0, 300]]))
+    shadow = trimesh.convex.convex_hull(np.vstack([w, w - [0, 0, 300]]))
+    sec = bottom_fill_section(bv, lean, gap)
+    if sec is None:
+        return shadow
+    x0, x1 = bv["CORNER_R"] - t, bv["FACE_W"] - bv["CORNER_R"] + t
+    f = np.array([[x, y - (t if y <= -gap + 1e-9 else 0.0), z + t] for x in (x0, x1) for z, y in sec])
+    fill = trimesh.convex.convex_hull(np.vstack([f, f - [0, 0, 300]]))
+    return trimesh.boolean.union([shadow, fill], engine="manifold")
 
 
 def height_for(fpid):
@@ -1124,7 +1157,7 @@ def main():
         lo, hi = m.bounds
         rear_z = bv["REAR_FOOT_Z"] - pad_r
         geo_ok = abs(lo[1] + gap) < 0.02 and abs(lo[2] - rear_z) < 0.05 and lo[0] > -1e-6 and hi[0] < bv["FACE_W"] + 1e-6
-        vis = trimesh.boolean.difference([m, body_shadow(bv, lean)], engine="manifold")
+        vis = trimesh.boolean.difference([m, body_shadow(bv, lean, gap)], engine="manifold")
         vb = solid_bounds(vis)
         if vb is None:
             vdesc, vis_ok = "nothing visible from the front", True

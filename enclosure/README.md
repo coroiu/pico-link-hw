@@ -390,7 +390,7 @@ Online configurators such as MakerWorld's Parametric Model Maker take one
 `dist/back_shell_customizer.scad` is a generated copy of `back_shell.scad`
 with `common.scad` pasted in where the `include` was. OpenSCAD's `include`
 is plain text substitution, so the copy evaluates exactly like the source.
-The Customizer parameters (Stand / Fins / Feet / Fasteners / Render) stay at the top,
+The Customizer parameters (Stand / Fins / Feet / Fasteners / Printing / Render) stay at the top,
 and the pasted constants land after `/* [Hidden] */`. There is one
 deliberate difference: the copy's `PART` default is `back_shell` (the
 printable part, shell plus fins), not the source's `assembly`, so a
@@ -412,7 +412,7 @@ still in the dropdown. The override lives in `TARGETS` in
   dropdown's options.
 - **To upload it:** on MakerWorld, open Parametric Model Maker, create a
   model and upload `enclosure/dist/back_shell_customizer.scad` as the only
-  file (no `common.scad`). The parameter panel shows the five sections, and
+  file (no `common.scad`). The parameter panel shows the six sections, and
   the default output is already the printable part, so no preset is needed.
 - **Where it runs:** the target is MakerWorld's Parametric Model Maker, or a
   local OpenSCAD 2019.05 or newer. **Thingiverse's Customizer can't render
@@ -492,7 +492,8 @@ minimum stable stance (a rectangle of four feet). **Confirmed by the user
 
 **Parameters.** All user-tunables are at the top of `back_shell.scad`,
 before `include <common.scad>`, with OpenSCAD Customizer annotations
-(`/* [Stand] */`, `/* [Fins] */`, `/* [Feet] */`, `/* [Render] */`,
+(`/* [Stand] */`, `/* [Fins] */`, `/* [Feet] */`, `/* [Fasteners] */`,
+`/* [Printing] */` (`PRINT_MAX_OVERHANG`, `BOTTOM_FILL`, `pilink-8hx.11`), `/* [Render] */`,
 `// [min:step:max]` ranges, a description line above each; derived values
 live under `/* [Hidden] */`): `LEAN_DEG` (30, the single lean variable,
 user decision 2026-12-02 after the printed sample tipped over too easily at
@@ -571,6 +572,16 @@ rear-bottom edge; 31.1mm above the table (FOOT_H 2.0). Feet contact runs Z
 -48.25 .. -1.40 (`FIN_REACH` 45, `FRONT_FOOT_OFFSET` 0), unchanged by the
 lean.
 
+**With the bottom fill (`pilink-8hx.11`, `check_fit.sh` 2026-12-02).** The
+fill adds ~1.5 g (solid) ahead of the rear-bottom edge. Body 84 g, CoG at Q
+27.88 / bz 10.11 (`COG_Q`/`COG_BZ` updated to 27.9 / 10.1; the fill follows
+the lean, so these now move slightly with it), world Z -5.18, 30.6mm above
+the table. **Front margin 3.78mm** (~7.0° of tilt; 5.49mm with the fins;
+scad echo 3.80), ~1.2mm at LEAN 25, negative below ~22.6. Back 41.4mm
+(~53.5°). Button press to tip back: 7.42 N. Knob roll: 28.7 N.mm
+restoring, 3.31x nominal / 1.95x worst case. The list below is from before
+the fill (`pilink-8hx.10`).
+
 - **Front: 3.95mm** (CoG without fins, the conservative case; the scad's
   rounded `COG_Q`/`COG_BZ` echo 3.97): the body tips forward after ~7.2° of
   forward tilt (was ~2.4° at LEAN 25). Counting the fins' own mass (CoG Z
@@ -629,33 +640,74 @@ vertical sides, hypotenuse facing up, its rounded edges and heel arc; the
 filled front wedge only meets the back plate from below), the runners' ogee
 section (every layer inside the one below), the recesses (a Ø6.9 bridge
 0.6mm above the bed) and the back wall's outer face (30° from vertical)
-need no support. What does, at LEAN 30 (figures below derived from the
-LEAN 25 ones by the lean's sine; not re-measured on a slicer):
+need no support. The bottom wall used to; since `pilink-8hx.11` the bottom
+fill (below) carries it. The rest of the list is the interior. Numbers are
+at LEAN 30, from the rendered STL (downward-facing triangles grouped by
+surface angle from horizontal), not from a slicer.
 
-- **Top wall (inside):** its underside rises toward the open rim at
-  `LEAN_DEG` (30°) from horizontal, cantilevered ~8.6mm off the back wall
-  and spanning 123.5mm between the side walls. Needs support. Because the
-  back wall leans back under it, the supports stand on the back wall's
-  inner face (up to ~17mm tall at the rim; ~20mm at LEAN 25, ~33mm at
-  LEAN 15), not on the
-  bed: use "everywhere" supports, not "build plate only". They come out
-  through the open front.
-- **Bottom wall (outside):** its underside rises from the rear-bottom edge to
-  10.6 x sin(LEAN) = 5.3mm at the rim (30° from horizontal; 4.5mm at
-  LEAN 25).
-  - **FLOAT_GAP = 0:** the rear-bottom edge sits on the bed (a line, the
-    front pads' front edges just touching it), and the supports under the
-    bottom wall are a 0..5.3mm wedge.
-  - **FLOAT_GAP > 0:** the whole body hangs on the fins; the bottom wall needs
-    supports FLOAT_GAP .. FLOAT_GAP + 5.3mm tall from the bed.
-- **Minor:** the PCB bosses and spool post are short cylinders off the back
-  wall, now pointing 30° above horizontal (usually fine unsupported); the
-  USB-C opening's top edge is a 13.2mm bridge.
+- **Bottom wall (outside): bottom fill, no support (`pilink-8hx.11`).**
+  The wall's underside rises off the bed at `LEAN_DEG` from horizontal
+  (30°, i.e. a 60° overhang) from the rear-bottom edge to the rim's bottom
+  edge, w_y(0, `BACK_RIM_BZ` 10.4) = 5.2mm up and 9.0mm forward. Printed
+  with slicer support under that 0..5.2mm wedge, the bottom came out badly
+  (user test print, 2026-12-02). Reshaping the wall can't fix it, because
+  the rim edge is 9.0mm forward of the bed contact but only 5.2mm up, out
+  of reach of any 45° face from the rear-bottom edge. The material has to
+  come up from the bed. `BOTTOM_FILL` (Customizer `[Printing]`, on by
+  default) adds a solid prism under the wall's flat width (X 3 .. 124.5,
+  where the R3 corner rounds start), buried 0.5mm into the wall. It sits
+  flat on the bed from Z 0 to 3.81 and ends in a chamfer that rises at
+  `90 - PRINT_MAX_OVERHANG` = 45° to the rim's bottom edge. Behind it, a
+  matching 45° face runs from the bed up to the rear-bottom edge, zero
+  tall at FLOAT_GAP 0. Bed contact is `BACK_RIM_BZ * sin(45 - LEAN) /
+  sin 45` = 3.81mm at any FLOAT_GAP. At LEAN >= 45 the underside prints
+  on its own and the fill drops out. In the STL, the 30° underside area
+  below Y 5.8 drops from 1304 mm² to 41 mm². The 894 mm² chamfer is at
+  exactly 45°. ~1.5 g solid.
+  - **What's left:** the lowest strip of each bottom corner round still
+    faces down past 45°, out to 1.73mm from the fill's side face (41 mm²
+    for both, X 1.2..3.0 and 124.5..126.3). Each layer of that strip is
+    carried sideways by the fill next to it.
+  - **Looks:** a straight-on front view now sees the 45° chamfer where it
+    used to see the 30° underside, over the same height (bed to rim), so
+    the front silhouette doesn't change (`check_fit.py`'s front-view check
+    counts the fill as body). In side view the back shell's bottom-front
+    corner is now chamfered, and the underside angle steps from 45° to the
+    front shell's 30° at the seam.
+  - **FLOAT_GAP > 0:** the fill reaches the bed and closes the float under
+    the body (its rear face sticks out FLOAT_GAP behind the rear-bottom
+    edge at the bed). Switch `BOTTOM_FILL` off to keep the float. The
+    underside then needs support FLOAT_GAP .. FLOAT_GAP + 5.2mm tall, as
+    before.
+- **Top wall (inside): unchanged, still needs support (audited for
+  `pilink-8hx.11`).** Its underside rises toward the open rim at 30° from
+  horizontal: Qface 54 from the back wall's inner face (bz 2) to the seam
+  rabbet (bz 7.9), 5.9mm along the wall, then the rabbet's ceiling (the
+  1.0mm outer rim) for 2.5mm more to bz 10.4. It spans 121.5mm between the
+  side walls, ~550 mm² past the limit. The supports stand on the back
+  wall's inner face, up to 16.8mm tall at the rim (the rabbet ceiling's
+  front edge, world Y 52.8, over the back wall at Y 36.0). Use "everywhere"
+  supports, not "build plate only". They come out through the open front.
+  A 45° fillet from the back wall up to the ceiling would make it
+  self-supporting (15° off the ceiling in the local frame, 1.6mm deep at
+  the back wall). It wasn't added, because the ceiling is where the
+  antenna mount sits: `check_fit.py`'s assumed placement covers bz
+  4.3..10.4 of it in the back shell, X 57.25..106.05, up to 3.5mm deep,
+  and the pigtail notch is beside it. Where the antenna goes is a separate
+  decision, so it's filed as `pilink-8hx.12` (with the bosses below).
+- **Interior, minor:** the PCB bosses (Ø7/Ø7.5 x 7mm) and the spool post and
+  lugs (2.6mm) are cylinders off the back wall pointing 30° above
+  horizontal. Only a strip along each underside is past 45° (the boss
+  undersides are 30° for 7mm; H4's boss joins the top wall's). The USB-C
+  opening's top face is a 30° ceiling 2mm deep and 13.2mm wide. A slicer
+  set to "everywhere" supports these too.
 - A brim is advisable: a ~55mm-tall part standing on two 3mm fins and four
   small pads.
 
-Not verified: real feet, a printed fit, actual print quality with these
-supports, and the mass model (estimated densities, not a weighed part).
+Not verified: real feet, a printed fit, how the bottom fill's 45° chamfer
+and the corner-round strips actually print (needs a test print), print
+quality of the supported interior, and the mass model (estimated densities,
+not a weighed part).
 
 ### Deeper rear cavity, flush leg mounts, solid legs (`pilink-9i4`) (legs, strip and feet pockets superseded by `pilink-s98` above)
 
