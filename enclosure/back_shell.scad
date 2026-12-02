@@ -800,8 +800,12 @@ module feet_display() {
 // fins out moves the CoG forward, i.e. it is conservative for forward
 // tipping (the critical side). Re-measure (check_fit.sh prints it) if the
 // shells or the PCB stack change.
-COG_Q  = 28.4;    // mm up the face (check_fit.sh, pilink-s98: 28.35)
-COG_BZ = 10.2;    // mm forward of the back wall's outer face (check_fit.sh: 10.23)
+// Body-local, so LEAN_DEG does not move them. Measured 28.35 / 10.23 at
+// pilink-s98; check_fit.sh WARNs if the mass model drifts > 0.5 mm from these
+// and was OK at LEAN 30 after pilink-8hx.7's standoffs, lip and inserts
+// (pilink-8hx.10).
+COG_Q  = 28.4;    // mm up the face
+COG_BZ = 10.2;    // mm forward of the back wall's outer face
 COG_Y = w_y(COG_Q, COG_BZ);
 COG_Z = w_z(COG_Q, COG_BZ);
 TIP_MARGIN_FRONT = (FRONT_FOOT_Z + FOOT_DIA/2) - COG_Z;   // CoG to the front feet's front edge

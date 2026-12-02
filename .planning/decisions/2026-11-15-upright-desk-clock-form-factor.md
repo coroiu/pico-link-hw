@@ -86,7 +86,8 @@ stability, USB-C, legs) were answered by the user on 2026-11-15.
     feet outer edges at +/-33.25 mm). The "about 3x" under Rationale
     assumed 110 g on legs at +/-40 mm. Still stable; the physical test
     covers it.
-  - The face is now about 65° from the table, not 75°: the viewing-angle
+  - The face is now about 65° from the table, not 75° (about 60° since
+    the 2026-12-02 amendment below): the viewing-angle
     and height figures elsewhere in this ADR assume 15° and are not
     re-derived here.
   - Printing needs support inside under the top wall (up to about 20 mm
