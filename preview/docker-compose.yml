@@ -9,7 +9,18 @@ services:
       # obvious 8787, because something else on this machine already uses
       # 8787.
       - "0.0.0.0:8788:8787"
+    # Run the mounted scripts (below) through bash: git checks them out
+    # without the executable bit, and an image built before this mount
+    # existed still works.
+    entrypoint: ["bash", "/preview/scripts/entrypoint.sh"]
     volumes:
+      # The export scripts and the page, mounted over the copies baked into
+      # the image, so a restart runs the checked-out versions. Without these
+      # a plain restart kept serving a weeks-old export_enclosure.py that
+      # showed the front shell mirrored (pilink-8hx.13). Dockerfile changes
+      # still need `docker compose up --build`.
+      - ./scripts:/preview/scripts:ro
+      - ./site/index.html:/preview/site/index.html:ro
       - ../hardware:/work/hardware:ro
       - ../enclosure:/work/enclosure:ro
       # Only read for the source commit shown in the Files section (a file,

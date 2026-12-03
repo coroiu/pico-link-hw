@@ -56,4 +56,6 @@ ENV SITE_DIR=/preview/site \
 
 EXPOSE 8787
 
-ENTRYPOINT ["/preview/scripts/entrypoint.sh"]
+# Through bash: docker-compose.yml mounts ../scripts over /preview/scripts,
+# and git checks those out without the executable bit.
+ENTRYPOINT ["bash", "/preview/scripts/entrypoint.sh"]

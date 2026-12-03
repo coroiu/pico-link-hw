@@ -24,6 +24,17 @@ Edit `hardware/*.kicad_pcb`, any `hardware/*.kicad_sch` sheet, or
 `enclosure/*.scad` while the stack is running and the page updates within a
 few seconds -- no restart needed.
 
+`scripts/` and `site/index.html` are mounted from the checkout over the
+copies baked into the image, so the container always runs the export code
+that's checked out: editing an `export*.py`/`export.sh` re-exports on the
+spot, and an `entrypoint.sh` or `index.html` change needs only
+`docker compose restart`. Before this mount existed, a restart kept running
+the scripts copied in at the last `--build`, which is how the preview came to
+show the front shell mirrored after the scripts had been fixed
+(pilink-8hx.13). Changes to `Dockerfile` or `docker-compose.yml` itself
+still need `docker compose up -d --build` (a plain `restart` doesn't apply
+compose changes).
+
 ## How it works
 
 - Base image: `kicad/kicad:10.0` (ships `kicad-cli`), plus `openscad`,
