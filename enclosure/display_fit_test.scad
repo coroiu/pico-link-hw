@@ -19,7 +19,7 @@
 // Try: first heat-set an M2x4x3.2 insert in the H4 standoff, as on the shell
 // (check it goes in straight and the thin wall on the pocket side holds).
 // Then put the panel in following the insertion sequence in
-// display_mount.scad's header: tilted ~10 degrees, button end down onto the
+// display_mount.scad's header: tilted ~10 degrees (7..14 works), button end down onto the
 // floor, slid under the lip against its wall, knob end pressed down until
 // both clips snap over. The knob end must pass the H4 standoff without
 // touching it. The panel should sit flat on the window ring with no rattle
@@ -32,7 +32,19 @@
 //   - won't swing under the lip            -> PANEL_BACK_GAP or RETAINER_LIP_OVERLAP
 //   - clips crack or barely hold           -> CLIP_BARB, CLIP_BEAM_T
 //   - insert loose / cracks the standoff   -> INSERT_HOLE_D
+//   - screen too deep / plate too thin     -> RECESS_DEPTH
+//   - too much / too little black border   -> WINDOW_REVEAL (bevel land: WINDOW_LAND)
+// The first print of this piece (2026-12-05, RECESS_DEPTH still 1.2) fit
+// perfectly: keep the [Display panel fit] values.
 // =================================================================
+
+/* [Display window] */
+// Plate thickness in front of the panel = depth of the glass below the outer face, mm. Was 1.2; 0.8 puts the screen closer to the face (the 0.4 goes behind the panel; FRONT_CAVITY unchanged).
+RECESS_DEPTH = 0.8; // [0.6:0.1:1.4]
+// Black border shown round the active area at the screen plane, mm per side.
+WINDOW_REVEAL = 0.8; // [0:0.1:1.4]
+// Straight land at the screen plane before the 45-degree bevel toward the outer face, mm.
+WINDOW_LAND = 0.2; // [0.1:0.05:0.6]
 
 /* [Display panel fit] */
 // Pocket clearance around the panel frame, mm per side.

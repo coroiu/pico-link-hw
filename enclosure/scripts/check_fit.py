@@ -677,7 +677,7 @@ def display_insertion_checks(rec, failed, fv, ev, rigid, beams, inserts):
     pose, from the open back, past everything already in the shell (H4's
     insert included: inserts are heat-set first). Sweeps the full-thickness
     panel along the insertion sequence in display_mount.scad's header:
-      A. tilted INSERT_TILT_DEG (knob end up), lowered straight down until its
+      A. tilted (knob end up), lowered straight down until its
          button end's front edge is on the pocket floor, its back corner just
          short of the lip tip;
       B. slid toward the buttons until its back corner meets the lip wall;
@@ -687,7 +687,9 @@ def display_insertion_checks(rec, failed, fv, ev, rigid, beams, inserts):
     arc between 0.25-degree steps sags < 0.001mm). The rigid shell
     (front_shell(beams = false)) and the inserts must not be touched at all;
     the flex clip beams only at their barbs, by no more than CLIP_BARB (the
-    deflection the beam's strain budget allows)."""
+    deflection the beam's strain budget allows). Run at both ends of the
+    usable tilt window (display_mount.scad INSERT_TILT_MIN..MAX, 0.25 deg
+    in) and at INSERT_TILT_DEG; 0.5 deg below the window it must be blocked."""
     MX, QT = ev["MARGIN_X"], ev["QTOP"]
     px0, px1, py0, py1 = ev["PANEL_BOX"]
     X0, X1, Q0, Q1 = px0 + MX, px1 + MX, QT - py1, QT - py0
@@ -696,13 +698,18 @@ def display_insertion_checks(rec, failed, fv, ev, rigid, beams, inserts):
     zfl, m = fv["PANEL_FRONT_Z"], 0.02         # pocket floor; running gap kept off every surface
     xw, xl = X1 + c, X1 - ol                     # lip wall, lip tip
     th0 = fv["INSERT_TILT_DEG"]
-    # display_mount.scad INSERT_TILT_MAX, recomputed (a list comprehension there)
-    tilt_max = max(a / 10.0 for a in range(451) if T * math.cos(math.radians(a / 10.0)) + (c + ol) * math.tan(
-        math.radians(a / 10.0)) <= T + fv["PANEL_BACK_GAP"])
+    # display_mount.scad INSERT_TILT_MIN / INSERT_TILT_MAX, recomputed (list
+    # comprehensions there), with the same running gap m
+    def rad(d):
+        return math.radians(d)
+    angles = [i / 10.0 for i in range(451)]
+    tilt_max = max(t for t in angles if m + T * math.cos(rad(t)) + (c + ol - m) * math.tan(rad(t)) <= T + fv["PANEL_BACK_GAP"])
+    tilt_min = min(t for t in angles if xl - T * math.sin(rad(t)) - m - W * math.cos(rad(t)) >= X0 - c + m
+                   or zfl + W * math.sin(rad(t)) >= fv["FRONT_SHELL_DEPTH"])
 
     def pose(xb, zf, th):
-        """Corners of the panel tilted th degrees (knob end up), front face's
-        button edge at X xb, Z zf."""
+        # Corners of the panel tilted th degrees (knob end up), front face's
+        # button edge at X xb, Z zf.
         a = math.radians(th)
         pts = []
         for u in (-W, 0.0):
@@ -714,48 +721,68 @@ def display_insertion_checks(rec, failed, fv, ev, rigid, beams, inserts):
     def hull(p0, p1):
         return trimesh.convex.convex_hull(np.vstack([p0, p1]))
 
-    s0 = math.sin(math.radians(th0))
-    xa = xl - T * s0 - m
-    steps = [("A lower, tilted %g deg" % th0, pose(xa, fv["FRONT_SHELL_DEPTH"] + 0.5, th0), pose(xa, zfl + m, th0)),
-             ("B slide under the lip", pose(xa, zfl + m, th0), pose(xw - m - T * s0, zfl + m, th0))]
-    n = int(round(th0 / 0.25))
-    for i in range(n):
-        t0, t1 = th0 * (n - i) / n, th0 * (n - i - 1) / n
-        steps.append(("C swing down %.2f -> %.2f deg" % (t0, t1),
-                      pose(xw - m - T * math.sin(math.radians(t0)), zfl + m, t0),
-                      pose(xw - m - T * math.sin(math.radians(t1)), zfl + m, t1)))
-    steps.append(("D settle to the seated position", pose(xw - m, zfl + m, 0.0), pose(X1, zfl + m, 0.0)))
+    def sequence(t):
+        s0 = math.sin(math.radians(t))
+        xa = xl - T * s0 - m
+        steps = [("A lower, tilted %g deg" % t, pose(xa, fv["FRONT_SHELL_DEPTH"] + 0.5, t), pose(xa, zfl + m, t)),
+                 ("B slide under the lip", pose(xa, zfl + m, t), pose(xw - m - T * s0, zfl + m, t))]
+        n = int(math.ceil(t / 0.25))
+        for i in range(n):
+            t0, t1 = t * (n - i) / n, t * (n - i - 1) / n
+            steps.append(("C swing down %.2f -> %.2f deg" % (t0, t1),
+                          pose(xw - m - T * math.sin(math.radians(t0)), zfl + m, t0),
+                          pose(xw - m - T * math.sin(math.radians(t1)), zfl + m, t1)))
+        steps.append(("D settle to the seated position", pose(xw - m, zfl + m, 0.0), pose(X1, zfl + m, 0.0)))
+        return steps
 
     hard = union([rigid, inserts])
-    worst, bad = 0.0, []
     bx0, bx1 = fv["CLIP_CX"] - fv["CLIP_BARB_LEN"] / 2, fv["CLIP_CX"] + fv["CLIP_BARB_LEN"] / 2
-    defl, beam_bad = 0.0, []
-    for label, p0, p1 in steps:
-        h = hull(p0, p1)
-        v, loc = inter(h, hard)
-        if v > 1e-3:
-            bad.append("%s: %.3f mm3 at %s" % (label, v, loc))
-        worst = max(worst, v)
-        r = trimesh.boolean.intersection([h, beams], engine="manifold")
-        for piece in ([] if r is None or len(r.faces) == 0 else r.split(only_watertight=False)):
-            if mesh_volume(piece) < 1e-4:
+
+    def sweep(t, beams_too=True):
+        steps = sequence(t)
+        bad, defl, beam_bad = [], 0.0, []
+        for label, p0, p1 in steps:
+            h = hull(p0, p1)
+            v, loc = inter(h, hard)
+            if v > 1e-3:
+                bad.append("%s: %.3f mm3 at %s" % (label, v, loc))
+            if not beams_too:
                 continue
-            lo, hi = piece.bounds
-            d = (hi[1] - Q0) if lo[1] < (Q0 + Q1) / 2 else (Q1 - lo[1])   # reach past the panel's nominal edge
-            defl = max(defl, d)
-            if lo[0] < bx0 - 0.02 or hi[0] > bx1 + 0.02 or d > fv["CLIP_BARB"] + 0.02:
-                beam_bad.append("%s: X %.2f..%.2f, deflection %.2f" % (label, lo[0], hi[0], d))
-    rec("display panel insertion path vs rigid front shell + inserts", "FAIL" if bad else "OK",
-        ("; ".join(bad[:4]) + (" (+%d more)" % (len(bad) - 4) if len(bad) > 4 else "")) if bad else
-        "%d swept steps (lower at %g deg, slide under the lip, swing down, settle): no contact; lip limit %s deg" % (
-            len(steps), th0, "%.1f" % tilt_max))
-    if bad:
-        failed.append("display panel insertion path")
-    rec("display panel insertion path vs clip beams: only the barbs, <= CLIP_BARB", "FAIL" if beam_bad else "OK",
-        "; ".join(beam_bad[:4]) if beam_bad else "largest beam deflection on the way in %.2f mm (CLIP_BARB %.2f, strain-checked)" % (
-            defl, fv["CLIP_BARB"]))
-    if beam_bad:
-        failed.append("display panel insertion vs clip beams")
+            r = trimesh.boolean.intersection([h, beams], engine="manifold")
+            for piece in ([] if r is None or len(r.faces) == 0 else r.split(only_watertight=False)):
+                if mesh_volume(piece) < 1e-4:
+                    continue
+                lo, hi = piece.bounds
+                d = (hi[1] - Q0) if lo[1] < (Q0 + Q1) / 2 else (Q1 - lo[1])   # reach past the panel's nominal edge
+                defl = max(defl, d)
+                if lo[0] < bx0 - 0.02 or hi[0] > bx1 + 0.02 or d > fv["CLIP_BARB"] + 0.02:
+                    beam_bad.append("%s: X %.2f..%.2f, deflection %.2f" % (label, lo[0], hi[0], d))
+        return len(steps), bad, defl, beam_bad
+
+    # Inside the usable window (both ends, 0.25 deg in, and INSERT_TILT_DEG):
+    # no contact with anything rigid, the beams only at the barbs.
+    for t in (round(tilt_min + 0.25, 2), th0, round(tilt_max - 0.25, 2)):
+        nst, bad, defl, beam_bad = sweep(t)
+        rec("display panel insertion at %g deg vs rigid front shell + inserts" % t, "FAIL" if bad else "OK",
+            ("; ".join(bad[:4]) + (" (+%d more)" % (len(bad) - 4) if len(bad) > 4 else "")) if bad else
+            "%d swept steps (lower, slide under the lip, swing down, settle): no contact; usable tilt %.1f..%.1f deg" % (
+                nst, tilt_min, tilt_max))
+        if bad:
+            failed.append("display panel insertion path at %g deg" % t)
+        rec("display panel insertion at %g deg vs clip beams: only the barbs, <= CLIP_BARB" % t, "FAIL" if beam_bad else "OK",
+            "; ".join(beam_bad[:4]) if beam_bad else "largest beam deflection on the way in %.2f mm (CLIP_BARB %.2f, strain-checked)" % (
+                defl, fv["CLIP_BARB"]))
+        if beam_bad:
+            failed.append("display panel insertion vs clip beams at %g deg" % t)
+    # Just below it the sweep must hit the H4 standoff: shows the stated lower
+    # bound is the real one. (Above the upper bound the lip only bites by a
+    # few hundredths at first, under inter()'s sliver tolerance: not tested.)
+    for t, what in ((round(tilt_min - 0.5, 2), "H4 standoff"),):
+        nst, bad, _, _ = sweep(t, beams_too=False)
+        rec("display panel insertion at %g deg (outside the window) is blocked" % t, "INFO" if bad else "FAIL",
+            ("expected (%s): %s" % (what, bad[0])) if bad else "no contact: the computed tilt window is too narrow")
+        if not bad:
+            failed.append("display insertion window bound at %g deg" % t)
     # The same path without step A's clearance: panel lowered FLAT from
     # behind must be blocked by the lip (otherwise the lip holds nothing).
     flat = hull(pose(X1, fv["FRONT_SHELL_DEPTH"] + 0.5, 0.0), pose(X1, zfl + m, 0.0))
@@ -1273,7 +1300,7 @@ def main():
     # printed the same way round (relief on the left seen from the front).
     tv = scad_vars(os.path.join(enc, "display_fit_test.scad"))
     tun = ("POCKET_CLEARANCE", "PANEL_BACK_GAP", "RETAINER_LIP_OVERLAP", "CLIP_PRELOAD", "CLIP_BARB", "CLIP_BEAM_T",
-           "INSERT_HOLE_D", "INSERT_POCKET_EXTRA", "STANDOFF_WALL")
+           "RECESS_DEPTH", "WINDOW_REVEAL", "WINDOW_LAND", "INSERT_HOLE_D", "INSERT_POCKET_EXTRA", "STANDOFF_WALL")
     diff = ["%s %s vs %s" % (k, fv.get(k), tv.get(k)) for k in tun if fv.get(k) != tv.get(k)]
     rec("display fit tunables: front_shell.scad == display_fit_test.scad", "FAIL" if diff else "OK",
         "; ".join(diff) if diff else ", ".join("%s %g" % (k, fv[k]) for k in tun))

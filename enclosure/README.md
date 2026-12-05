@@ -114,8 +114,9 @@ in the file is cited in a comment next to it, sourced from:
 
 Key numbers (all re-derivable from the file's own named constants):
 face 127.5 x 56mm (`pilink-6lz`; was 122), 2.0mm wall/face thickness,
-8.25mm outer-face-to-PCB depth (`pilink-crd`; 7.5 before); display window 48.96 x 36.72mm (active area), recessed 1.2mm
-below the outer face (panel mount: see "Display panel mount" below); knob/encoder opening with an 8.5mm through-hole
+8.25mm outer-face-to-PCB depth (`pilink-crd`; 7.5 before); display window 50.56 x 38.32mm at the screen plane (active area + 0.8mm
+reveal per side), bevelled 45 degrees to the face, glass 0.8mm below the
+outer face (`pilink-crd`; 1.2 before) (panel mount: see "Display panel mount" below); knob/encoder opening with an 8.5mm through-hole
 (assumed 7mm bushing + clearance — **not confirmed**, flagged in the
 file) plus an 18mm x 1.2mm inner-face countersink; four Ø8.4mm button
 bores on the A/B/X/Y diamond; two Ø1.5mm top-edge pinholes at x=44.5/54.5mm
@@ -161,15 +162,28 @@ needs holding without tape or foam on the PCB.
   the panel's top-knob corner came inside H4's insert knurl and could not get
   past it). Board x 29.38..88.38, y 5..47 (`common.scad`).
 - **Pocket:** `POCKET_CLEARANCE` 0.2mm per side (was 1.0), floor (the
-  register the panel's front sits on) at `RECESS_DEPTH` 1.2.
+  register the panel's front sits on) at `RECESS_DEPTH`. The first test
+  print (2026-12-05, pocket floor still at 1.2) fit perfectly, so the pocket,
+  lip and clip values are frozen at that print's.
+- **Window and face depth** (user request after that print):
+  `RECESS_DEPTH` **0.8** (was 1.2): the plate in front of the panel is 0.8
+  thick (4 layers at 0.2) and the glass sits 0.4 closer to the face.
+  `FRONT_CAVITY` is unchanged, so the 0.4 goes behind the panel; the clips,
+  lip and insertion sweep all follow the panel's new Z. The window shows
+  `WINDOW_REVEAL` 0.8mm of the black border round the active area on every
+  side at the screen plane, through a `WINDOW_LAND` 0.2mm straight land
+  there, then widens at 45 degrees to the outer face (51.76 x 39.52 at the
+  face). The panel keeps >= 1.64mm of ledge on the register all round
+  (asserted >= 1.0). The bevel prints face down as a 45-degree overhang.
 - **Holding the panel** (all printed with the shell, face down, no supports):
   - button side: a fixed lip (0.8 over the back edge, 0.2 behind it) on a
     2mm wall. The panel goes in tilted, button edge under the lip, then is
     laid flat (sequence below). The lip limits the tilt: with the edge
-    pushed against the wall the panel can swing down from up to ~16 degrees
-    (knob end ~16mm up); held 0.2mm off the wall, as when seated, its back
-    corner hits the wall at ~5 degrees, so push the edge home first. The
-    sequence uses 10 degrees (`INSERT_TILT_DEG`, asserted under the limit);
+    pushed against the wall the panel can swing down from up to 16.3
+    degrees with nothing to spare (14.4 keeping a 0.02mm running gap); held
+    0.2mm off the wall, as when seated, its back corner hits the wall at ~5
+    degrees, so push the edge home first. The sequence uses 10 degrees
+    (`INSERT_TILT_DEG`, asserted inside the 7..14-degree range below);
   - top and bottom edges: one flex clip each, an 18mm bridge beam (0.8 x
     1.4) between two posts with a barb at mid-span. The beam bends in the
     face plane, so its strain runs along the printed lines (1.2% for the
@@ -186,7 +200,13 @@ needs holding without tape or foam on the PCB.
 - **Insertion sequence** (shell face down; all four inserts, H4's included,
   heat-set first):
   1. hold the panel glass down, ribbon tail up out of the shell, tilted ~10
-     degrees along its length, knob end ~10mm higher;
+     degrees along its length, knob end ~10mm higher. The usable range is
+     about **7..14 degrees** (knob end ~7.5..14.7mm up), rechecked at
+     `RECESS_DEPTH` 0.8. Below ~7.3 degrees the knob end comes down on the H4
+     standoff, which it overhangs until ~11.5 degrees. The 14.4 upper figure
+     keeps a 0.02mm running gap under the lip; the lip itself only binds
+     past 16.3 degrees. (`INSERT_TILT_MIN` / `INSERT_TILT_MAX`, echoed;
+     the re-review of PR #118 measured about 7..14 at the old depth.)
   2. lower it straight down until the button end's front edge rests on the
      pocket floor just short of the lip (the knob end is still ~10mm up,
      clear of H4 and the corner stub);
@@ -198,17 +218,22 @@ needs holding without tape or foam on the PCB.
 
   To remove it, spread the two barbs outward with a spudger and lift the
   knob end. `check_fit.py` sweeps the panel along steps 2-4 (and the final
-  settle) against the shell and the inserts.
+  settle) against the shell and the inserts, at both ends of the tilt range
+  and at 10 degrees, and checks that a tilt just below the range hits H4.
 - **Ribbon relief:** 2.0mm wide on the knob side, over the ribbon's stiffened
   section band (3.5..39mm from the panel's bottom edge, photo, read by eye)
-  + 0.5 each end, 0.4mm deeper than the pocket floor. The fold bulges ~1.5mm
+  + 0.5 each end, 0.2mm deeper than the pocket floor, leaving 0.6mm of face in
+  front of it (`RIBBON_RELIEF_MIN_PLATE`; it was 0.4 deeper at
+  `RECESS_DEPTH` 1.2, which would now leave 0.4). The fold bulges ~1.5mm
   past the frame; the stiffened section then lies behind the panel. Its top
   edge is ~1.7mm below the H4 standoff (photo estimate).
-- **Depth behind the panel:** panel back Z 3.5, PCB front Z 8.25: **4.75mm**
-  to the board (`FRONT_CAVITY` 6.25, user decision). The FPC extension's
+- **Depth behind the panel:** panel back Z 3.1, PCB front Z 8.25: **5.15mm**
+  to the board (`FRONT_CAVITY` 6.25, user decision, plus the 0.4 freed by
+  `RECESS_DEPTH` 0.8). The FPC extension's
   joining board is not housed here.
-- **Tuning:** the six fit values ([Display panel fit]) and the three
-  fastener values ([Fasteners]: `INSERT_HOLE_D`, `INSERT_POCKET_EXTRA`,
+- **Tuning:** the six fit values ([Display panel fit]), the three window
+  values ([Display window]: `RECESS_DEPTH`, `WINDOW_REVEAL`, `WINDOW_LAND`)
+  and the three fastener values ([Fasteners]: `INSERT_HOLE_D`, `INSERT_POCKET_EXTRA`,
   `STANDOFF_WALL`) are Customizer parameters at the top of
   `front_shell.scad` and of `display_fit_test.scad`, a ~71 x 55mm cut-out of
   the face with the same pocket, window, relief, lip and clips, plus the
@@ -253,7 +278,7 @@ frame Z):
 | screw tip (`SCREW_SEAT_Z - 12`) | 4.65 |
 | insert bottom | 4.25 |
 | insert pocket floor | 3.25 |
-| display panel back face (`PANEL_BACK_Z`) | 3.5 |
+| display panel back face (`PANEL_BACK_Z`) | 3.1 |
 | inner face of the face plate | 2.0 |
 
 (`pilink-crd` added 0.75mm to `FRONT_CAVITY`, so every row from the PCB

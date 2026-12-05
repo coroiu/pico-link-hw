@@ -28,7 +28,7 @@
 // the pilink-2yw diamond shift are history only.
 //
 // REVISION (code-review NOT APPROVED on 8da37dc, fixed here): (1) the
-// display glass now actually registers at Z=RECESS_DEPTH (1.2mm) below
+// display glass now actually registers at Z=RECESS_DEPTH (1.2mm then; 0.8 since pilink-crd) below
 // the outer face -- see display_cutouts()/panel pocket below -- instead
 // of the old geometry's real Z=FACE_T (2.0mm); (2) the board-to-face Y
 // mapping is confirmed (not just inherited) to match back_shell.scad's
@@ -72,7 +72,11 @@
 // standoff stops at the pocket outline over its full height, so nothing
 // rigid hangs over the panel's way in from the back (review of PR #118; the
 // standoffs now live in front_standoffs.scad, shared with the test print).
-// FRONT_CAVITY grew 5.5 -> 6.25 (common.scad).
+// FRONT_CAVITY grew 5.5 -> 6.25 (common.scad). After the first test print
+// fit (2026-12-05): the plate in front of the panel is thinner (RECESS_DEPTH
+// 1.2 -> 0.8, the 0.4 goes behind the panel), and the window shows 0.8mm of
+// black round the active area with a 45-degree bevel to the face ([Display
+// window] below; display_mount.scad).
 // =================================================================
 
 /* [Fasteners] */
@@ -83,8 +87,16 @@ INSERT_POCKET_EXTRA = 1.0; // [0.3:0.1:1.5]
 // Standoff wall around the insert's knurl OD, mm (>= 1.2: 3 perimeters at 0.4).
 STANDOFF_WALL = 1.4; // [1.2:0.1:2.5]
 
+/* [Display window] */
+// Plate thickness in front of the panel = depth of the glass below the outer face, mm. Was 1.2; 0.8 puts the screen closer to the face (the 0.4 goes behind the panel; FRONT_CAVITY unchanged).
+RECESS_DEPTH = 0.8; // [0.6:0.1:1.4]
+// Black border shown round the active area at the screen plane, mm per side.
+WINDOW_REVEAL = 0.8; // [0:0.1:1.4]
+// Straight land at the screen plane before the 45-degree bevel toward the outer face, mm.
+WINDOW_LAND = 0.2; // [0.1:0.05:0.6]
+
 /* [Display panel fit] */
-// Pocket clearance around the panel frame, mm per side. 0.2 with a printer good to ~0.1 (printed 61 x 44 pocket measured 60.9 x 44.03) against the measured 59.0 x 41.95 frame. Tune with display_fit_test.scad, then copy here.
+// Pocket clearance around the panel frame, mm per side. 0.2 with a printer good to ~0.1 (printed 61 x 44 pocket measured 60.9 x 44.03) against the measured 59.0 x 41.95 frame; the first display_fit_test.scad print (2026-12-05) fit perfectly with this group's values. Tune there, then copy here.
 POCKET_CLEARANCE = 0.2; // [0.05:0.05:0.6]
 // Gap between the panel's back face and the rigid button-side lip, mm. Absorbs thickness tolerance and lip droop; with RETAINER_LIP_OVERLAP it sets how steeply the panel can be swung in under the lip (display_mount.scad echoes the limit).
 PANEL_BACK_GAP = 0.2; // [0.05:0.05:0.5]
