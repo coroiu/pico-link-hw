@@ -135,14 +135,22 @@ the scan (`n`) needs the antenna. A missing display or a dead ESP32 cannot hang 
 
 ### Display notes
 
-- Power the board off before connecting or removing the panel. J501's mating
-  orientation with this panel's tail has not been confirmed on hardware
-  (`hardware/BOM.md`, `pilink-4b6`); check it against the datasheet first.
+- Power the board off before connecting or removing the panel. **On this board
+  revision J501's pin order is reversed against the panel as designed
+  (`pilink-xaq`): plugging it in that way shorts the supply.** What worked on
+  one board: panel face up, turned 180 degrees, ribbon folded under and
+  inserted from the knob side. Before power, there must be no steady
+  continuity beep across C502, nor across C501.
 - The backlight starts off; `b` switches it on. Without a panel the boost
   converter runs open-circuit and the AP3031 limits its output to 15.5-19.5 V
   (C502 is rated 50 V).
 - `o` cycles four landscape `MADCTL` values. Note which one shows the `F`
-  upright and unmirrored, with the red square top left.
+  upright and unmirrored, with the red square top left. The first, `0xa0`,
+  suits a panel turned 180 degrees with its ribbon leaving the knob side.
+- `f` cycles the backlight PWM frequency (500 Hz first). On one board 25 kHz
+  at 50 % whined audibly, while 500 Hz was silent and steady at 50 % and 20 %;
+  100 % was silent too. 200 Hz at 50 % was better than 25 kHz, with one momentary
+  flicker; the remaining frequencies were not compared.
 - `v` toggles colour inversion. The default (on) and the controller settings
   come from Crystalfontz's public-domain demo for this panel.
 

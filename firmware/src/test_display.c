@@ -19,8 +19,10 @@
 #define LCD_W 320
 #define LCD_H 240
 
-#define BACKLIGHT_PWM_HZ 25000u // AP3031 accepts high-frequency dimming
-#define BACKLIGHT_PWM_WRAP 999u
+// Backlight PWM frequencies, the default first. On one board 25 kHz at 50%
+// whined audibly and 500 Hz was silent at 50% and 20%.
+static const uint32_t PWM_CHOICES_HZ[] = {500, 1000, 2000, 5000, 10000, 20000, 25000, 50000, 100000, 200};
+#define PWM_CHOICE_COUNT ((int)(sizeof(PWM_CHOICES_HZ) / sizeof(PWM_CHOICES_HZ[0])))
 
 #define RGB565(r, g, b) ((uint16_t)((((r) & 0xf8) << 8) | (((g) & 0xfc) << 3) | ((b) >> 3)))
 #define BLACK RGB565(0, 0, 0)
@@ -56,9 +58,12 @@ static const lcd_init_step_t LCD_INIT[] = {
     {0xe1, 14, {0xd0, 0xca, 0x0f, 0x08, 0x08, 0x07, 0x2e, 0x5c, 0x40, 0x34, 0x09, 0x0b, 0x1b, 0x28}},
 };
 
-// Landscape values of MADCTL (MV set, BGR set). Which one is upright and not
-// mirrored depends on how the panel is mounted; find out on the bench.
-static const uint8_t MADCTL_CHOICES[] = {0x28, 0xe8, 0x68, 0xa8};
+// Landscape values of MADCTL (MV set, RGB order: with the BGR bit set this
+// panel shows red and blue swapped). Which one is upright and not mirrored
+// depends on how the panel is mounted. The first suits a panel turned 180
+// degrees, with its ribbon leaving the knob side; the second is the 180 degree
+// opposite.
+static const uint8_t MADCTL_CHOICES[] = {0xa0, 0x60, 0x20, 0xe0};
 
 static const char *const PATTERN_NAMES[] = {
     "orientation card: white 1 px border; red top-left, green top-right, blue bottom-left, "
@@ -155,8 +160,20 @@ static void lcd_init(uint8_t madctl, bool inverted) {
     lcd_write(0x29, NULL, 0);                   // DISPON
 }
 
+static uint32_t backlight_period = 1; // PWM counts per cycle
+
 static void backlight_set(int percent) {
-    pwm_set_gpio_level(PIN_LCD_BACKLIGHT, (uint16_t)((BACKLIGHT_PWM_WRAP + 1) * percent / 100));
+    pwm_set_gpio_level(PIN_LCD_BACKLIGHT, (uint16_t)(backlight_period * (uint32_t)percent / 100));
+}
+
+static void backlight_set_frequency(uint slice, uint32_t hz) {
+    uint32_t sys = clock_get_hz(clk_sys);
+    // Smallest whole divider that keeps the period below 16 bits, so that a
+    // 100% level (period itself) still fits in the compare register.
+    uint32_t div = (uint32_t)(sys / ((uint64_t)hz * 65535u)) + 1;
+    backlight_period = sys / (div * hz);
+    pwm_set_clkdiv_int_frac(slice, (uint8_t)div, 0);
+    pwm_set_wrap(slice, (uint16_t)(backlight_period - 1));
 }
 
 static void output_pin(uint pin, bool value) {
@@ -180,19 +197,19 @@ void test_display(void) {
 
     uint slice = pwm_gpio_to_slice_num(PIN_LCD_BACKLIGHT);
     pwm_config cfg = pwm_get_default_config();
-    pwm_config_set_clkdiv(&cfg, (float)clock_get_hz(clk_sys) /
-                                    (BACKLIGHT_PWM_HZ * (BACKLIGHT_PWM_WRAP + 1)));
-    pwm_config_set_wrap(&cfg, BACKLIGHT_PWM_WRAP);
-    pwm_init(slice, &cfg, true);
+    pwm_init(slice, &cfg, false);
+    backlight_set_frequency(slice, PWM_CHOICES_HZ[0]);
+    pwm_set_enabled(slice, true);
     pwm_set_gpio_level(PIN_LCD_BACKLIGHT, 0);
     gpio_set_function(PIN_LCD_BACKLIGHT, GPIO_FUNC_PWM);
 
-    int pattern = 0, rotation = 0, brightness = 50;
+    int pattern = 0, rotation = 0, brightness = 50, frequency = 0;
     bool inverted = true, backlight = false;
     lcd_init(MADCTL_CHOICES[rotation], inverted);
 
     printf("n next pattern, o orientation, v inversion, b backlight on/off,\n"
-           "+/- brightness, x reset and re-initialise the panel, q quit\n"
+           "+/- brightness, f backlight PWM frequency, x reset and re-initialise the panel,\n"
+           "q quit\n"
            "Backlight is OFF; press b.\n");
     printf("pattern: %s\n", PATTERN_NAMES[pattern]);
 
@@ -228,6 +245,13 @@ void test_display(void) {
                 if (brightness < 10) brightness = 10;
                 if (backlight) backlight_set(brightness);
                 printf("brightness %d%%%s\n", brightness, backlight ? "" : " (backlight off)");
+                break;
+            case 'f':
+                frequency = (frequency + 1) % PWM_CHOICE_COUNT;
+                backlight_set_frequency(slice, PWM_CHOICES_HZ[frequency]);
+                if (backlight) backlight_set(brightness);
+                printf("backlight PWM %lu Hz, %d%%%s\n", (unsigned long)PWM_CHOICES_HZ[frequency],
+                       brightness, backlight ? "" : " (backlight off)");
                 break;
             case 'x':
                 lcd_init(MADCTL_CHOICES[rotation], inverted);
