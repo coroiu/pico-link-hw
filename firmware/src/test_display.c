@@ -19,8 +19,9 @@
 #define LCD_W 320
 #define LCD_H 240
 
-// Backlight PWM frequencies to try by ear: 25 kHz at 50% made the board whine.
-static const uint32_t PWM_CHOICES_HZ[] = {25000, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000};
+// Backlight PWM frequencies, the default first. On one board 25 kHz at 50%
+// whined audibly and 500 Hz was silent at 50% and 20%.
+static const uint32_t PWM_CHOICES_HZ[] = {500, 1000, 2000, 5000, 10000, 20000, 25000, 50000, 100000, 200};
 #define PWM_CHOICE_COUNT ((int)(sizeof(PWM_CHOICES_HZ) / sizeof(PWM_CHOICES_HZ[0])))
 
 #define RGB565(r, g, b) ((uint16_t)((((r) & 0xf8) << 8) | (((g) & 0xfc) << 3) | ((b) >> 3)))

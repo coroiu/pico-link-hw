@@ -147,8 +147,9 @@ the scan (`n`) needs the antenna. A missing display or a dead ESP32 cannot hang 
 - `o` cycles four landscape `MADCTL` values. Note which one shows the `F`
   upright and unmirrored, with the red square top left. The first, `0xa0`,
   suits a panel turned 180 degrees with its ribbon leaving the knob side.
-- `f` cycles the backlight PWM frequency (25 kHz first). At 25 kHz and 50 %
-  one board whined audibly; at 100 % it was silent. Use `f` to compare by ear.
+- `f` cycles the backlight PWM frequency (500 Hz first). On one board 25 kHz
+  at 50 % whined audibly, while 500 Hz was silent and steady at 50 % and 20 %;
+  100 % was silent too. The other frequencies were not compared.
 - `v` toggles colour inversion. The default (on) and the controller settings
   come from Crystalfontz's public-domain demo for this panel.
 
