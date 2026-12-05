@@ -98,10 +98,12 @@ $fn = 48;
 FACE_T = 2.0;
 
 // Outer-face-to-PCB depth. Source: front_shell.scad's
-// FRONT_SHELL_DEPTH (== FACE_T + GAP_FACE_TO_PCB = 2.0 + 5.5 = 7.5mm),
-// itself from proposal 6c: "5.5 mm to the PCB (5.0 mm switches, 3.3 mm
-// panel stack, J501 about 2 mm)" -> 2.0 + 5.5 = 7.5mm.
-FRONT_SHELL_DEPTH = 7.5;
+// FRONT_SHELL_DEPTH (== FACE_T + GAP_FACE_TO_PCB = 2.0 + 6.25 = 8.25mm,
+// common.scad Z_PCB_FRONT). Was 2.0 + 5.5 = 7.5mm from proposal 6c until
+// pilink-crd deepened the front cavity 0.75mm for the display panel's
+// measured 2.3mm thickness and its folded ribbon; check_fit.py checks the
+// stem against the switch actuators, so a stale value here shows up there.
+FRONT_SHELL_DEPTH = 8.25;
 
 // Button bore diameter actually cut in front_shell.scad
 // (BUTTON_BORE_DIA = BUTTON_CAP_DIA + BUTTON_BORE_CLEARANCE = 8.0 +
@@ -142,15 +144,16 @@ SWITCH_ACTUATOR_DIA_ASSUMED = 3.5; // mm, ASSUMED
 /* ========================== Depth budget (derived) ========================== */
 
 // Distance from the outer face to the actuator's resting top surface.
-ACTUATOR_Z = FRONT_SHELL_DEPTH - SWITCH_HEIGHT_ABOVE_PCB; // 7.5 - 5.0 = 2.5mm
+ACTUATOR_Z = FRONT_SHELL_DEPTH - SWITCH_HEIGHT_ABOVE_PCB; // 8.25 - 5.0 = 3.25mm
 
 // Spare depth between the plate's inner face and the actuator's
 // resting top -- this is the ENTIRE budget available for this file's
 // retention flange + stem + working clearance. Matches proposal 6c's
 // own "5.5mm to PCB (5.0mm switches...)" breakdown (5.5 - 5.0 = 0.5mm
 // spare) almost exactly -- not a coincidence, the enclosure's own
-// depth stack-up was sized against this switch height.
-INNER_FACE_TO_ACTUATOR_GAP = ACTUATOR_Z - FACE_T; // 2.5 - 2.0 = 0.5mm
+// depth stack-up was sized against this switch height. pilink-crd: 1.25mm
+// since the front cavity is 6.25 (6.25 - 5.0); the stem below grows to match.
+INNER_FACE_TO_ACTUATOR_GAP = ACTUATOR_Z - FACE_T; // 3.25 - 2.0 = 1.25mm
 
 /* ============================== Plunger geometry ============================== */
 
@@ -211,6 +214,10 @@ CAP_CHAMFER = 0.3;
 // common.scad). Diagonal gap to the next flange: 11.31 - 9.0 = ~2.3mm
 // nominal, ~1.9mm worst case with both caps shifted toward each other
 // (0.2mm each) -- far above zero. Retention holds: Ø9.0 > Ø8.4 bore.
+// pilink-crd: panel_ledge() is gone (the panel moved 4.74mm toward the knob
+// and is held by display_mount.scad's retainers); the nearest display part
+// to the X button is now the button-side lip wall, outer face at face X
+// 93.08, 9.67mm from the X button's centre: 5.2mm clear of the flange.
 FLANGE_DIA = BORE_DIA + 0.6; // 9.0mm, radius 4.5mm
 
 // Thickness: a real structural ring now (not the old fragile 0.2mm
@@ -272,10 +279,9 @@ WORKING_CLEARANCE = 0.1; // mm
 // RELIEF_DIA above), so it no longer eats into this length.
 STEM_DIA = 3.0; // mm, own choice, < SWITCH_ACTUATOR_DIA_ASSUMED (3.5mm) and < RELIEF_DIA (4.5mm)
 STEM_LEN = INNER_FACE_TO_ACTUATOR_GAP - WORKING_CLEARANCE;
-// = 0.5 - 0.1 = 0.4mm -- still sub-millimetre and still the highest-
-// risk dimension in this file for a real FDM print (double the
-// pre-fix 0.2mm, but not generous), more so than the general "not
-// rendered" disclaimer that applies to every file in this directory.
+// = 1.25 - 0.1 = 1.15mm since pilink-crd (was 0.5 - 0.1 = 0.4mm,
+// sub-millimetre and the highest-risk dimension in this file for a real
+// FDM print; the deeper front cavity removes most of that risk).
 // See OPEN ITEMS below for what pilink-8hx.5/.6 needs to verify.
 
 assert(STEM_LEN > 0,
@@ -352,7 +358,9 @@ button_plungers_x4();
       real printed sample test-fitted against a real
       PTS645SK50SMTR92LFS part and a real front_shell.scad print
       (pilink-8hx.5/.6).
-   2. STEM_LEN (0.4mm) is now only a short boss inside a deeper
+   2. (pilink-crd: STEM_LEN is 1.15mm now that the front cavity is
+      6.25mm; the history below is about the old 0.4mm stem.)
+      STEM_LEN (0.4mm) is now only a short boss inside a deeper
       ring (the 1.2mm flange ring surrounds the relief pocket). FLAG
       FOR THE TEST PRINT: check whether the stem is needed at all, or
       whether the cap/ring can press the actuator directly. STEM_LEN

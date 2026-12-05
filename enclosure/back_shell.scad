@@ -161,7 +161,8 @@ WALL_T      = WALL;    // = 2.0mm side/top/bottom wall, same as the back wall
 //   pigtail spool stack          2.26  (2 cables on the wall) on a 2.6 post
 //   encoder/through-hole leads   <= 3.0 (original ADR need)
 // J401 sets the figure: 6.5 + 0.5 = 7.0. U201 + plug + bend then have 3.7mm
-// of headroom. +4.0mm on BODY_T (14.1 -> 18.1).
+// of headroom. +4.0mm on BODY_T (14.1 -> 18.1; 18.85 since pilink-crd added
+// 0.75mm to the FRONT cavity, which does not touch this shell's own stack).
 // (REAR_CLEARANCE = 7.0 and BACK_WALL_T = WALL = 2.0: common.scad.)
 
 BACK_SHELL_DEPTH = PCB_T + REAR_CLEARANCE + BACK_WALL_T;  // = 10.6mm --
@@ -172,7 +173,7 @@ BACK_SHELL_DEPTH = PCB_T + REAR_CLEARANCE + BACK_WALL_T;  // = 10.6mm --
                     // is the stop; the front shell's lip reaches into the
                     // rabbet below the rim.
 BACK_RIM_BZ = BACK_SHELL_DEPTH - SEAM_GAP;  // 10.4
-// BODY_T (common.scad) = 18.1mm (was 14.1 before pilink-9i4; the ADR's "about 14mm" assumed
+// BODY_T (common.scad) = 18.85mm (pilink-crd; 18.1 after pilink-9i4, 14.1 before; the ADR's "about 14mm" assumed
 // a 3mm rear cavity -- the user chose a deeper cavity over any outside bump).
 
 CORNER_R = 3.0;  // style choice (AES: "deliberate but not aggressive
@@ -904,8 +905,12 @@ module feet_display() {
 // shell) moved it to 27.88 / 10.11 at LEAN 30 (check_fit.sh 2026-12-02). The
 // fill's shape follows LEAN_DEG, so these now move a little with the lean
 // too; re-measure when changing LEAN_DEG by more than a few degrees.
+// pilink-crd: the front cavity grew 0.75mm (BODY_T 18.85), which carries the
+// front shell, knob, plungers and display 0.75 further forward: 27.88 / 10.65
+// at LEAN 30 (check_fit.py 2026-12-05), body 85 g; front tip margin 3.32mm
+// (was 3.78), 5.06mm with the fins.
 COG_Q  = 27.9;    // mm up the face
-COG_BZ = 10.1;    // mm forward of the back wall's outer face
+COG_BZ = 10.65;   // mm forward of the back wall's outer face (pilink-crd; was 10.1)
 COG_Y = w_y(COG_Q, COG_BZ);
 COG_Z = w_z(COG_Q, COG_BZ);
 TIP_MARGIN_FRONT = (FRONT_FOOT_Z + FOOT_DIA/2) - COG_Z;   // CoG to the front feet's front edge

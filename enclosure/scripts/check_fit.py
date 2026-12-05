@@ -248,7 +248,7 @@ def sweep_label(lean, gap, off):
 DENSITY_PRINT = 1.24      # PLA (PETG 1.27)
 DENSITY_FR4 = 1.85        # PCB slab
 DENSITY_COMPONENT = 1.0   # courtyard x height boxes (mostly air around small parts)
-DENSITY_DISPLAY = 0.9     # 59 x 42 x 3.3 stack box -> ~7.4 g, a 2.4" TFT module class figure (assumed)
+DENSITY_DISPLAY = 1.35    # panel slab 59 x 42 x 2.2 (pilink-crd: as seated, less clip preload) -> ~7.4 g, a 2.4" TFT module class figure (assumed)
 DENSITY_SCREW = 7.8       # M2 steel
 DENSITY_BRASS = 8.5       # heat-set inserts (pilink-8hx.7)
 # EC11E18244AU detent torque, N.mm: 10 +/- 7 mN.m (Alps datasheet, pilink-g8a;
@@ -463,11 +463,28 @@ def build_envelope(pcb_path, ev):
         parts["insert_H%d" % (i + 1)] = (cyl(fx(hx), fq(hy), ZF - ev["INSERT_LEN"], ZF, ev["INSERT_OD"]), "S",
                                          "M2 heat-set insert d%.1f x %.1f" % (ev["INSERT_OD"], ev["INSERT_LEN"]))
 
-    # Display module stack: panel shadow (common.scad PANEL_BOARD_*, pilink-4qc:
-    # x[34.12,93.12] y[4,46]), 3.3mm above the PCB front (proposal 6c "3.3
-    # panel stack").
+    # Display panel where it really sits (pilink-crd): in the front shell's
+    # pocket, front face on the register at PANEL_FRONT_Z, PANEL_T (measured
+    # 2.3) deep, board x PANEL_BOARD_X0..X1 (flipped: 29.38..88.38). This body
+    # is PANEL_T - CLIP_PRELOAD thick (the flex clips' barbs reach
+    # CLIP_PRELOAD into the full-thickness panel by design; that overlap is
+    # checked on its own in main()), and starts 0.01 behind the register.
     px0, px1, py0, py1 = ev["PANEL_BOX"]
-    add_box("DISPLAY", px0, px1, py0, py1, 3.3, "F", "panel shadow x%.2f-%.2f y%.0f-%.0f x 3.3 stack (common.scad / proposal 6c)" % (px0, px1, py0, py1))
+    z0, zt, pre = ev["PANEL_FRONT_Z"], ev["PANEL_T"], ev["CLIP_PRELOAD"]
+    parts["DISPLAY"] = (box(fx(px0), fx(px1), fq(py1), fq(py0), z0 + 0.01, z0 + zt - pre - 0.02), "F",
+                        "panel x%.2f-%.2f y%.0f-%.0f, Z %.2f..%.2f (PANEL_T %.2f less CLIP_PRELOAD %.2f)" % (
+                            px0, px1, py0, py1, z0, z0 + zt - pre, zt, pre))
+    # Its ribbon (pilink-crd; photo of the real panel, read by eye +/-0.5):
+    # folded back round the knob-side edge in the relief (~1.5mm past the
+    # frame) and lying behind the panel ~13mm in, over the stiffened
+    # section's band (RIBBON_BAND_Q0..Q1 from the panel's bottom edge), an
+    # assumed 0.6mm thick (0.3 flex + stiffener).
+    rq0, rq1 = fq(py1) + ev["RIBBON_BAND"][0], fq(py1) + ev["RIBBON_BAND"][1]
+    pb = z0 + zt
+    fold = box(fx(px0) - 1.5, fx(px0), rq0, rq1, z0 + 0.3, pb + 0.6)
+    behind = box(fx(px0) - 1.5, fx(px0) + 13.0, rq0, rq1, pb + 0.01, pb + 0.6)
+    parts["RIBBON"] = (trimesh.boolean.union([fold, behind], engine="manifold"), "F",
+                       "display ribbon folded behind the panel (photo estimate, 0.6 thick, band Q %.1f..%.1f)" % (rq0, rq1))
     return parts, meta, unknown
 
 
@@ -602,6 +619,57 @@ def printed_antenna_handedness_check(rec, failed, av, placed, ev, parts):
             v[:, 2].min(), zmax, "front" if front_ok else "BACK", ev["Z_PCB_FRONT"]))
     if not (front_ok and x_ok):
         failed.append("antenna handedness")
+
+
+def display_retention_checks(rec, failed, check, fv, ev, front, part):
+    """pilink-crd: the panel is held by the front shell (display_mount.scad).
+    The full-thickness panel may overlap the shell ONLY at the two clip
+    barbs, and by no more than CLIP_PRELOAD (their designed preload); the
+    folded ribbon must clear the shell; the panel must not be able to fall
+    out backwards (a ray from behind each edge region hits a retainer)."""
+    MX, QT = ev["MARGIN_X"], ev["QTOP"]
+    px0, px1, py0, py1 = ev["PANEL_BOX"]
+    X0, X1, Q0, Q1 = px0 + MX, px1 + MX, QT - py1, QT - py0
+    z0, zt = fv["PANEL_FRONT_Z"], fv["PANEL_T"]
+    full = box(X0, X1, Q0, Q1, z0 + 0.01, z0 + zt)
+    r = trimesh.boolean.intersection([full, front], engine="manifold")
+    pieces = [] if r is None or len(r.faces) == 0 else [c for c in r.split(only_watertight=False) if mesh_volume(c) > 1e-4]
+    bx0, bx1 = fv["CLIP_CX"] - fv["CLIP_BARB_LEN"] / 2, fv["CLIP_CX"] + fv["CLIP_BARB_LEN"] / 2
+    bad = []
+    for c in pieces:
+        lo, hi = c.bounds
+        at_barb = lo[0] >= bx0 - 0.02 and hi[0] <= bx1 + 0.02 and (hi[1] <= Q0 + 0.6 or lo[1] >= Q1 - 0.6)
+        if not at_barb or zt + z0 - lo[2] > fv["CLIP_PRELOAD"] + 0.02:
+            bad.append("(%.2f..%.2f, %.2f..%.2f, Z %.2f..%.2f)" % (lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
+    vol = sum(mesh_volume(c) for c in pieces)
+    rec("display panel (full %.2f thick) vs front shell: only the clip barbs, <= CLIP_PRELOAD" % zt, "FAIL" if bad else "OK",
+        "%d overlap piece(s), %.3f mm3 in all%s" % (len(pieces), vol, ("; OUTSIDE the barbs: " + ", ".join(bad)) if bad else
+                                                     " (barb ramps, the clips' designed preload of %.2f)" % fv["CLIP_PRELOAD"]))
+    if bad:
+        failed.append("display panel vs front shell (outside the clip barbs)")
+    if len(pieces) != 2 and fv["CLIP_PRELOAD"] > 0.02:
+        rec("display clips engage both long edges", "FAIL", "%d barb overlap pieces, want 2" % len(pieces))
+        failed.append("display clips engage")
+    check("display ribbon fold (photo estimate) vs front shell", part("RIBBON"), front, dist=True,
+          note="(relief on the knob-side edge; H4 standoff is the nearest feature)")
+    # Retention from behind: a ray cast backward (+Z) from inside the panel's
+    # outline over each retainer must meet the shell within PANEL_BACK_GAP
+    # (lip) or CLIP_PRELOAD (barbs) of the panel's back face.
+    zb = z0 + zt - 0.05
+    probes = {
+        "button-side lip": (X1 - fv["RETAINER_LIP_OVERLAP"] / 2, (Q0 + Q1) / 2),
+        "top clip barb": (fv["CLIP_CX"], Q1 - fv["CLIP_BARB"] / 2),
+        "bottom clip barb": (fv["CLIP_CX"], Q0 + fv["CLIP_BARB"] / 2),
+    }
+    for nm, (x, q) in probes.items():
+        d = ray_hit(front, [x, q, zb - 1.0], [0, 0, 1])
+        hit_z = None if d is None else zb - 1.0 + d
+        ok = hit_z is not None and hit_z <= z0 + zt + fv["PANEL_BACK_GAP"] + 0.05
+        rec("panel held from behind: %s" % nm, "OK" if ok else "FAIL",
+            "first shell surface behind the panel at (%.2f, %.2f): Z %s (panel back Z %.2f)" % (
+                x, q, "none" if hit_z is None else "%.2f" % hit_z, z0 + zt))
+        if not ok:
+            failed.append("panel retention " + nm)
 
 
 def shell_fastener_checks(rec, failed, check, fv, bv, ev, meta, front, back, fins, pcb, parts):
@@ -768,7 +836,7 @@ def main():
     jobs = []
     for scad in sorted(glob.glob(os.path.join(enc, "*.scad"))):
         n = os.path.basename(scad)[:-5]
-        if n == "common":      # shared constants/functions only, no geometry
+        if n in ("common", "display_mount"):   # shared constants/modules only, no geometry
             continue
         if n == "back_shell":
             jobs += [("back_shell[assembly]", scad, [], "bs_asm"),
@@ -812,7 +880,8 @@ def main():
     def wrapper(name, src, calls, body, defs=()):
         lib = os.path.join(work, "lib_" + name + ".scad")
         strip_calls(os.path.join(enc, src), lib, calls)
-        shutil.copy(os.path.join(enc, "common.scad"), os.path.join(work, "common.scad"))
+        for libf in ("common.scad", "display_mount.scad"):   # pilink-crd: front_shell includes display_mount
+            shutil.copy(os.path.join(enc, libf), os.path.join(work, libf))
         w = os.path.join(work, "w_" + name + ".scad")
         open(w, "w").write("include <%s>\n%s\n" % (lib, body))
         out = os.path.join(work, "w_" + name + ".stl")
@@ -856,6 +925,8 @@ def main():
         "MARGIN_X": bv["MARGIN_X"],
         "QTOP": bv["QTOP"],
         "PANEL_BOX": (fv["PANEL_BOARD_X0"], fv["PANEL_BOARD_X1"], fv["PANEL_BOARD_Y0"], fv["PANEL_BOARD_Y1"]),
+        "PANEL_FRONT_Z": fv["PANEL_FRONT_Z"], "PANEL_T": fv["PANEL_T"], "CLIP_PRELOAD": fv["CLIP_PRELOAD"],
+        "RIBBON_BAND": (fv["RIBBON_BAND_Q0"], fv["RIBBON_BAND_Q1"]),
         "Z_PCB_FRONT": fv["FRONT_SHELL_DEPTH"],
         "U201_BODY_X": bv["U201_BODY_X"], "U201_BODY_Y": bv["U201_BODY_Y"],
         "U201_MODULE_H": bv["U201_MODULE_H"], "UFL_PLUG_TOP_H": bv["UFL_PLUG_TOP_H"],
@@ -951,7 +1022,8 @@ def main():
             check("screw H%d vs back shell (counterbore/clearance hole)" % i, screws[i], back, dist=True)
             check("screw H%d vs envelope components" % i, screws[i], env_all)
         shell_fastener_checks(rec, failed, check, fv, bv, ev, meta, front, back, fins, pcb, parts)
-        check("display stack vs front shell (pocket/ledge)", part("DISPLAY"), front, dist=True)
+        check("display panel (seated, less clip preload) vs front shell", part("DISPLAY"), front, dist=True)
+        display_retention_checks(rec, failed, check, fv, ev, front, part)
         check("U201 module+plug vs back shell (relief pocket)", union([part("U201.module"), part("U201.ufl_plug")]), back, dist=True)
         check("J401 body vs back shell (cutout/boss)", part("J401"), back, dist=True)
         if "J101.pin1" in parts:   # absent when J101 is DNP (pilink-cto)
@@ -1074,7 +1146,10 @@ def main():
     # --- face-centring of window / knob / diamond (pilink-4qc / pilink-6lz)
     def fxq(bx, by):
         return bx + ev["MARGIN_X"], ev["QTOP"] - by
-    wx, wq = fxq(fv["AA_BOARD_CX"], fv["AA_BOARD_CY"])
+    # pilink-crd: active area from the panel's board position and the
+    # datasheet insets (wide one on the knob side), common.scad
+    wx, wq = fxq(fv["PANEL_BOARD_X0"] + fv["AA_INSET_RIBBON"] + fv["AA_W"] / 2,
+                 fv["PANEL_BOARD_Y0"] + fv["AA_INSET_TB"] + fv["AA_H"] / 2)
     ok_w = abs(wx - fv["FACE_W"] / 2) < 0.01 and abs(wq - fv["FACE_H"] / 2) < 0.01
     rec("display window centred on the face", "OK" if ok_w else "FAIL",
         "window (%.2f, %.2f) vs face centre (%.2f, %.2f)" % (wx, wq, fv["FACE_W"] / 2, fv["FACE_H"] / 2))
@@ -1087,6 +1162,34 @@ def main():
         "knob Q %.2f, diamond X/B Q %.2f, face centre Q %.2f" % (ky, dy, fv["FACE_H"] / 2))
     if not ok_l:
         failed.append("knob/diamond centreline")
+    # --- display fit test print (pilink-crd): same tunables as the shell, and
+    # printed the same way round (relief on the left seen from the front).
+    tv = scad_vars(os.path.join(enc, "display_fit_test.scad"))
+    tun = ("POCKET_CLEARANCE", "PANEL_BACK_GAP", "RETAINER_LIP_OVERLAP", "CLIP_PRELOAD", "CLIP_BARB", "CLIP_BEAM_T")
+    diff = ["%s %s vs %s" % (k, fv.get(k), tv.get(k)) for k in tun if fv.get(k) != tv.get(k)]
+    rec("display fit tunables: front_shell.scad == display_fit_test.scad", "FAIL" if diff else "OK",
+        "; ".join(diff) if diff else ", ".join("%s %g" % (k, fv[k]) for k in tun))
+    if diff:
+        failed.append("display fit tunables differ")
+    tp = renders.get("display_fit_test")
+    if tp is None:
+        rec("printed display fit test handedness", "FAIL", "display_fit_test.scad did not render")
+        failed.append("printed display fit test handedness")
+    else:
+        # Test-plate face X -> STL X: W - (X - TEST_X0) (mirrored like the shell).
+        Wt = tv["TEST_X1"] - tv["TEST_X0"]
+        xr = tv["PANEL_X0"] - tv["POCKET_CLEARANCE"] - tv["RIBBON_RELIEF_W"] / 2   # ribbon relief centre, face X
+        qm = (tv["RIBBON_RELIEF_Q0"] + tv["RIBBON_RELIEF_Q1"]) / 2 - tv["TEST_Q0"]
+        zr = tv["RECESS_DEPTH"] - tv["RIBBON_RELIEF_DEEPEN"] / 2
+        def solid_at(x):
+            return inter(box(x - 0.2, x + 0.2, qm - 0.2, qm + 0.2, zr - 0.1, zr + 0.1), tp)[0] > 1e-3
+        want, mirrored = Wt - (xr - tv["TEST_X0"]), xr - tv["TEST_X0"]
+        ok = not solid_at(want) and solid_at(mirrored)
+        rec("printed display fit test handedness (ribbon relief on the knob side)", "OK" if ok else "FAIL",
+            "relief expected at STL X %.2f: %s; mirror position X %.2f: %s" % (
+                want, "open" if not solid_at(want) else "SOLID", mirrored, "solid" if solid_at(mirrored) else "OPEN"))
+        if not ok:
+            failed.append("printed display fit test handedness")
     # --- printed front shell handedness vs the board (pilink-8hx.9)
     if printed_front is not None:
         printed_front_handedness_checks(rec, failed, fv, printed_front, os.path.abspath(args.pcb), ev)

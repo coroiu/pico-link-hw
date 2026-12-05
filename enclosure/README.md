@@ -46,14 +46,16 @@ line-based regex.
   `check_fit.py` asserts all of this.
 - **Pigtail notch:** the board-edge-to-top-wall gap is now 1.0mm, less than the
   antenna mount's lip + element (0.7mm) plus the Ø1.13 coax, so a 7 x 1.0mm
-  notch (face X 107..114, Z 6.0..10.6, wall left 1.0mm) is cut into the top wall
+  notch (face X 107..114, Z 6.0..10.6 -- 6.75..11.35 since `pilink-crd`, it follows the PCB -- wall left 1.0mm) is cut into the top wall
   of both shells just right of the mount (`PIGTAIL_NOTCH_*`). `check_fit.py`
   sweeps a Ø1.13 probe through it.
 - **Other changes:** the H4 boss is 7.5mm OD (H4 moved to (29, 2.5), which put a
   7.0mm boss exactly tangent to the top wall -> non-manifold STL); the antenna
   mount moves to face X 58.25..106.05 (anchored to SW102, now at face X 54.5).
   `button_plunger`'s flange vs `panel_ledge()` at the X button: 0.63mm nominal,
-  0.43mm worst case (was 0.5 / 0.3).
+  0.43mm worst case (was 0.5 / 0.3). (`pilink-crd` removed `panel_ledge()`;
+  the nearest display part to the X button is now the panel lip wall, 5.2mm
+  clear of the flange.)
 
 Numbers in the older sections below that quote `face_x = board_x + 2`,
 `Qface = 52 - board_y`, "face 122 x 56" or the pre-`pilink-4qc` board
@@ -111,8 +113,8 @@ in the file is cited in a comment next to it, sourced from:
 
 Key numbers (all re-derivable from the file's own named constants):
 face 127.5 x 56mm (`pilink-6lz`; was 122), 2.0mm wall/face thickness,
-7.5mm outer-face-to-PCB depth; display window 48.96 x 36.72mm (active area), recessed 1.2mm
-below the outer face; knob/encoder opening with an 8.5mm through-hole
+8.25mm outer-face-to-PCB depth (`pilink-crd`; 7.5 before); display window 48.96 x 36.72mm (active area), recessed 1.2mm
+below the outer face (panel mount: see "Display panel mount" below); knob/encoder opening with an 8.5mm through-hole
 (assumed 7mm bushing + clearance — **not confirmed**, flagged in the
 file) plus an 18mm x 1.2mm inner-face countersink; four Ø8.4mm button
 bores on the A/B/X/Y diamond; two Ø1.5mm top-edge pinholes at x=44.5/54.5mm
@@ -141,6 +143,52 @@ U201 is no longer on the front, so the old "U201 vs diamond" proximity
 note is obsolete. J501's FPC fold (courtyard bottom y=31.53) is not
 modelled in this file. Not rendered (no OpenSCAD).
 
+## Display panel mount (`display_mount.scad`, `display_fit_test.scad`, `pilink-crd`)
+
+User findings 2026-12-05, with the real panel working on a current board:
+the panel's wide connector border and ribbon belong on the **knob** side
+(the earlier shell assumed the button side; Rev B keeps the knob-side
+orientation, user decision), the 1.0mm/side pocket let it rattle, and it
+needs holding without tape or foam on the PCB.
+
+- **Panel:** 59.0 x 42.0 frame (datasheet; calipers 59.0 x 41.95), **2.3mm
+  thick (measured; datasheet 2.1)**, active area 48.96 x 36.72 with the
+  datasheet insets, wide one (7.39) on the knob side, confirmed by a photo of
+  the real panel. The window stays centred on the face, so the panel sits
+  2.37mm left of it: board x 29.38..88.38, y 4..46 (`common.scad`).
+- **Pocket:** `POCKET_CLEARANCE` 0.2mm per side (was 1.0), floor (the
+  register the panel's front sits on) at `RECESS_DEPTH` 1.2.
+- **Holding the panel** (all printed with the shell, face down, no supports):
+  - button side: a fixed lip (0.8 over the back edge, 0.2 behind it) on a
+    2mm wall. The panel goes in tilted, button edge under the lip, then is
+    laid flat; the lip is short enough (asserted) that the panel can swing
+    down under it at any angle;
+  - top and bottom edges: one flex clip each, an 18mm bridge beam (0.8 x
+    1.4) between two posts with a barb at mid-span. The beam bends in the
+    face plane, so its strain runs along the printed lines (1.2% for the
+    0.4 barb, 1.8% worst case); the barb's underside is a 45-degree ramp
+    `CLIP_PRELOAD` (0.1) below the panel's back face, so the clips keep
+    pressing the panel onto the register across 2.2..2.6mm of thickness,
+    and its top is a 45-degree lead-in. Hooks standing up off the plate were
+    rejected: ~2.5mm tall behind a 2.3mm panel, they would need ~10% strain
+    across their layer lines;
+  - knob side: open over the ribbon; a small corner stub at the bottom, and
+    the notched H4 standoff at the top, locate it.
+- **Ribbon relief:** 2.0mm wide on the knob side, over the ribbon's stiffened
+  section band (3.5..39mm from the panel's bottom edge, photo, read by eye)
+  + 0.5 each end, 0.4mm deeper than the pocket floor. The fold bulges ~1.5mm
+  past the frame; the stiffened section then lies behind the panel. Its top
+  edge is ~0.75mm from the H4 standoff (photo estimate).
+- **Depth behind the panel:** panel back Z 3.5, PCB front Z 8.25: **4.75mm**
+  to the board (`FRONT_CAVITY` 6.25, user decision). The FPC extension's
+  joining board is not housed here.
+- **Tuning:** the six fit values are Customizer parameters at the top of
+  `front_shell.scad` ([Display panel fit]) and of `display_fit_test.scad`, a
+  ~69 x 52mm cut-out of the face with the same pocket, window, relief, lip and
+  clips, printed the same way (face down, mirrored like the shell). Tune
+  on the test print, copy the values into `front_shell.scad`;
+  `check_fit.py` fails while the two files' defaults differ.
+
 ## Shell fasteners and assembly (`pilink-8hx.7`)
 
 User decision, 2026-11-18: one M2 screw per PCB mounting hole (H1..H4,
@@ -167,15 +215,19 @@ frame Z):
 
 | | Z |
 |---|---|
-| back wall outer face (`BODY_T`) | 18.1 |
-| head top (0.2 below the surface) | 17.9 |
-| head bearing face = counterbore floor (`SCREW_SEAT_Z`, 2.2 deep) | 15.9 |
-| boss top = PCB back | 9.1 |
-| PCB front = standoff top = insert top | 7.5 |
-| screw tip (`SCREW_SEAT_Z - 12`) | 3.9 |
-| insert bottom | 3.5 |
-| insert pocket floor | 2.5 |
+| back wall outer face (`BODY_T`) | 18.85 |
+| head top (0.2 below the surface) | 18.65 |
+| head bearing face = counterbore floor (`SCREW_SEAT_Z`, 2.2 deep) | 16.65 |
+| boss top = PCB back | 9.85 |
+| PCB front = standoff top = insert top | 8.25 |
+| screw tip (`SCREW_SEAT_Z - 12`) | 4.65 |
+| insert bottom | 4.25 |
+| insert pocket floor (H4: 4.1, see below) | 3.25 |
+| display panel back face (`PANEL_BACK_Z`) | 3.5 |
 | inner face of the face plate | 2.0 |
+
+(`pilink-crd` added 0.75mm to `FRONT_CAVITY`, so every row from the PCB
+back moved 0.75 deeper; the engagement and margins are unchanged.)
 
 So an M2 x 12 engages **3.6mm** of the 4.0mm insert (the minimum asserted
 is 3.0mm, 1.5 x d), with its tip 0.4mm short of the insert's end and 1.4mm
@@ -185,8 +237,8 @@ face.
 
 **Front shell: standoffs.** Each standoff is Ø6.0 (insert OD 3.2 +
 2 x 1.4mm wall, `STANDOFF_WALL`) and runs from the inner face (Z 2.0) to the
-PCB front (Z 7.5). It has a blind Ø3.25 melt-in hole 5.0 deep (`INSERT_LEN` +
-1.0, for displaced plastic and the screw tip). The floor sits at Z 2.5, so
+PCB front (Z 8.25). It has a blind Ø3.25 melt-in hole 5.0 deep (`INSERT_LEN` +
+1.0, for displaced plastic and the screw tip). The floor sits at Z 3.25, so
 the face plate isn't touched. The hole was Ø3.0 (0.2 under the knurl OD) until
 `pilink-8hx.9`, when the user asked for +0.25. Modelled at 3.25 it is 0.05
 over the 3.2 knurl OD, but small FDM holes print about 0.1-0.2 small, so the
@@ -197,12 +249,19 @@ at the low end of that undersize. Customizer values above 3.3 stop the
 render. It's a Customizer parameter
 (`INSERT_HOLE_D`), because the right value depends on the printer and the
 material. H4 sits 3.5mm below the top wall.
-A Ø6.0 standoff there would leave a 0.5mm slot against the wall and a 0.12mm
-slot against the display panel's ledge collar. Instead it grows to Ø7.5 and
-fuses into both, the same fix the back shell's H4 boss already uses. The
-growth rule is parametric (`standoff_od()`). After it, the H4 standoff is
-still 1.37mm clear of the panel itself and 0.37mm clear of the panel
-pocket's edge (both asserted). Nothing on the front of the board is within
+A Ø6.0 standoff there would leave a 0.5mm slot against the wall. Instead it
+grows to Ø7.5 and fuses into it, the same fix the back shell's H4 boss
+already uses. The growth rule is parametric (`standoff_od()`).
+**`pilink-crd`:** the flipped display panel's top-knob corner, board
+(29.38, 4.0), is 1.55mm from H4's axis, inside both the standoff and the
+insert hole in plan. They pass in depth instead: the panel is Z 1.2..3.5,
+the insert Z 4.25..8.25. The standoff is notched over the panel's outline
+plus `POCKET_CLEARANCE` up to `PANEL_CLEAR_Z1` (panel back + 0.2), which
+leaves it whole outside the panel and makes it a rigid stop 0.2mm behind
+the panel corner, and H4's insert-pocket floor is raised to Z 4.1
+(`NOTCH_ROOF_T` 0.4 above the notch) so melt can't run into the panel
+corner. The clamp is unchanged: same M2x12, 3.6mm engagement, tip 0.55mm
+above H4's floor (asserted). Nothing on the front of the board is within
 6mm of any hole (courtyards read off the board), so the old worry about an
 H4 screw head on the front fouling the panel no longer applies: there's no
 head on the front.
@@ -277,7 +336,8 @@ repo's research -- both flagged as this file's assumptions, using
 generic published PTS645-family figures.
 
 **Depth budget, genuinely tight:** combining `front_shell.scad`'s own
-`FACE_T` (2.0mm plate) and `FRONT_SHELL_DEPTH` (7.5mm outer-face-to-PCB)
+`FACE_T` (2.0mm plate) and `FRONT_SHELL_DEPTH` (7.5mm outer-face-to-PCB;
+**8.25mm since `pilink-crd`, which makes this 1.25mm and the stem 1.15mm**)
 with the switch's 5.0mm height above the PCB leaves only **0.5mm**
 of spare depth between the plate's inner face and the switch
 actuator's resting top -- not a bug, but a deliberate consequence of
@@ -560,10 +620,16 @@ CoG 5.4mm behind the edge, the pads unchanged. Each +1 on
 `FRONT_FOOT_OFFSET` buys ~1mm of margin and puts the pad 1mm further under
 the body.
 
+**`pilink-crd` (2026-12-05):** with the front cavity 0.75mm deeper the body
+CoG moved forward to bz 10.65 (Q 27.88), body 85 g: front tip margin
+**3.32mm** at LEAN 30 (was 3.78), 5.06mm with the fins; button press to tip
+back 7.57 N. `back_shell.scad`'s `COG_BZ` follows. The paragraph below is the
+earlier run.
+
 **Tip-over margin (default config, LEAN 30; `check_fit.sh` re-run
 2026-12-02, `pilink-8hx.10`).** Mass model in `check_fit.py`:
 rendered shells, knob, plungers and antenna mount at 1.24 g/cm³ solid, PCB
-slab FR4 1.85, component envelope boxes 1.0, display stack box 0.9 (~7.4 g),
+slab FR4 1.85, component envelope boxes 1.0, display stack box 0.9 (~7.4 g; since `pilink-crd` the real 2.3mm panel slab at 1.35, same mass),
 M2 screws steel, brass inserts 8.5: body 83 g, fins 9.0 g (runner feet;
 shorter at LEAN 30 than the 9.3 g at 25). Body CoG (no fins) at Q 28.39 /
 bz 10.21 (local, lean-independent; the scad's `COG_Q`/`COG_BZ` 28.40 / 10.20
@@ -1194,6 +1260,10 @@ or is marked as this file's own assumption.
   covering the encoder part of `pilink-8hx.3`'s acceptance criteria. Not
   rendered or fit-checked (OpenSCAD isn't installed here); arithmetic was
   checked in Python.
+- **`pilink-crd`:** the front cavity is 0.75mm deeper, so the shaft is 16.25mm
+  and the bushing 3.25mm proud: the knob is 16.75mm tall, its counterbore
+  3.25 deep, round bore z=3.25..5.55, D-bore z=5.55..15.25; engagement still
+  12mm. The figures in the next bullets are the original 7.5mm-depth ones.
 - **Geometry (knob-local, z=0 = underside):** Ø18mm x 17.5mm tall (ADR's
   ~18mm cap); underside sits 1.0mm above the outer face (> 0.5mm push travel
   + 0.3mm tolerance); a Ø8.5 x 4.0mm counterbore clears the ~4mm-proud
@@ -1261,7 +1331,8 @@ Changes in `antenna_mount.scad` (not rendered, arithmetic in Python):
 builds a PCB envelope (122.5 x 50 x 1.6 board slab read from
 `hardware/pico-link-hw.kicad_pcb`, plus one box per footprint from its
 courtyard x an assumed height, with composite models for the encoder, tact
-switches, U201, J401, J101, mounting screws and the display stack), places
+switches, U201, J401, J101, mounting screws, the display panel where it
+sits in its pocket and its folded ribbon), places
 everything in the shells' shared face frame (`common.scad`: `X = board_x +
 2.5`, `Q = 53 - board_y`, `Z = 0` at the outer face), and reports interference
 volumes and approximate minimum distances (trimesh/manifold). It also checks
@@ -1285,6 +1356,14 @@ also checks the shell screws, measured on the rendered meshes:
 - the measured rim gap;
 - horizontal rays from the PCB edges, which confirm that the front shell's
   lip stands beside all four edges over the board's full thickness.
+
+Since `pilink-crd` it also checks the display mount: the seated panel (less
+the clip preload) and its folded ribbon against the front shell; that the
+full-thickness panel overlaps the shell only at the two clip barbs, by no
+more than `CLIP_PRELOAD`; that a ray backward from inside the panel's outline
+meets the lip and each barb right behind the panel; that
+`display_fit_test.scad`'s fit values match `front_shell.scad`'s; and that the
+test print is not mirrored (ribbon relief on the knob side).
 
 It exits non-zero if any pair overlaps.
 

@@ -202,15 +202,32 @@ function board_to_q(by) = QTOP - by;
 function board_to_face(bx, by) = [board_to_x(bx), board_to_q(by)];
 
 /* ===================== Display panel (Crystalfontz CFAF240320A0) =====================
-   Panel shadow, board-local, as placed by pilink-4qc: x 34.12..93.12, y 4..46
-   (59 x 42), active area centred on the board's vertical centre and on the
-   FACE's horizontal centre: board x 61.25 -> face X 63.75 = FACE_W / 2. */
-PANEL_W = 59.0;
-PANEL_H = 42.0;
-PANEL_BOARD_X0 = 34.12;
-PANEL_BOARD_X1 = PANEL_BOARD_X0 + PANEL_W; // 93.12
-PANEL_BOARD_Y0 = 4.0;
-PANEL_BOARD_Y1 = PANEL_BOARD_Y0 + PANEL_H; // 46.0
+   pilink-crd (2026-12-05): the panel is mounted FLIPPED against pilink-4qc's
+   placement -- its wide COG/connector border and its ribbon are on the KNOB
+   side (-x), which is the orientation that works on the bench with the FPC
+   extension, and the one Rev B keeps (user decision). The window (active area)
+   stays centred on the face, so the panel itself now sits
+   (AA_INSET_RIBBON - AA_INSET_FAR) / 2 = 2.37mm LEFT of the window centre:
+   board x 29.38..88.38 (was 34.12..93.12), y 4..46.
+   Size: datasheet frame 59.0 x 42.0 x 2.1; user's calipers 59.0 x 41.95 and
+   2.3 thick (2026-12-05). The pocket is sized from W/H below (datasheet,
+   within 0.05 of measured); the thickness is the MEASURED 2.3 -- the
+   datasheet's 2.1 would leave the clips loose. Active-area insets are the
+   datasheet's, confirmed by a photo of the real panel (pixel-measured from
+   the frame: ribbon side 7.41, far side 2.64, long sides ~2.5/2.7, +/-0.1-0.2). */
+PANEL_W = 59.0;          // frame, landscape (datasheet; measured 59.0)
+PANEL_H = 42.0;          // frame, landscape (datasheet; measured 41.95)
+PANEL_T = 2.3;           // frame thickness, MEASURED (datasheet 2.1)
+AA_W = 48.96;            // active area, landscape (datasheet)
+AA_H = 36.72;
+AA_INSET_RIBBON = 7.39;  // frame -> AA on the ribbon / COG-ledge edge: KNOB side (-x) since pilink-crd
+AA_INSET_FAR = 2.65;     // frame -> AA on the opposite short edge: button side (+x)
+AA_INSET_TB = 2.64;      // frame -> AA on each long edge (top / bottom)
+// Window centred on the face: AA centre at face X FACE_W / 2, Q FACE_H / 2.
+PANEL_BOARD_X0 = FACE_W / 2 - MARGIN_X - AA_W / 2 - AA_INSET_RIBBON; // 29.38 (knob-side edge)
+PANEL_BOARD_X1 = PANEL_BOARD_X0 + PANEL_W; // 88.38 (button-side edge)
+PANEL_BOARD_Y0 = QTOP - FACE_H / 2 - PANEL_H / 2; // 4.0 (top edge)
+PANEL_BOARD_Y1 = PANEL_BOARD_Y0 + PANEL_H; // 46.0 (bottom edge)
 
 /* ===================== Input parts (board-local) ===================== */
 // Alps EC11E18244AU shaft/knob centre (pilink-4qc): (14.25, 25).
@@ -235,14 +252,19 @@ PCB_MOUNT_HOLES_BOARD = [[10, 44], [116.5, 6], [116.5, 44], [29, 2.5]];
    Proposal 6c "Body thickness": face 2.0, 5.5mm to the PCB (5.0 switches, 3.3
    panel stack, J501 ~2mm), PCB 1.6, then the rear cavity and a 2.0mm back wall.
    Shared by both shells since pilink-8hx.7 (the screw stack crosses both); the
-   rear-cavity envelope table that sets REAR_CLEARANCE stays in back_shell.scad. */
-FRONT_CAVITY = 5.5;     // front shell inner face -> PCB front surface
+   rear-cavity envelope table that sets REAR_CLEARANCE stays in back_shell.scad.
+   pilink-crd (user decision 2026-12-05): FRONT_CAVITY 5.5 -> 6.25, i.e. 0.75mm
+   more room behind the display panel (measured 2.3 thick, not 2.1) for its
+   folded ribbon and the FPC extension. Everything below Z_PCB_FRONT follows:
+   standoffs, screw stack (same M2x12, same engagement), plunger stems, knob,
+   pinholes, pigtail notch, BODY_T 18.1 -> 18.85. */
+FRONT_CAVITY = 6.25;    // front shell inner face -> PCB front surface (pilink-crd: was 5.5)
 PCB_T = 1.6;            // PCB thickness, hardware/README.md
 REAR_CLEARANCE = 7.0;   // PCB back surface -> back wall inner face (pilink-9i4, see back_shell.scad)
 BACK_WALL_T = WALL;     // ADR: "a 2.0mm back wall"
-Z_PCB_FRONT = WALL + FRONT_CAVITY;                  // 7.5: PCB front = front-shell standoff tops
-Z_PCB_BACK = Z_PCB_FRONT + PCB_T;                   // 9.1: PCB back = back-shell boss tops
-BODY_T = Z_PCB_BACK + REAR_CLEARANCE + BACK_WALL_T; // 18.1: outer face -> back wall outer face
+Z_PCB_FRONT = WALL + FRONT_CAVITY;                  // 8.25: PCB front = front-shell standoff tops
+Z_PCB_BACK = Z_PCB_FRONT + PCB_T;                   // 9.85: PCB back = back-shell boss tops
+BODY_T = Z_PCB_BACK + REAR_CLEARANCE + BACK_WALL_T; // 18.85: outer face -> back wall outer face
 
 /* ===================== Shell fasteners (pilink-8hx.7) =====================
    User decision 2026-11-18: one M2 screw per PCB mounting hole H1..H4, driven
@@ -254,13 +276,14 @@ BODY_T = Z_PCB_BACK + REAR_CLEARANCE + BACK_WALL_T; // 18.1: outer face -> back 
      - M2 socket head cap screws (ISO 4762 / DIN 912: head 3.80 max dia x 2.00
        max high), lengths 4/6/8/12/16/20/25mm.
    The axis stack (face-frame Z, measured from the outer face):
-     head bearing face  SCREW_SEAT_Z = BODY_T - counterbore depth   = 15.9
-     tip                SCREW_TIP_Z  = SCREW_SEAT_Z - SCREW_LEN       =  3.9
-     insert             Z_PCB_FRONT - INSERT_LEN .. Z_PCB_FRONT       = 3.5 .. 7.5
+     head bearing face  SCREW_SEAT_Z = BODY_T - counterbore depth   = 16.65
+     tip                SCREW_TIP_Z  = SCREW_SEAT_Z - SCREW_LEN       =  4.65
+     insert             Z_PCB_FRONT - INSERT_LEN .. Z_PCB_FRONT       = 4.25 .. 8.25
      engagement         Z_PCB_FRONT - SCREW_TIP_Z                     =  3.6
-   M2x12 is the only length on hand that works: x8 ends 0.4mm short of the
-   insert (tip Z 7.9, inside the PCB), x16 would end at Z -0.1, through the
-   insert pocket floor and out of the face.
+   (pilink-crd: every term moved 0.75 deeper with FRONT_CAVITY; engagement is
+   unchanged.) M2x12 is the only length on hand that works: x8 ends 0.4mm
+   short of the insert (tip Z 8.65, inside the PCB), x16 would end at Z 0.65,
+   through the insert pocket floor and most of the face plate.
    front_shell.scad / back_shell.scad assert each side of this. */
 SCREW_LENGTHS_ON_HAND = [4, 6, 8, 12, 16, 20, 25];
 SCREW_LEN = 12;          // M2x12 ISO 4762, length under the head
@@ -272,8 +295,8 @@ SCREW_MIN_ENGAGEMENT = 3.0; // 1.5 x d, the usual minimum thread engagement in b
 INSERT_OD = 3.2;         // "M2x4x3.2" knurl OD (melt-in hole: front_shell.scad INSERT_HOLE_D)
 INSERT_LEN = 4.0;        // "M2x4x3.2" length
 CBORE_DEPTH = SCREW_HEAD_H + SCREW_HEAD_RECESS;     // 2.2, from the back wall's outer face
-SCREW_SEAT_Z = BODY_T - CBORE_DEPTH;                // 15.9
-SCREW_TIP_Z = SCREW_SEAT_Z - SCREW_LEN;             // 3.9
+SCREW_SEAT_Z = BODY_T - CBORE_DEPTH;                // 16.65
+SCREW_TIP_Z = SCREW_SEAT_Z - SCREW_LEN;             // 4.65
 SCREW_ENGAGEMENT = Z_PCB_FRONT - SCREW_TIP_Z;       // 3.6 (insert top flush with the standoff top)
 
 /* ===================== Seam lip (pilink-8hx.7) =====================
@@ -302,8 +325,8 @@ LIP_Z_CLEARANCE = 0.2;   // lip tip -> rabbet floor
 PIGTAIL_NOTCH_X0 = 107.0;    // face X
 PIGTAIL_NOTCH_X1 = 114.0;    // face X
 PIGTAIL_NOTCH_DEPTH = 1.0;   // mm into the top wall (Q 54 -> 55), 1.0mm of wall left
-PIGTAIL_NOTCH_Z0 = 6.0;      // face-frame Z: PCB slab is Z 7.5..9.1, +/- 1.5mm
-PIGTAIL_NOTCH_Z1 = 10.6;
+PIGTAIL_NOTCH_Z0 = Z_PCB_FRONT - 1.5; // face-frame Z: PCB slab +/- 1.5mm (6.75; pilink-crd: follows FRONT_CAVITY, was 6.0)
+PIGTAIL_NOTCH_Z1 = Z_PCB_BACK + 1.5;  // 11.35 (was 10.6)
 // ===== END inlined common.scad =====
 
 WALL_T      = WALL;    // = 2.0mm side/top/bottom wall, same as the back wall
@@ -330,7 +353,8 @@ WALL_T      = WALL;    // = 2.0mm side/top/bottom wall, same as the back wall
 //   pigtail spool stack          2.26  (2 cables on the wall) on a 2.6 post
 //   encoder/through-hole leads   <= 3.0 (original ADR need)
 // J401 sets the figure: 6.5 + 0.5 = 7.0. U201 + plug + bend then have 3.7mm
-// of headroom. +4.0mm on BODY_T (14.1 -> 18.1).
+// of headroom. +4.0mm on BODY_T (14.1 -> 18.1; 18.85 since pilink-crd added
+// 0.75mm to the FRONT cavity, which does not touch this shell's own stack).
 // (REAR_CLEARANCE = 7.0 and BACK_WALL_T = WALL = 2.0: common.scad.)
 
 BACK_SHELL_DEPTH = PCB_T + REAR_CLEARANCE + BACK_WALL_T;  // = 10.6mm --
@@ -341,7 +365,7 @@ BACK_SHELL_DEPTH = PCB_T + REAR_CLEARANCE + BACK_WALL_T;  // = 10.6mm --
                     // is the stop; the front shell's lip reaches into the
                     // rabbet below the rim.
 BACK_RIM_BZ = BACK_SHELL_DEPTH - SEAM_GAP;  // 10.4
-// BODY_T (common.scad) = 18.1mm (was 14.1 before pilink-9i4; the ADR's "about 14mm" assumed
+// BODY_T (common.scad) = 18.85mm (pilink-crd; 18.1 after pilink-9i4, 14.1 before; the ADR's "about 14mm" assumed
 // a 3mm rear cavity -- the user chose a deeper cavity over any outside bump).
 
 CORNER_R = 3.0;  // style choice (AES: "deliberate but not aggressive
@@ -1073,8 +1097,12 @@ module feet_display() {
 // shell) moved it to 27.88 / 10.11 at LEAN 30 (check_fit.sh 2026-12-02). The
 // fill's shape follows LEAN_DEG, so these now move a little with the lean
 // too; re-measure when changing LEAN_DEG by more than a few degrees.
+// pilink-crd: the front cavity grew 0.75mm (BODY_T 18.85), which carries the
+// front shell, knob, plungers and display 0.75 further forward: 27.88 / 10.65
+// at LEAN 30 (check_fit.py 2026-12-05), body 85 g; front tip margin 3.32mm
+// (was 3.78), 5.06mm with the fins.
 COG_Q  = 27.9;    // mm up the face
-COG_BZ = 10.1;    // mm forward of the back wall's outer face
+COG_BZ = 10.65;   // mm forward of the back wall's outer face (pilink-crd; was 10.1)
 COG_Y = w_y(COG_Q, COG_BZ);
 COG_Z = w_z(COG_Q, COG_BZ);
 TIP_MARGIN_FRONT = (FRONT_FOOT_Z + FOOT_DIA/2) - COG_Z;   // CoG to the front feet's front edge

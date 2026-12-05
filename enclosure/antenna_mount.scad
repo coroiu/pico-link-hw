@@ -197,14 +197,14 @@ SW102_X_FACE_LOCAL = SW102_X_BOARD_LOCAL + BOARD_TO_FACE_X_OFFSET; // 54.5mm
 PINHOLE_DIAMETER = 1.5; // mm, ADR (upright-desk-clock-form-factor.md)
 
 // Display-panel shadow, board-local: PANEL_BOARD_X0/X1/Y0 in common.scad
-// (pilink-4qc: x 34.12..93.12, y 4..46). Converted to face-local X using the
+// (pilink-crd: x 29.38..88.38, y 4..46; was 34.12..93.12). Converted to face-local X using the
 // same offset as everything else in this file. Only the X range is used
 // below (see "Display-panel / ground-plane clearance check" note further
 // down for why Y/Z aren't checked here).
 PANEL_X_MIN_BOARD_LOCAL = PANEL_BOARD_X0;
 PANEL_X_MAX_BOARD_LOCAL = PANEL_BOARD_X1;
-PANEL_X_MIN_FACE_LOCAL = PANEL_X_MIN_BOARD_LOCAL + BOARD_TO_FACE_X_OFFSET; // 36.62mm
-PANEL_X_MAX_FACE_LOCAL = PANEL_X_MAX_BOARD_LOCAL + BOARD_TO_FACE_X_OFFSET; // 95.62mm
+PANEL_X_MIN_FACE_LOCAL = PANEL_X_MIN_BOARD_LOCAL + BOARD_TO_FACE_X_OFFSET; // 31.88mm (pilink-crd)
+PANEL_X_MAX_FACE_LOCAL = PANEL_X_MAX_BOARD_LOCAL + BOARD_TO_FACE_X_OFFSET; // 90.88mm (pilink-crd)
 
 // ---------------------------------------------------------------------------
 // This file's own choices (not sourced from any ADR/finding -- stated so a
@@ -422,9 +422,9 @@ echo(str("[pilink-8hx.4] Mount X ", MOUNT_X_MIN, "-", MOUNT_X_MAX,
 // as a marker and never actually compared it with anything. Doing that
 // comparison honestly, with real numbers:
 //
-//   Display-panel shadow, face-local X: PANEL_X_MIN_FACE_LOCAL..PANEL_X_MAX_FACE_LOCAL = 36.62-95.62mm (pilink-6lz).
+//   Display-panel shadow, face-local X: PANEL_X_MIN_FACE_LOCAL..PANEL_X_MAX_FACE_LOCAL = 31.88-90.88mm (pilink-crd; 36.62-95.62 before).
 //   New mount, face-local X:            MOUNT_X_MIN..MOUNT_X_MAX           = 58.25-106.05mm.
-//   X-overlap: max(0, min(95.62,106.05) - max(36.62,58.25)) = 37.37mm.
+//   X-overlap: max(0, min(90.88,106.05) - max(31.88,58.25)) = 32.63mm (37.37 before pilink-crd moved the panel toward the knob).
 //
 // That overlap is NOT avoidable by sliding the mount further: the panel
 // shadow alone spans 59mm of the face's 127.5mm width, and the only clear
