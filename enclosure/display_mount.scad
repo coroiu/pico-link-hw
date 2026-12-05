@@ -20,10 +20,16 @@
 //   - Front: the plate is thinned to RECESS_DEPTH over the panel's outline
 //     (the pocket); its floor is the register the panel's front sits on.
 //   - Button side (+X): a FIXED LIP over the panel's back edge, on a wall.
-//     The panel is tilted, its button-side edge slipped under the lip, then
-//     laid flat. RETAINER_LIP_OVERLAP is kept under the diagonal clearance
-//     sqrt((T + gap)^2 - T^2), so the panel can swing down about that edge
-//     at any angle without binding (asserted).
+//     The panel goes in tilted, button edge first (sequence below). The lip
+//     only lets it swing down from a limited tilt: with the edge pushed
+//     against the wall, the back face under the lip tip rises to
+//     T cos(a) + (gap_to_wall + overlap) tan(a) above the floor, which must
+//     stay under T + PANEL_BACK_GAP -- about 16 degrees with the defaults
+//     (echoed as INSERT_TILT_MAX). Held 0.2mm off the wall, as when seated,
+//     the panel's back corner meets the wall first, at about 5 degrees, so
+//     the edge has to be pushed home. INSERT_TILT_DEG (10) is the tilt the
+//     sequence uses; it is asserted under the limit and check_fit.py sweeps
+//     the panel along the whole path.
 //   - Top and bottom (long) edges: one FLEX CLIP each, a horizontal beam
 //     printed as a BRIDGE between two posts, with a barb at mid-span. The
 //     beam bends IN the face plane (outward, away from the panel), so its
@@ -39,11 +45,32 @@
 //     -CLIP_PRELOAD .. +(CLIP_BARB - CLIP_PRELOAD) around PANEL_T. Its top
 //     is a 45-degree lead-in that pushes the beam aside on the way in.
 //   - Knob side (-X): open over the ribbon (relief below), with a short
-//     corner stub at the bottom corner for lateral location; the top corner
-//     is located by the H4 standoff (front_shell.scad notches that standoff
-//     where it overlaps the panel and keeps its insert behind the panel).
+//     corner stub at the bottom corner for lateral location; at the top
+//     corner the H4 standoff is cut back flush with the pocket outline over
+//     its whole height (front_standoffs.scad), and its cut faces locate it.
+//     Nothing rigid hangs over the pocket outline except the lip.
+//
+// Insertion sequence (shell face down; H4's insert, like the others, is
+// heat-set BEFORE the panel goes in):
+//   1. Hold the panel glass down, ribbon tail pointing up out of the shell,
+//      tilted along its length about INSERT_TILT_DEG (knob end ~10mm higher
+//      than the button end).
+//   2. Lower it straight down until the button end's front edge rests on
+//      the pocket floor just short of the lip (the knob end is then ~10mm
+//      above the floor, clear of the H4 standoff and the corner stub).
+//   3. Slide it toward the buttons until the button edge stops against the
+//      lip's wall: the edge is now under the lip.
+//   4. Keep it pushed against that wall and lower the knob end. In the last
+//      ~3.6 degrees the long edges meet the two clip barbs' lead-ins; press
+//      the knob end down until both clips snap over the back face.
+//   5. Fold the ribbon round the knob-side edge into the relief and lay the
+//      tail behind the panel.
+// To remove: spread the two clip barbs outward (in the face plane) with a
+// spudger, lift the knob end, slide the panel off the lip.
 // Print: face down, like the shell. Overhangs: the lip underside (1.0mm), the
 // clip bridges (18mm) and the 45-degree barb ramps; no supports needed.
+// (The panel and window sit PANEL_DROP below the face centre since the review
+// of PR #118: common.scad.)
 // =================================================================
 
 /* ============================== Panel in Z ============================== */
@@ -62,17 +89,18 @@ PANEL_CLEAR_Z1 = PANEL_BACK_Z + PANEL_BACK_GAP;      // nothing rigid in front o
 // reader can evaluate them)
 PANEL_X0 = PANEL_BOARD_X0 + MARGIN_X;    // 31.88
 PANEL_X1 = PANEL_BOARD_X1 + MARGIN_X;    // 90.88
-PANEL_Q0 = QTOP - PANEL_BOARD_Y1;        // 7.0
-PANEL_Q1 = QTOP - PANEL_BOARD_Y0;        // 49.0
+PANEL_Q0 = QTOP - PANEL_BOARD_Y1;        // 6.0
+PANEL_Q1 = QTOP - PANEL_BOARD_Y0;        // 48.0
 PANEL_CX = (PANEL_X0 + PANEL_X1) / 2;    // 61.38
-PANEL_CY = (PANEL_Q0 + PANEL_Q1) / 2;    // 28.0
+PANEL_CY = (PANEL_Q0 + PANEL_Q1) / 2;    // 27.0
 POCKET_W = PANEL_W + 2 * POCKET_CLEARANCE;
 POCKET_H = PANEL_H + 2 * POCKET_CLEARANCE;
 
 // Window = the active area, offset from the panel by the datasheet insets
-// (wide one on the knob side). Centred on the face by construction.
+// (wide one on the knob side). Centred left-right by construction; PANEL_DROP
+// below the face centre.
 WINDOW_CX = PANEL_X0 + AA_INSET_RIBBON + AA_W / 2;   // 63.75 = FACE_W / 2
-WINDOW_CY = PANEL_Q0 + AA_INSET_TB + AA_H / 2;        // 28.0  = FACE_H / 2
+WINDOW_CY = PANEL_Q0 + AA_INSET_TB + AA_H / 2;        // 27.0  = FACE_H / 2 - PANEL_DROP
 
 /* ============================ Ribbon relief ============================
    The ribbon leaves the knob-side edge at the COG ledge and folds back behind
@@ -90,17 +118,31 @@ RIBBON_BAND_Q1 = 39.0;
 RIBBON_MARGIN = 0.5;            // each end of the band
 RIBBON_RELIEF_W = 2.0;          // past the pocket wall, toward the knob
 RIBBON_RELIEF_DEEPEN = 0.4;     // in front of the pocket floor (plate left there: RECESS_DEPTH - this)
-RIBBON_RELIEF_Q0 = PANEL_Q0 + RIBBON_BAND_Q0 - RIBBON_MARGIN;   // 10.0
-RIBBON_RELIEF_Q1 = PANEL_Q0 + RIBBON_BAND_Q1 + RIBBON_MARGIN;   // 46.5
+RIBBON_RELIEF_Q0 = PANEL_Q0 + RIBBON_BAND_Q0 - RIBBON_MARGIN;   // 9.0
+RIBBON_RELIEF_Q1 = PANEL_Q0 + RIBBON_BAND_Q1 + RIBBON_MARGIN;   // 45.5
 
 /* ======================== Button-side fixed lip ======================== */
 RETAINER_WALL = 2.0;            // wall behind the lip, X
 RETAINER_LIP_T = 0.8;           // lip thickness, Z (4 layers at 0.2)
 RETAINER_LIP_Z0 = PANEL_CLEAR_Z1;
 RETAINER_LIP_Z1 = RETAINER_LIP_Z0 + RETAINER_LIP_T;
-assert(RETAINER_LIP_OVERLAP < sqrt(pow(PANEL_T + PANEL_BACK_GAP, 2) - pow(PANEL_T, 2)),
-       "RETAINER_LIP_OVERLAP too long: the panel could not swing down under the lip");
 assert(RETAINER_LIP_OVERLAP <= AA_INSET_FAR - 0.5, "lip reaches the active area");
+
+// Swing-in under the lip (see the header): panel tilted by a (knob end up),
+// front edge on the floor, button edge pushed against the lip wall. Its back
+// face under the lip tip is then lip_rise(a) above the floor; it must stay
+// under the lip's underside, T + PANEL_BACK_GAP. lip_rise grows with a over
+// the range searched, so the largest a that fits is the limit.
+INSERT_TILT_DEG = 10;           // tilt the insertion sequence and check_fit.py use
+function lip_rise(a) = PANEL_T * cos(a) + (POCKET_CLEARANCE + RETAINER_LIP_OVERLAP) * tan(a);
+INSERT_TILT_MAX = max([ for (a = [0 : 0.1 : 45]) if (lip_rise(a) <= PANEL_T + PANEL_BACK_GAP) a ]);
+assert(INSERT_TILT_DEG <= INSERT_TILT_MAX - 2,
+       str("panel cannot swing in under the lip at INSERT_TILT_DEG (limit ", INSERT_TILT_MAX, " deg): shorten RETAINER_LIP_OVERLAP or raise PANEL_BACK_GAP"));
+// The knob end has to clear the pocket rim (plate, RECESS_DEPTH .. FACE_T)
+// while the button end is on the floor.
+assert(PANEL_W * sin(INSERT_TILT_DEG) >= FACE_T - RECESS_DEPTH + 1, "INSERT_TILT_DEG too shallow to lift the knob end over the pocket rim");
+echo(str("[pilink-crd] swing-in under the lip: up to ", INSERT_TILT_MAX, " deg (knob end ", PANEL_W * sin(INSERT_TILT_MAX),
+         " mm up) with the edge against the lip wall; sequence uses ", INSERT_TILT_DEG, " deg (", PANEL_W * sin(INSERT_TILT_DEG), " mm)"));
 
 /* ============================== Flex clips ==============================
    One per long edge, same X span on both so their preload balances. Measured
@@ -161,11 +203,12 @@ module display_cutouts() {
            RIBBON_RELIEF_Q0, RIBBON_RELIEF_Q1, RECESS_DEPTH - RIBBON_RELIEF_DEEPEN, FACE_T + 0.5);
 }
 
-// The panel's volume plus its fit clearance, front to PANEL_CLEAR_Z1: cut
-// from anything rigid that would otherwise reach into it (the H4 standoff).
-module display_panel_clearance() {
+// The panel's way in: its outline plus the fit clearance, from the pocket
+// floor back to z1 (beyond the shell's rim). Cut from anything rigid that
+// would otherwise hang over it (front_standoffs.scad: the H4 standoff).
+module display_panel_column(z1) {
     dm_box(PANEL_CX - POCKET_W / 2, PANEL_CX + POCKET_W / 2, PANEL_CY - POCKET_H / 2, PANEL_CY + POCKET_H / 2,
-           RECESS_DEPTH - 0.01, PANEL_CLEAR_Z1);
+           RECESS_DEPTH - 0.01, z1);
 }
 
 // Rigid retainers, unioned with the shell before its cutouts: the

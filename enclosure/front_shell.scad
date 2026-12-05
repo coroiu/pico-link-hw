@@ -67,9 +67,12 @@
 // (fixed lip on the button side, two printed flex clips on the long edges,
 // knob side open over a ribbon relief) -- all in display_mount.scad, shared
 // with the display_fit_test.scad test print. The flipped panel's top-knob
-// corner runs under the H4 standoff: the standoff is notched to clear the
-// panel and its insert pocket floor raised, so the insert sits behind the
-// panel (see "Shell fasteners"). FRONT_CAVITY grew 5.5 -> 6.25 (common.scad).
+// corner reaches the H4 standoff: the panel sits PANEL_DROP (1mm) below the
+// face centre so the pocket outline clears H4's insert hole, and every
+// standoff stops at the pocket outline over its full height, so nothing
+// rigid hangs over the panel's way in from the back (review of PR #118; the
+// standoffs now live in front_standoffs.scad, shared with the test print).
+// FRONT_CAVITY grew 5.5 -> 6.25 (common.scad).
 // =================================================================
 
 /* [Fasteners] */
@@ -83,9 +86,9 @@ STANDOFF_WALL = 1.4; // [1.2:0.1:2.5]
 /* [Display panel fit] */
 // Pocket clearance around the panel frame, mm per side. 0.2 with a printer good to ~0.1 (printed 61 x 44 pocket measured 60.9 x 44.03) against the measured 59.0 x 41.95 frame. Tune with display_fit_test.scad, then copy here.
 POCKET_CLEARANCE = 0.2; // [0.05:0.05:0.6]
-// Gap between the panel's back face and the rigid retainers (button-side lip, H4 standoff notch), mm. Absorbs the unmeasured thickness tolerance and lip droop.
+// Gap between the panel's back face and the rigid button-side lip, mm. Absorbs thickness tolerance and lip droop; with RETAINER_LIP_OVERLAP it sets how steeply the panel can be swung in under the lip (display_mount.scad echoes the limit).
 PANEL_BACK_GAP = 0.2; // [0.05:0.05:0.5]
-// How far the button-side lip reaches over the panel's back edge, mm. Must stay under sqrt((T + gap)^2 - T^2) so the panel swings in under it (asserted).
+// How far the button-side lip reaches over the panel's back edge, mm. Longer = less tilt possible while swinging the panel in (INSERT_TILT_DEG must still fit, asserted).
 RETAINER_LIP_OVERLAP = 0.8; // [0.4:0.1:1.0]
 // Flex clips: how far below the panel's back face the barb ramp starts, mm. This is the grip: more = tighter, presses the panel harder onto the window. 0 = no preload.
 CLIP_PRELOAD = 0.1; // [0:0.05:0.3]
@@ -119,15 +122,13 @@ FACE_T = WALL;
 // shell's rim (where it meets the back shell, pilink-8hx.1). Since
 // pilink-8hx.7 the PCB rests on this shell's insert standoffs at this depth
 // and is clamped there by the back shell's bosses; the stack terms are
-// shared in common.scad (FRONT_CAVITY = 5.5, Z_PCB_FRONT = 7.5).
-// Source: proposal 6c "Body thickness": "face 2.0, 5.5 mm to the PCB
+// shared in common.scad (FRONT_CAVITY = 6.25, Z_PCB_FRONT = 8.25).
+// Origin: proposal 6c "Body thickness": "face 2.0, 5.5 mm to the PCB
 // (5.0 mm switches, 3.3 mm panel stack, J501 about 2 mm)" -> 2.0 + 5.5
-// = 7.5 mm. The same 7.5 mm figure is independently cited in proposal
-// section 1.2's "Conflict with the aesthetic ADR" note ("the face at
-// about 7.5 mm above the PCB") and in this bead's own comment log
-// ("the board-to-inner-face gap is only ~5.5mm").
-GAP_FACE_TO_PCB = FRONT_CAVITY; // 5.5 mm, inner face surface to PCB front surface
-FRONT_SHELL_DEPTH = FACE_T + GAP_FACE_TO_PCB; // 7.5 mm (= Z_PCB_FRONT)
+// = 7.5 mm, the depth until pilink-crd added 0.75mm behind the measured
+// 2.3mm panel (user decision 2026-12-05): 2.0 + 6.25 = 8.25 mm.
+GAP_FACE_TO_PCB = FRONT_CAVITY; // 6.25 mm, inner face surface to PCB front surface
+FRONT_SHELL_DEPTH = FACE_T + GAP_FACE_TO_PCB; // 8.25 mm (= Z_PCB_FRONT)
 assert(FRONT_SHELL_DEPTH == Z_PCB_FRONT, "front shell depth must match the shared stack");
 
 // Corner radius: own styling choice, NOT sourced from a doc -- the
@@ -137,7 +138,7 @@ assert(FRONT_SHELL_DEPTH == Z_PCB_FRONT, "front shell depth must match the share
 // a later styling pass.
 //
 // pilink-lmg: 3.0mm, matching back_shell.scad's CORNER_R, so the outer rim
-// no longer steps at the Z=7.5 butt joint (was 6.0 here vs 3.0 there).
+// no longer steps at the butt joint (Z 8.25 since pilink-crd; was 6.0 here vs 3.0 there).
 // Picked 3.0 over 6.0 because the back shell's cavity corner radius derives
 // from CORNER_R and its cavity must clear the PCB's square 122.5x50 corners
 // (pilink-cix), and a smaller radius only ADDS material at the four outer
@@ -159,13 +160,17 @@ function board_to_y(by) = board_to_q(by);
    Crystalfontz CFAF240320A0-024SN, landscape. Panel size and active-area
    insets: common.scad. Since pilink-crd the wide COG/ribbon border is on the
    KNOB side (left), so the panel sits (AA_INSET_RIBBON - AA_INSET_FAR) / 2 =
-   2.37mm left of the window, which stays centred on the face. Window, pocket,
-   ribbon relief and retainers: display_mount.scad (WINDOW_CX/CY, PANEL_CX/CY,
-   PANEL_X0.. are face-frame values from there). */
+   2.37mm left of the window, which stays centred on the face left-right; up
+   and down both sit PANEL_DROP (1mm) below the face centre, to clear H4's
+   insert (common.scad). Window, pocket, ribbon relief and retainers:
+   display_mount.scad (WINDOW_CX/CY, PANEL_CX/CY, PANEL_X0.. are face-frame
+   values from there). */
 echo(str("[pilink-6lz] window centre (", WINDOW_CX, ", ", WINDOW_CY, ") vs face centre (",
          FACE_W / 2, ", ", FACE_H / 2, "); knob (", ENCODER_CX, ", ", ENCODER_CY,
          "); diamond centre X ", board_to_x(BTN_Y[0])));
-assert(abs(WINDOW_CX - FACE_W / 2) < 1e-6 && abs(WINDOW_CY - FACE_H / 2) < 1e-6, "display window not centred on the face");
+assert(abs(WINDOW_CX - FACE_W / 2) < 1e-6, "display window not centred left-right on the face");
+assert(abs(FACE_H / 2 - WINDOW_CY - PANEL_DROP) < 1e-6 && PANEL_DROP >= 0 && PANEL_DROP <= 1.0,
+       "display window must sit PANEL_DROP (0..1mm, brief) below the face centre");
 
 /* ========================= Knob / encoder opening =========================
    Alps EC11E18244AU (SW303). */
@@ -325,48 +330,18 @@ ANT_ZONE_X1 = ANT_ZONE_X0 + 47.8;
    any hole (courtyards read off hardware/pico-link-hw.kicad_pcb), so a plain
    cylinder clears; check_fit.py checks it against the envelope.
 
-   pilink-crd: H4 (board (29, 2.5)) and the flipped panel. The panel's
-   top-knob corner (board (29.38, 4.0)) lies 1.55mm from H4's axis, inside
-   both the 7.5mm standoff and the 3.25mm insert hole in plan, so a full
-   standoff would sit on the panel. The panel is only Z 1.2..3.5 deep,
-   though, and the insert Z 4.25..8.25 (FRONT_CAVITY 6.25), so they pass in
-   depth: the standoff is notched by display_panel_clearance() (panel outline
-   + POCKET_CLEARANCE, up to PANEL_CLEAR_Z1 = back face + PANEL_BACK_GAP),
-   which leaves the standoff whole outside the panel and stops it 0.2mm
-   behind the panel's corner (it doubles as a rigid stop there), and the
-   insert pocket's floor is raised to NOTCH_ROOF_T above that notch wherever
-   the hole comes within NOTCH_WALL_MIN of the panel outline, so no melt can
-   run into the panel corner. The screw clamp is unchanged: same M2x12, same
-   3.6mm engagement, tip 0.55mm above H4's raised floor (asserted). */
-STANDOFF_OD = INSERT_OD + 2 * STANDOFF_WALL; // 6.0
-INSERT_POCKET_DEPTH = INSERT_LEN + INSERT_POCKET_EXTRA; // 5.0
-INSERT_POCKET_FLOOR_Z = FRONT_SHELL_DEPTH - INSERT_POCKET_DEPTH; // 3.25 (pilink-crd; was 2.5)
-// pilink-crd: plastic kept between a raised insert-pocket floor and the panel
-// notch below it (2 layers at 0.2), and the lateral wall below which a hole
-// counts as reaching the notch.
-NOTCH_ROOF_T = 0.4;
-NOTCH_WALL_MIN = 0.4;
-// A standoff that would leave a slot narrower than STANDOFF_MIN_GAP against a
-// cavity wall (unprintable, and a line contact if tangent) grows until it
-// fuses STANDOFF_FUSE into that wall instead -- H4, 3.5mm below the top wall,
-// gets 7.5 (the back shell's H4 boss is 7.5 for the same reason).
-STANDOFF_MIN_GAP = 1.0;
-STANDOFF_FUSE = 0.25;
-function wall_dist(p) = min(p[0] - WALL, FACE_W - WALL - p[0], p[1] - WALL, FACE_H - WALL - p[1]);
-function standoff_od(p) = STANDOFF_OD / 2 > wall_dist(p) - STANDOFF_MIN_GAP
-    ? max(STANDOFF_OD, 2 * (wall_dist(p) + STANDOFF_FUSE)) : STANDOFF_OD;
-STANDOFF_POSITIONS = [ for (h = PCB_MOUNT_HOLES_BOARD) [board_to_x(h[0]), board_to_y(h[1])] ];
-
-// Distance from point p to an axis-aligned w x h rectangle centred on c.
-function rect_dist(p, c, w, h) = norm([max(abs(p[0] - c[0]) - w / 2, 0), max(abs(p[1] - c[1]) - h / 2, 0)]);
-// ... and to a rectangle given by its X / Q ranges.
-function range_dist(p, x0, x1, q0, q1) = rect_dist(p, [(x0 + x1) / 2, (q0 + q1) / 2], x1 - x0, q1 - q0);
-// pilink-crd: distance from a standoff axis to the panel pocket outline, and
-// the insert pocket floor there (raised over the panel notch, see above).
-function pocket_dist(p) = rect_dist(p, [PANEL_CX, PANEL_CY], POCKET_W, POCKET_H);
-function insert_floor_z(p) = pocket_dist(p) < INSERT_HOLE_D / 2 + NOTCH_WALL_MIN
-    ? max(INSERT_POCKET_FLOOR_Z, PANEL_CLEAR_Z1 + NOTCH_ROOF_T) : INSERT_POCKET_FLOOR_Z;
-
+   pilink-crd: H4 (board (29, 2.5)) and the flipped panel. The standoff
+   geometry now lives in front_standoffs.scad (shared with the display fit
+   test print). Every standoff stops at the display pocket's outline over its
+   full height, because the panel goes in from the open back; only H4 reaches
+   it. To keep H4's insert out of the panel's path, the panel sits PANEL_DROP
+   (1mm) low (common.scad): its pocket outline is then 0.68mm outside the
+   3.25mm insert hole, so the hole keeps a closed wall and the brass knurl is
+   0.7mm clear of the pocket. The screw clamp is unchanged: same M2x12, same
+   3.6mm engagement, standard pocket floor. */
+// (included here, after FACE_T / FRONT_SHELL_DEPTH, so check_fit.py's
+// line-by-line reader sees them first)
+include <front_standoffs.scad>
 assert(len([ for (l = SCREW_LENGTHS_ON_HAND) if (l == SCREW_LEN) l ]) == 1, "SCREW_LEN is not a length on hand");
 assert(SCREW_ENGAGEMENT >= SCREW_MIN_ENGAGEMENT, "screw too short: thread engagement in the insert below SCREW_MIN_ENGAGEMENT");
 assert(SCREW_TIP_Z >= INSERT_POCKET_FLOOR_Z + 0.5, "screw too long: tip within 0.5mm of the insert pocket floor");
@@ -382,41 +357,15 @@ assert(INSERT_HOLE_D <= INSERT_OD + FDM_HOLE_UNDERSIZE_MIN && INSERT_HOLE_D > SC
 for (i = [0 : len(STANDOFF_POSITIONS) - 1]) {
     p = STANDOFF_POSITIONS[i];
     r = standoff_od(p) / 2;
-    // pilink-crd: either clear of the panel pocket by a printable gap, or
-    // notched over it (no sliver either way); a notched standoff's insert
-    // must sit behind the panel, with plastic between, and keep the screw
-    // stack's margins.
-    pd = pocket_dist(p);
-    notched = pd < r;
-    fz = insert_floor_z(p);
-    assert(notched ? r - pd >= 0.5 : pd - r >= 0.8, str("H", i + 1, " standoff leaves a sliver against the panel pocket"));
-    assert(fz <= FRONT_SHELL_DEPTH - INSERT_LEN, str("H", i + 1, " insert pocket floor above the insert's bottom"));
-    assert(SCREW_TIP_Z >= fz + 0.5, str("H", i + 1, " screw tip within 0.5mm of the (raised) insert pocket floor"));
-    assert(!notched || FRONT_SHELL_DEPTH - INSERT_LEN >= PANEL_CLEAR_Z1 + NOTCH_ROOF_T,
-           str("H", i + 1, " insert reaches into the panel notch"));
-    // Retainers: >= 0.8mm between (posts / walls), not fused.
-    for (e = [[PANEL_Q1, 1], [PANEL_Q0, -1]]) {
-        qa = e[0] + e[1] * POCKET_CLEARANCE;
-        qb = e[0] + e[1] * (POCKET_CLEARANCE + CLIP_BEAM_T + CLIP_POST_OUT);
-        assert(range_dist(p, CLIP_X0, CLIP_X1, min(qa, qb), max(qa, qb)) >= r + 0.8, str("H", i + 1, " standoff vs a panel clip"));
-    }
-    assert(range_dist(p, PANEL_X1 + POCKET_CLEARANCE, PANEL_X1 + POCKET_CLEARANCE + RETAINER_WALL, PANEL_Q0, PANEL_Q1) >= r + 0.8,
-           str("H", i + 1, " standoff vs the panel lip wall"));
-    // (the relief is cut in the plate, below the standoff's foot: it must
-    // only not undercut it; H4 is 0.25 clear)
-    assert(range_dist(p, PANEL_X0 - POCKET_CLEARANCE - RIBBON_RELIEF_W, PANEL_X0, RIBBON_RELIEF_Q0, RIBBON_RELIEF_Q1) >= r + 0.2,
-           str("H", i + 1, " standoff undercut by the ribbon relief"));
+    // (panel pocket, clips, lip wall, ribbon relief: front_standoffs.scad)
     // Knob pocket and button bores: >= 1mm of plate between.
     assert(norm(p - [ENCODER_CX, ENCODER_CY]) >= ENCODER_POCKET_DIA / 2 + r + 1.0, str("H", i + 1, " standoff vs encoder pocket"));
     for (b = BUTTON_POSITIONS)
         assert(norm(p - b) >= BUTTON_BORE_DIA / 2 + BORE_CHAMFER + r + 1.0, str("H", i + 1, " standoff vs a button bore"));
-    echo(str("[pilink-8hx.7] H", i + 1, " standoff at (", p[0], ", ", p[1], ") d", 2 * r,
-             notched ? str(", NOTCHED over the panel (overlap ", r - pd, "), insert pocket floor Z ", fz)
-                     : str(", ", pd - r, " clear of the panel pocket")));
 }
 echo(str("[pilink-8hx.7] M2x", SCREW_LEN, ": head seat Z ", SCREW_SEAT_Z, ", tip Z ", SCREW_TIP_Z,
          ", insert Z ", FRONT_SHELL_DEPTH - INSERT_LEN, "..", FRONT_SHELL_DEPTH, ", engagement ", SCREW_ENGAGEMENT,
-         ", tip to pocket floor ", SCREW_TIP_Z - INSERT_POCKET_FLOOR_Z, " (H4: ", SCREW_TIP_Z - insert_floor_z(STANDOFF_POSITIONS[3]), ")"));
+         ", tip to pocket floor ", SCREW_TIP_Z - INSERT_POCKET_FLOOR_Z));
 
 /* ================================ Geometry ================================ */
 
@@ -498,23 +447,8 @@ module antenna_zone_marker() {
         cube([ANT_ZONE_X1 - ANT_ZONE_X0, WALL, FRONT_SHELL_DEPTH]);
 }
 
-// pilink-8hx.7: insert standoffs, inner face -> PCB front (see "Shell
-// fasteners" above). Start 0.01 inside the plate so they fuse with it.
-// pilink-crd: notched where they overlap the panel (display_panel_clearance()).
-module standoff_solids() {
-    difference() {
-        for (p = STANDOFF_POSITIONS)
-            translate([p[0], p[1], FACE_T - 0.01])
-                cylinder(h = FRONT_SHELL_DEPTH - FACE_T + 0.01, d = standoff_od(p));
-        display_panel_clearance();
-    }
-}
-
-module insert_pockets() {
-    for (p = STANDOFF_POSITIONS)
-        translate([p[0], p[1], insert_floor_z(p)])
-            cylinder(h = FRONT_SHELL_DEPTH - insert_floor_z(p) + 0.5, d = INSERT_HOLE_D, $fn = 32);
-}
+// pilink-8hx.7: insert standoffs and their melt-in pockets (standoff_solids(),
+// insert_pockets()) are in front_standoffs.scad since pilink-crd.
 
 // pilink-8hx.7: seam lip (common.scad LIP_*). The inner LIP_T of the
 // perimeter wall carries on LIP_H past the PCB front surface, its inner face
@@ -537,7 +471,9 @@ module seam_lip() {
                 }
 }
 
-module front_shell() {
+// beams = false leaves out the two flex clip beams (check_fit.py's insertion
+// path test treats them separately: they are meant to deflect).
+module front_shell(beams = true) {
     difference() {
         union() {
             difference() {
@@ -555,7 +491,8 @@ module front_shell() {
         pigtail_notch_cutout();
         insert_pockets();
     }
-    display_clip_beams();                // pilink-crd: flex clips (barbs reach into the panel by CLIP_PRELOAD)
+    if (beams)
+        display_clip_beams();            // pilink-crd: flex clips (barbs reach into the panel by CLIP_PRELOAD)
     antenna_zone_marker();
 }
 
@@ -617,8 +554,10 @@ front_shell_printable();
       127.5 x 56, 0.5mm (X) / 1.0mm (Y) board clearance per side. Every
       board-local position now comes from common.scad.
    8. pilink-crd: flipped panel (ribbon to the knob), 0.2mm pocket, panel
-      held by a fixed lip + two printed flex clips (display_mount.scad), H4
-      standoff notched over the panel corner, FRONT_CAVITY 6.25. Needs a
-      printed fit check: display_fit_test.scad first (pocket, window, clip
-      grip, lip swing-in), then the shell (H4 corner, ribbon fold).
+      held by a fixed lip + two printed flex clips (display_mount.scad),
+      panel and window 1mm below the face centre so H4's standoff can stop
+      at the pocket outline with its insert whole, FRONT_CAVITY 6.25. Needs
+      a printed fit check: display_fit_test.scad first (pocket, window, clip
+      grip, swing-in under the lip, the H4 corner with an insert set), then
+      the shell (ribbon fold).
 */

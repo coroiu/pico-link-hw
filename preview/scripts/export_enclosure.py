@@ -232,7 +232,7 @@ def main():
     def wrapper(key, file, strip, body):
         lib = os.path.join(work, "lib_%s.scad" % key)
         strip_calls(src(file), lib, strip)
-        for libf in ("common", "display_mount"):   # pilink-crd: front_shell includes display_mount
+        for libf in ("common", "display_mount", "front_standoffs"):   # pilink-crd: front_shell's libraries
             shutil.copy(src(libf), os.path.join(work, libf + ".scad"))
         w = os.path.join(work, "w_%s.scad" % key)
         with open(w, "w") as f:
