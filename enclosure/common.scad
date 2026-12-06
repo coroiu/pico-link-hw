@@ -63,7 +63,7 @@ function board_to_face(bx, by) = [board_to_x(bx), board_to_q(by)];
    extension, and the one Rev B keeps (user decision). The window (active area)
    stays centred on the face left-right, so the panel itself now sits
    (AA_INSET_RIBBON - AA_INSET_FAR) / 2 = 2.37mm LEFT of the window centre:
-   board x 29.38..88.38 (was 34.12..93.12), y 5..47 (PANEL_DROP below).
+   board x 29.38..88.38 (was 34.12..93.12), y 4..46 (PANEL_DROP 0).
    Size: datasheet frame 59.0 x 42.0 x 2.1; user's calipers 59.0 x 41.95 and
    2.3 thick (2026-12-05). The pocket is sized from W/H below (datasheet,
    within 0.05 of measured); the thickness is the MEASURED 2.3 -- the
@@ -79,18 +79,19 @@ AA_INSET_RIBBON = 7.39;  // frame -> AA on the ribbon / COG-ledge edge: KNOB sid
 AA_INSET_FAR = 2.65;     // frame -> AA on the opposite short edge: button side (+x)
 AA_INSET_TB = 2.64;      // frame -> AA on each long edge (top / bottom)
 // Window centred on the face left-right: AA centre at face X FACE_W / 2.
-// Up-down it sits PANEL_DROP below the face centre (pilink-crd review,
-// 2026-12-05): centred, the flipped panel's top-knob corner (board (29.38, 4))
-// came 1.55mm from H4's axis, inside the 3.2mm insert's knurl, so the panel
-// could not pass the insert on its way into the pocket. 1mm down (the most
-// the brief allows) puts the pocket outline 0.68mm outside H4's 3.25mm insert
-// hole and lets the H4 standoff stop at the pocket outline over its full
-// height (front_shell.scad / front_standoffs.scad assert both).
-PANEL_DROP = 1.0;
+// Up-down it may sit PANEL_DROP below the face centre. History (pilink-crd):
+// with a 3.2mm heat-set insert at H4 the centred panel's top-knob corner
+// (board (29.38, 4)) came 1.55mm from H4's axis, inside the knurl, so the
+// panel could not get past it; PANEL_DROP was 1.0 for that. Since the brass
+// inserts were dropped (user decision 2026-12-06: the screw cuts its own
+// thread in a 1.7mm pilot hole) the pocket outline is 1.31mm from H4's axis,
+// outside the pilot hole, and the panel is centred again. front_standoffs.scad
+// asserts the wall left between the pilot hole and the pocket.
+PANEL_DROP = 0.0;
 PANEL_BOARD_X0 = FACE_W / 2 - MARGIN_X - AA_W / 2 - AA_INSET_RIBBON; // 29.38 (knob-side edge)
 PANEL_BOARD_X1 = PANEL_BOARD_X0 + PANEL_W; // 88.38 (button-side edge)
-PANEL_BOARD_Y0 = QTOP - FACE_H / 2 - PANEL_H / 2 + PANEL_DROP; // 5.0 (top edge)
-PANEL_BOARD_Y1 = PANEL_BOARD_Y0 + PANEL_H; // 47.0 (bottom edge)
+PANEL_BOARD_Y0 = QTOP - FACE_H / 2 - PANEL_H / 2 + PANEL_DROP; // 4.0 (top edge)
+PANEL_BOARD_Y1 = PANEL_BOARD_Y0 + PANEL_H; // 46.0 (bottom edge)
 
 /* ===================== Input parts (board-local) ===================== */
 // Alps EC11E18244AU shaft/knob centre (pilink-4qc): (14.25, 25).
@@ -108,7 +109,8 @@ SW101_BOARD = [42, 2.7];
 SW102_BOARD = [52, 2.7];
 
 // M2 mounting holes H1..H4 (pilink-4qc): NPTH 2.2mm. Each carries one shell
-// screw (pilink-8hx.7): back-shell boss -> PCB -> front-shell standoff insert.
+// screw (pilink-8hx.7): back-shell boss -> PCB -> front-shell standoff, whose
+// printed pilot hole the screw threads itself into (pilink-crd).
 PCB_MOUNT_HOLES_BOARD = [[10, 44], [116.5, 6], [116.5, 44], [29, 2.5]];
 
 /* ===================== Body stack along the face normal (face-frame Z) =====================
@@ -131,36 +133,37 @@ BODY_T = Z_PCB_BACK + REAR_CLEARANCE + BACK_WALL_T; // 18.85: outer face -> back
 
 /* ===================== Shell fasteners (pilink-8hx.7) =====================
    User decision 2026-11-18: one M2 screw per PCB mounting hole H1..H4, driven
-   from the BACK through a counterbored back-shell boss and the PCB into a brass
-   heat-set insert in a front-shell standoff; the PCB is clamped between the
-   boss and the standoff, nothing shows on the face. Hardware is what the user
-   already has (photos 2026-11-18), not a generic assumption:
-     - inserts "M2x4x3.2": M2 thread, 4.0mm long, 3.2mm knurl OD;
-     - M2 socket head cap screws (ISO 4762 / DIN 912: head 3.80 max dia x 2.00
-       max high), lengths 4/6/8/12/16/20/25mm.
-   The axis stack (face-frame Z, measured from the outer face):
+   from the BACK through a counterbored back-shell boss and the PCB into a
+   front-shell standoff; the PCB is clamped between the boss and the standoff,
+   nothing shows on the face. Hardware is what the user already has (photos
+   2026-11-18): M2 socket head cap screws (ISO 4762 / DIN 912: head 3.80 max
+   dia x 2.00 max high), lengths 4/6/8/12/16/20/25mm.
+   User decision 2026-12-06 (pilink-crd): NO brass heat-set inserts any more.
+   The screw cuts its own thread in a printed pilot hole (front_shell.scad
+   PILOT_HOLE_D, about the M2 tap drill), because the insert at H4 crowded
+   the display pocket. The axis stack (face-frame Z, from the outer face):
      head bearing face  SCREW_SEAT_Z = BODY_T - counterbore depth   = 16.65
      tip                SCREW_TIP_Z  = SCREW_SEAT_Z - SCREW_LEN       =  4.65
-     insert             Z_PCB_FRONT - INSERT_LEN .. Z_PCB_FRONT       = 4.25 .. 8.25
-     engagement         Z_PCB_FRONT - SCREW_TIP_Z                     =  3.6
-   (pilink-crd: every term moved 0.75 deeper with FRONT_CAVITY; engagement is
-   unchanged.) M2x12 is the only length on hand that works: x8 ends 0.4mm
-   short of the insert (tip Z 8.65, inside the PCB), x16 would end at Z 0.65,
-   through the insert pocket floor and most of the face plate.
+     thread in plastic  SCREW_TIP_Z .. Z_PCB_FRONT                    =  4.65 .. 8.25
+     engagement         Z_PCB_FRONT - SCREW_TIP_Z                     =  3.6 (1.8 x d)
+   M2x12 is the only length on hand that works: x8 ends at Z 8.65, inside the
+   PCB, and x16 would end at Z 0.65, through most of the 2mm face plate. 3.6mm
+   is under the 2-2.5 x d often recommended for thread-forming screws in
+   thermoplastics; getting more would need a deeper back counterbore or a
+   thicker face, so it is left at what x12 gives (asserted >= 1.5 x d).
    front_shell.scad / back_shell.scad assert each side of this. */
 SCREW_LENGTHS_ON_HAND = [4, 6, 8, 12, 16, 20, 25];
 SCREW_LEN = 12;          // M2x12 ISO 4762, length under the head
 SCREW_D = 2.0;           // M2 nominal (shank model in check_fit.py)
+SCREW_PITCH = 0.4;       // M2 coarse (ISO 261)
 SCREW_HEAD_D = 3.8;      // ISO 4762 M2 dk max
 SCREW_HEAD_H = 2.0;      // ISO 4762 M2 k max
 SCREW_HEAD_RECESS = 0.2; // head top sits this far below the back wall's outer face
-SCREW_MIN_ENGAGEMENT = 3.0; // 1.5 x d, the usual minimum thread engagement in brass
-INSERT_OD = 3.2;         // "M2x4x3.2" knurl OD (melt-in hole: front_shell.scad INSERT_HOLE_D)
-INSERT_LEN = 4.0;        // "M2x4x3.2" length
+SCREW_MIN_ENGAGEMENT = 3.0; // 1.5 x d, the floor asserted; see above for plastic
 CBORE_DEPTH = SCREW_HEAD_H + SCREW_HEAD_RECESS;     // 2.2, from the back wall's outer face
 SCREW_SEAT_Z = BODY_T - CBORE_DEPTH;                // 16.65
 SCREW_TIP_Z = SCREW_SEAT_Z - SCREW_LEN;             // 4.65
-SCREW_ENGAGEMENT = Z_PCB_FRONT - SCREW_TIP_Z;       // 3.6 (insert top flush with the standoff top)
+SCREW_ENGAGEMENT = Z_PCB_FRONT - SCREW_TIP_Z;       // 3.6 (thread formed from the standoff top down to the tip)
 
 /* ===================== Seam lip (pilink-8hx.7) =====================
    Assembly is face-down (front shell on its face -> plungers -> PCB onto the

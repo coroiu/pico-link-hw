@@ -60,8 +60,7 @@
 //     its whole height (front_standoffs.scad), and its cut faces locate it.
 //     Nothing rigid hangs over the pocket outline except the lip.
 //
-// Insertion sequence (shell face down; H4's insert, like the others, is
-// heat-set BEFORE the panel goes in):
+// Insertion sequence (shell face down, before the PCB):
 //   1. Hold the panel glass down, ribbon tail pointing up out of the shell,
 //      tilted along its length about INSERT_TILT_DEG (knob end ~10mm higher
 //      than the button end; anything from ~7.5 to ~14mm, i.e. 7..14 degrees).
@@ -80,8 +79,8 @@
 // Print: face down, like the shell. Overhangs: the lip underside (1.0mm), the
 // clip bridges (18mm), the 45-degree barb ramps and the 45-degree window
 // bevel (it narrows the opening going up from the bed); no supports needed.
-// (The panel and window sit PANEL_DROP below the face centre since the review
-// of PR #118: common.scad.)
+// (The panel and window may sit PANEL_DROP below the face centre: common.scad;
+// 0 since the brass inserts were dropped.)
 // =================================================================
 
 /* ============================== Panel in Z ============================== */
@@ -102,10 +101,10 @@ PANEL_CLEAR_Z1 = PANEL_BACK_Z + PANEL_BACK_GAP;      // nothing rigid in front o
 // reader can evaluate them)
 PANEL_X0 = PANEL_BOARD_X0 + MARGIN_X;    // 31.88
 PANEL_X1 = PANEL_BOARD_X1 + MARGIN_X;    // 90.88
-PANEL_Q0 = QTOP - PANEL_BOARD_Y1;        // 6.0
-PANEL_Q1 = QTOP - PANEL_BOARD_Y0;        // 48.0
+PANEL_Q0 = QTOP - PANEL_BOARD_Y1;        // 7.0
+PANEL_Q1 = QTOP - PANEL_BOARD_Y0;        // 49.0
 PANEL_CX = (PANEL_X0 + PANEL_X1) / 2;    // 61.38
-PANEL_CY = (PANEL_Q0 + PANEL_Q1) / 2;    // 27.0
+PANEL_CY = (PANEL_Q0 + PANEL_Q1) / 2;    // 28.0
 POCKET_W = PANEL_W + 2 * POCKET_CLEARANCE;
 POCKET_H = PANEL_H + 2 * POCKET_CLEARANCE;
 
@@ -113,7 +112,7 @@ POCKET_H = PANEL_H + 2 * POCKET_CLEARANCE;
 // (wide one on the knob side). Centred left-right by construction; PANEL_DROP
 // below the face centre.
 WINDOW_CX = PANEL_X0 + AA_INSET_RIBBON + AA_W / 2;   // 63.75 = FACE_W / 2
-WINDOW_CY = PANEL_Q0 + AA_INSET_TB + AA_H / 2;        // 27.0  = FACE_H / 2 - PANEL_DROP
+WINDOW_CY = PANEL_Q0 + AA_INSET_TB + AA_H / 2;        // 28.0  = FACE_H / 2 - PANEL_DROP
 // Opening at the screen plane (the land): active area + WINDOW_REVEAL per side.
 WINDOW_W = AA_W + 2 * WINDOW_REVEAL;                  // 50.56
 WINDOW_H = AA_H + 2 * WINDOW_REVEAL;                  // 38.32
@@ -147,8 +146,8 @@ RIBBON_MARGIN = 0.5;            // each end of the band
 RIBBON_RELIEF_W = 2.0;          // past the pocket wall, toward the knob
 RIBBON_RELIEF_MIN_PLATE = 0.6;  // face left in front of the relief, at least
 RIBBON_RELIEF_DEEPEN = max(0, min(0.4, RECESS_DEPTH - RIBBON_RELIEF_MIN_PLATE)); // in front of the pocket floor (0.2)
-RIBBON_RELIEF_Q0 = PANEL_Q0 + RIBBON_BAND_Q0 - RIBBON_MARGIN;   // 9.0
-RIBBON_RELIEF_Q1 = PANEL_Q0 + RIBBON_BAND_Q1 + RIBBON_MARGIN;   // 45.5
+RIBBON_RELIEF_Q0 = PANEL_Q0 + RIBBON_BAND_Q0 - RIBBON_MARGIN;   // 10.0
+RIBBON_RELIEF_Q1 = PANEL_Q0 + RIBBON_BAND_Q1 + RIBBON_MARGIN;   // 46.5
 
 /* ======================== Button-side fixed lip ======================== */
 RETAINER_WALL = 2.0;            // wall behind the lip, X

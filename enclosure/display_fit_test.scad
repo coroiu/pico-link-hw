@@ -5,10 +5,10 @@
 // the same window, panel pocket, ribbon relief, button-side lip and the two
 // flex clips as front_shell.scad (all from display_mount.scad), plus the
 // panel's top-knob corner as on the shell: the H4 standoff, cut back to the
-// pocket outline, with its insert hole, fused to a short piece of the top
-// wall (front_standoffs.scad). So the panel fit, the clip grip, the way in
-// past H4 and the insert's wall can all be tried without printing the whole
-// shell. Not included: the rest of the shell's walls and everything else on
+// pocket outline, with its screw pilot hole, next to a short piece of the
+// top wall (front_standoffs.scad). So the panel fit, the clip grip, the way
+// in past H4 and the screw's grip in the pilot hole can all be tried without
+// printing the whole shell. Not included: the rest of the shell's walls and everything else on
 // the face.
 //
 // Print exactly like the front shell: outer face DOWN on the bed, no
@@ -16,9 +16,10 @@
 // so looked at from the front the ribbon relief is on the LEFT (knob side),
 // as on the real shell; the lip is on the right.
 //
-// Try: first heat-set an M2x4x3.2 insert in the H4 standoff, as on the shell
-// (check it goes in straight and the thin wall on the pocket side holds).
-// Then put the panel in following the insertion sequence in
+// Try: first drive an M2 screw into the H4 standoff's pilot hole through a
+// scrap of 1.6mm board (or the PCB) and back it out again, as the first
+// assembly will: it should cut a thread that holds, without splitting the
+// standoff or bulging its thin side into the pocket corner. Then put the panel in following the insertion sequence in
 // display_mount.scad's header: tilted ~10 degrees (7..14 works), button end down onto the
 // floor, slid under the lip against its wall, knob end pressed down until
 // both clips snap over. The knob end must pass the H4 standoff without
@@ -31,7 +32,7 @@
 //   - rattles front-back / clips too hard  -> CLIP_PRELOAD (the grip)
 //   - won't swing under the lip            -> PANEL_BACK_GAP or RETAINER_LIP_OVERLAP
 //   - clips crack or barely hold           -> CLIP_BARB, CLIP_BEAM_T
-//   - insert loose / cracks the standoff   -> INSERT_HOLE_D
+//   - screw strips / splits the standoff   -> PILOT_HOLE_D (smaller grips more)
 //   - screen too deep / plate too thin     -> RECESS_DEPTH
 //   - too much / too little black border   -> WINDOW_REVEAL (bevel land: WINDOW_LAND)
 // The first print of this piece (2026-12-05, RECESS_DEPTH still 1.2) fit
@@ -61,12 +62,12 @@ CLIP_BARB = 0.4; // [0.2:0.05:0.6]
 CLIP_BEAM_T = 0.8; // [0.6:0.1:1.2]
 
 /* [Fasteners] */
-// Melt-in hole for the M2x4x3.2 heat-set insert, mm (see front_shell.scad).
-INSERT_HOLE_D = 3.25; // [2.6:0.05:3.4]
-// Extra pocket depth below the insert, mm.
-INSERT_POCKET_EXTRA = 1.0; // [0.3:0.1:1.5]
-// Standoff wall around the insert's knurl OD, mm.
-STANDOFF_WALL = 1.4; // [1.2:0.1:2.5]
+// Pilot hole the M2 screw cuts its own thread in, mm (see front_shell.scad).
+PILOT_HOLE_D = 1.7; // [1.4:0.05:1.9]
+// Pilot hole depth past the screw tip, mm.
+PILOT_EXTRA = 1.0; // [0.5:0.1:2.0]
+// Standoff wall around the pilot hole, mm.
+STANDOFF_WALL = 1.6; // [1.2:0.1:2.5]
 
 /* [Test plate] */
 // Plate margin around the outermost feature, mm.
@@ -81,8 +82,7 @@ FACE_T = WALL;                    // same face plate as front_shell.scad
 FRONT_SHELL_DEPTH = Z_PCB_FRONT;  // same standoff height
 include <front_standoffs.scad>
 
-// The standoffs the pocket cuts back (H4), with the top-wall stub each is
-// fused to.
+// The standoffs the pocket cuts back (H4), with the top-wall stub beside it.
 TEST_STANDOFFS = [ for (p = STANDOFF_POSITIONS) if (pocket_dist(p) < standoff_od(p) / 2) p ];
 assert(len(TEST_STANDOFFS) == 1 && TEST_STANDOFFS[0][1] > PANEL_CY, "test print expects one cut-back standoff, at the top (H4)");
 H4_P = TEST_STANDOFFS[0];
@@ -108,7 +108,7 @@ module display_fit_test() {
             translate([TEST_X0, FACE_H - WALL, 0])
                 cube([TEST_WALL_X1 - TEST_X0, WALL, FRONT_SHELL_DEPTH]);
         }
-        insert_pockets(TEST_STANDOFFS);
+        pilot_holes(TEST_STANDOFFS);
     }
 }
 

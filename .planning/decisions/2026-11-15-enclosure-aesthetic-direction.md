@@ -18,6 +18,11 @@ settled so modelling work doesn't have to guess or get redone.
   "function only, skip the styling pass" approach.
 - **Fasteners:** hidden. Heat-set inserts recessed/countersunk so screws
   don't show on an outward face.
+  **Amended 2026-12-06 (`pilink-crd`, user decision):** the front-shell
+  standoffs no longer take heat-set inserts; the M2 screws from the back cut
+  their own thread in printed pilot holes (the insert at H4 crowded the
+  display pocket). Fasteners stay hidden; the inserts wording above is kept
+  for history.
 - **Material/color:** single neutral color throughout both shells (e.g.
   matte black or similar) — no two-tone split between top and bottom.
 - **Controls:** flush, low-profile buttons (A/B/X/Y) and encoder knob —

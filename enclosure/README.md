@@ -158,9 +158,10 @@ needs holding without tape or foam on the PCB.
   datasheet insets, wide one (7.39) on the knob side, confirmed by a photo of
   the real panel. The window stays centred left-right on the face, so the
   panel sits 2.37mm left of it; up-down, panel and window sit
-  `PANEL_DROP` = **1mm below the face centre** (review of PR #118: centred,
-  the panel's top-knob corner came inside H4's insert knurl and could not get
-  past it). Board x 29.38..88.38, y 5..47 (`common.scad`).
+  `PANEL_DROP` below the face centre, **0 since the brass inserts went**
+  (2026-12-06). It was 1mm while H4 carried a 3.2mm insert, whose knurl the
+  centred panel's top-knob corner could not get past (review of PR #118).
+  Board x 29.38..88.38, y 4..46 (`common.scad`).
 - **Pocket:** `POCKET_CLEARANCE` 0.2mm per side (was 1.0), floor (the
   register the panel's front sits on) at `RECESS_DEPTH`. The first test
   print (2026-12-05, pocket floor still at 1.2) fit perfectly, so the pocket,
@@ -197,8 +198,7 @@ needs holding without tape or foam on the PCB.
     at the top the H4 standoff, cut back flush with the pocket outline over
     its full height, locate it. Nothing rigid hangs over the pocket outline
     except the lip.
-- **Insertion sequence** (shell face down; all four inserts, H4's included,
-  heat-set first):
+- **Insertion sequence** (shell face down, before the PCB):
   1. hold the panel glass down, ribbon tail up out of the shell, tilted ~10
      degrees along its length, knob end ~10mm higher. The usable range is
      about **7..14 degrees** (knob end ~7.5..14.7mm up), rechecked at
@@ -218,7 +218,7 @@ needs holding without tape or foam on the PCB.
 
   To remove it, spread the two barbs outward with a spudger and lift the
   knob end. `check_fit.py` sweeps the panel along steps 2-4 (and the final
-  settle) against the shell and the inserts, at both ends of the tilt range
+  settle) against the shell, at both ends of the tilt range
   and at 10 degrees, and checks that a tilt just below the range hits H4.
 - **Ribbon relief:** 2.0mm wide on the knob side, over the ribbon's stiffened
   section band (3.5..39mm from the panel's bottom edge, photo, read by eye)
@@ -226,21 +226,21 @@ needs holding without tape or foam on the PCB.
   front of it (`RIBBON_RELIEF_MIN_PLATE`; it was 0.4 deeper at
   `RECESS_DEPTH` 1.2, which would now leave 0.4). The fold bulges ~1.5mm
   past the frame; the stiffened section then lies behind the panel. Its top
-  edge is ~1.7mm below the H4 standoff (photo estimate).
+  edge is ~2mm below the H4 standoff (photo estimate).
 - **Depth behind the panel:** panel back Z 3.1, PCB front Z 8.25: **5.15mm**
   to the board (`FRONT_CAVITY` 6.25, user decision, plus the 0.4 freed by
   `RECESS_DEPTH` 0.8). The FPC extension's
   joining board is not housed here.
 - **Tuning:** the six fit values ([Display panel fit]), the three window
   values ([Display window]: `RECESS_DEPTH`, `WINDOW_REVEAL`, `WINDOW_LAND`)
-  and the three fastener values ([Fasteners]: `INSERT_HOLE_D`, `INSERT_POCKET_EXTRA`,
+  and the three fastener values ([Fasteners]: `PILOT_HOLE_D`, `PILOT_EXTRA`,
   `STANDOFF_WALL`) are Customizer parameters at the top of
   `front_shell.scad` and of `display_fit_test.scad`, a ~71 x 55mm cut-out of
   the face with the same pocket, window, relief, lip and clips, plus the
   panel's top-knob corner as on the shell: the cut-back H4 standoff with its
-  insert hole, fused to a stub of the top wall (`front_standoffs.scad`,
-  shared). Printed the same way (face down, mirrored like the shell). Set an
-  insert in it, run the insertion sequence, tune, and copy the values into
+  pilot hole, next to a stub of the top wall (`front_standoffs.scad`,
+  shared). Printed the same way (face down, mirrored like the shell). Drive
+  an M2 into it once, run the insertion sequence, tune, and copy the values into
   `front_shell.scad`; `check_fit.py` fails while the two files' defaults
   differ.
 
@@ -248,21 +248,26 @@ needs holding without tape or foam on the PCB.
 
 User decision, 2026-11-18: one M2 screw per PCB mounting hole (H1..H4,
 board (10,44), (116.5,6), (116.5,44), (29,2.5)). Each screw goes in from the
-**back**, through a counterbored back-shell boss and the PCB, into a brass
-heat-set insert in a front-shell standoff. The PCB is clamped between the
+**back**, through a counterbored back-shell boss and the PCB, into a
+front-shell standoff. The PCB is clamped between the
 boss and the standoff, and nothing shows on the face (aesthetic ADR: hidden
 fasteners). This replaces the old scheme, where screws went in from the
 front into inserts in the back-shell bosses. Snap tabs and crush ribs were
 ruled out (user decision).
+
+**User decision 2026-12-06 (`pilink-crd`): no heat-set inserts.** The
+screw cuts its own thread in a printed pilot hole. The insert at H4 left
+only 0.68mm of wall next to the display pocket and pushed the panel 1mm
+off centre; without it the standoffs are slimmer and the panel is centred.
 
 **Hardware (BOM / assembly).** These are the parts the user already has:
 
 | Qty | Part | Notes |
 |---|---|---|
 | 4 | M2 x 12 socket head cap screw, ISO 4762 / DIN 912 (black) | head 3.8 max dia x 2.0 max high; 1.5mm hex key |
-| 4 | Brass heat-set insert "M2x4x3.2" | M2 thread, 4.0mm long, 3.2mm knurl OD |
 
-All the shared numbers are in `common.scad` (`SCREW_*`, `INSERT_*`, the body
+(The four brass "M2x4x3.2" heat-set inserts of `pilink-8hx.7` are no longer
+used.) All the shared numbers are in `common.scad` (`SCREW_*`, the body
 stack, `LIP_*`). Both shells assert their own side of the stack.
 
 **Screw length.** Measured along the face normal from the outer face (face
@@ -274,51 +279,50 @@ frame Z):
 | head top (0.2 below the surface) | 18.65 |
 | head bearing face = counterbore floor (`SCREW_SEAT_Z`, 2.2 deep) | 16.65 |
 | boss top = PCB back | 9.85 |
-| PCB front = standoff top = insert top | 8.25 |
+| PCB front = standoff top | 8.25 |
 | screw tip (`SCREW_SEAT_Z - 12`) | 4.65 |
-| insert bottom | 4.25 |
-| insert pocket floor | 3.25 |
+| pilot hole floor (`PILOT_FLOOR_Z`, 1.0 past the tip) | 3.65 |
 | display panel back face (`PANEL_BACK_Z`) | 3.1 |
 | inner face of the face plate | 2.0 |
 
 (`pilink-crd` added 0.75mm to `FRONT_CAVITY`, so every row from the PCB
 back moved 0.75 deeper; the engagement and margins are unchanged.)
 
-So an M2 x 12 engages **3.6mm** of the 4.0mm insert (the minimum asserted
-is 3.0mm, 1.5 x d), with its tip 0.4mm short of the insert's end and 1.4mm
-above the pocket floor. No other length on hand works: an x8 ends 0.4mm
-short of the insert (inside the PCB), and an x16 would come out through the
-face.
+So an M2 x 12 cuts **3.6mm** of thread into the standoff (1.8 x d; the
+minimum asserted is 3.0mm, 1.5 x d), with its tip 1.0mm above the pilot
+hole's floor. That is under the 2-2.5 x d often recommended for
+thread-forming screws in thermoplastics; more would need a deeper
+counterbore or a thicker face. No other length on hand works: an x8 ends
+inside the PCB, and an x16 would end at Z 0.65, through most of the face
+plate.
 
-**Front shell: standoffs.** Each standoff is Ø6.0 (insert OD 3.2 +
-2 x 1.4mm wall, `STANDOFF_WALL`) and runs from the inner face (Z 2.0) to the
-PCB front (Z 8.25). It has a blind Ø3.25 melt-in hole 5.0 deep (`INSERT_LEN` +
-1.0, for displaced plastic and the screw tip). The floor sits at Z 3.25, so
-the face plate isn't touched. The hole was Ø3.0 (0.2 under the knurl OD) until
-`pilink-8hx.9`, when the user asked for +0.25. Modelled at 3.25 it is 0.05
-over the 3.2 knurl OD, but small FDM holes print about 0.1-0.2 small, so the
-printed hole should still land under the OD, in the 3.0-3.2mm range that
-insert hole charts give for M2. The assert now allows a modelled hole up to
-`INSERT_OD` + 0.1 (3.3), so the printed hole stays at or under the OD even
-at the low end of that undersize. Customizer values above 3.3 stop the
-render. It's a Customizer parameter
-(`INSERT_HOLE_D`), because the right value depends on the printer and the
-material. H4 sits 3.5mm below the top wall.
-A Ø6.0 standoff there would leave a 0.5mm slot against the wall. Instead it
-grows to Ø7.5 and fuses into it, the same fix the back shell's H4 boss
-already uses. The growth rule is parametric (`standoff_od()`).
+**Front shell: standoffs.** Each standoff is Ø4.9 (`PILOT_HOLE_D` 1.7 +
+2 x 1.6mm wall, `STANDOFF_WALL`; about 2.5 x the screw diameter, the usual
+rule of thumb for thread-forming screws in thermoplastics) and runs from the
+inner face (Z 2.0) to the PCB front (Z 8.25). It has a blind Ø1.7 pilot hole
+4.6 deep, down to Z 3.65 (1.0 past the screw tip, `PILOT_EXTRA`), so the face
+plate isn't touched. 1.7 is the standard M2x0.4 tap drill (1.6 = d - P, ISO
+metric coarse) plus 0.1, because small FDM holes print about 0.1-0.2 small;
+the screw forms its thread in what prints (asserted 1.2..1.9). It's a
+Customizer parameter, because the right value depends on the printer and
+the filament (PLA/PETG). Drive the screw slowly the first time, and don't
+overtighten: a formed thread in plastic strips more easily than brass.
+H4 sits 3.5mm below the top wall; at Ø4.9 its standoff leaves a 1.05mm slot
+against the wall and stays round (with the old Ø6.0 insert standoff it grew
+to Ø7.5 and fused into the wall; the growth rule, `standoff_od()`, is
+unchanged).
 **`pilink-crd`:** the flipped display panel's top-knob corner reaches H4.
 The panel goes in from the open back, so every standoff stops at the panel
 pocket's outline over its **full height** (`display_panel_column()`; the
 standoff code moved to `front_standoffs.scad`, shared with the test print).
-Only H4 is cut, by 1.44mm; its cut faces carry the pocket walls up to the
-PCB. To keep H4's insert out of the panel's path the panel sits 1mm low
-(`PANEL_DROP`): the pocket outline is then 0.68mm outside the Ø3.25 insert
-hole (asserted >= 0.6), so the hole keeps a closed wall and the knurl is
-0.7mm clear of the pocket. (A first version notched the standoff only up to
-just behind the panel; it left the standoff hanging 3.05 x 2.23mm over the
-panel's corner, so the panel could not be put in. PR #118 review.) The
-clamp is unchanged: same M2x12, 3.6mm engagement, standard pocket floor. Nothing on the front of the board is within
+Only H4 is cut, by 1.14mm; its cut faces carry the pocket walls up to the
+PCB. With the panel centred the pocket outline is 1.31mm from H4's axis:
+0.46mm outside the pilot hole at the pocket corner (asserted >= 0.4) and
+0.31mm outside the screw's thread crest, so the hole keeps a closed wall and
+the screw never reaches the panel's path. (A first version notched the
+standoff only up to just behind the panel; it left the standoff hanging
+over the panel's corner, so the panel could not be put in. PR #118 review.
+With the brass insert, H4's corner forced the panel 1mm down.) Nothing on the front of the board is within
 6mm of any hole (courtyards read off the board), so the old worry about an
 H4 screw head on the front fouling the panel no longer applies: there's no
 head on the front.
@@ -327,7 +331,7 @@ head on the front.
 outer face (`CBORE_D`, `CBORE_DEPTH`), so the head sits 0.2mm below the
 surface and bears on the boss. Below it, a Ø2.4 clearance hole (`SCREW_CLEARANCE_D`, ISO 273
 medium fit) runs through the rest of the wall and the boss. The bosses keep
-their sizes (Ø7.0, Ø7.5 at H4) and have no insert pockets now. `CBORE_D`,
+their sizes (Ø7.0, Ø7.5 at H4) and have no insert pockets. `CBORE_D`,
 `SCREW_CLEARANCE_D` and `SEAM_GAP` are in a new Customizer **Fasteners**
 section. Each counterbore has at least 37mm of back wall between it and the
 USB-C opening. The fins don't block hex-key access to any screw. H4
@@ -353,23 +357,22 @@ With a zero gap, a thin board would rattle. The result is a 0.2mm parting
 line.
 
 **Assembly sequence.**
-1. Front shell: press the four inserts flush into the standoffs with a
-   soldering iron (insert tip), shell face-down on the bench. Let them cool.
-2. Keep the front shell face-down. Drop the four button plungers into their
-   bores.
+1. Front shell face-down on the bench (no inserts since 2026-12-06). Put
+   the display panel in (see "Insertion sequence" in the display panel
+   section).
+2. Drop the four button plungers into their bores.
 3. Lower the PCB, component side down, into the lip until it sits on the
    four standoffs. The lip holds it laterally. Route the antenna pigtail
-   through the top-wall notch. (The display panel goes in before the PCB,
-   after the inserts: see "Insertion sequence" in the display panel
-   section.)
+   through the top-wall notch.
 4. Put the back shell on. The front lip goes into its rabbet.
 5. Drive four M2 x 12 socket head screws through the back-shell
-   counterbores and the PCB holes into the inserts (1.5mm hex key). Snug
-   them, don't overtighten: they bear on printed bosses.
+   counterbores and the PCB holes into the standoffs' pilot holes (1.5mm
+   hex key); they cut their own thread. Snug them, don't overtighten: the
+   thread is plastic and they bear on printed bosses.
 6. Then the knob and the rubber feet (not part of this decision).
 
-**Not verified yet (needs a print):** how the Ø3.0 hole takes the actual
-insert, how the 0.15mm lip/rabbet clearance feels, screw feel and torque,
+**Not verified yet (needs a print):** how well the M2 holds in the Ø1.7
+pilot hole (strip torque, re-use), how the 0.15mm lip/rabbet clearance feels, screw feel and torque,
 and whether the 0.2mm parting line closes up under clamp. That's the printed
 fit check, `pilink-8hx.5`.
 
@@ -596,7 +599,7 @@ toe instead runs forward under the bottom wall (embedded in it) to the front
 foot's centre. The fins' edges against the walls are embedded ~1.6mm
 (enough that the rounding stays inside the wall; outside it they are the
 full 3mm), and everything is clipped against the cavity, the USB-C opening
-and the insert pockets, so nothing reaches inside whatever the parameters.
+and the screw holes, so nothing reaches inside whatever the parameters.
 They are also kept `FRONT_SHELL_CLEARANCE` (0.4mm) clear of the front shell,
 which matters only for a front pad pushed far forward (`FRONT_FOOT_OFFSET`
 >~ 11).
@@ -687,7 +690,7 @@ earlier run.
 2026-12-02, `pilink-8hx.10`).** Mass model in `check_fit.py`:
 rendered shells, knob, plungers and antenna mount at 1.24 g/cm³ solid, PCB
 slab FR4 1.85, component envelope boxes 1.0, display stack box 0.9 (~7.4 g; since `pilink-crd` the real 2.3mm panel slab at 1.35, same mass),
-M2 screws steel, brass inserts 8.5: body 83 g, fins 9.0 g (runner feet;
+M2 screws steel, brass inserts 8.5 (no inserts since `pilink-crd`): body 83 g, fins 9.0 g (runner feet;
 shorter at LEAN 30 than the 9.3 g at 25). Body CoG (no fins) at Q 28.39 /
 bz 10.21 (local, lean-independent; the scad's `COG_Q`/`COG_BZ` 28.40 / 10.20
 are within 0.02) = world Z -5.35 at LEAN 30, i.e. 5.4mm **behind** the
@@ -1402,13 +1405,13 @@ USB-C plug/cable corridor and pigtail notch, reports what a front view can
 see of the fins, and runs the tip-over mass model. Since `pilink-8hx.7` it
 also checks the shell screws, measured on the rendered meshes:
 - the PCB hole (read from the board), the back counterbore, the back
-  clearance hole and the front insert pocket are coaxial (found by
+  clearance hole and the front pilot hole are coaxial (found by
   sectioning both shells);
-- the clamp stack along each axis (head seat, boss top, standoff top, pocket
-  floor), giving engagement, tip-to-floor margin and boss/standoff vs PCB
+- the clamp stack along each axis (head seat, boss top, standoff top, pilot
+  hole floor), giving engagement, tip-to-floor margin and boss/standoff vs PCB
   thickness;
-- the screws and inserts against both shells, the envelope and the antenna
-  mount;
+- the screws (their core inside the pilot holes) against both shells, the
+  envelope and the antenna mount, plus the thread bite as INFO;
 - a hex-key corridor behind each screw against the fins;
 - each counterbore against the USB-C opening;
 - the measured rim gap;
@@ -1423,7 +1426,7 @@ meets the lip and each barb right behind the panel; that the panel can
 actually get there: it sweeps the full-thickness panel along the insertion
 sequence (lowered at `INSERT_TILT_DEG`, slid under the lip, swung down
 against the lip wall in 0.25-degree steps, settled) and fails on any contact
-with the shell without its clip beams or with the inserts, and on any beam
+with the shell without its clip beams, and on any beam
 contact other than the barbs or deeper than `CLIP_BARB`; that a panel
 lowered flat is stopped by the lip (a sanity check on the sweep); that
 `display_fit_test.scad`'s fit and fastener values match
