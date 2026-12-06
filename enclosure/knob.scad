@@ -18,14 +18,16 @@
 // [R] .research/findings/2026-11-15-encoder-ec11e18244au-specs.md:
 //     shaft tip 24.5mm above PCB, bushing top 11.5mm above PCB,
 //     housing 4.5mm, push force 6 (+2.5/-2) N, 0.5mm push travel.
-// [F] enclosure/front_shell.scad: FACE_T 2.0, FRONT_SHELL_DEPTH 7.5
-//     (face outer surface to PCB), shaft hole dia 8.5mm.
+// [F] enclosure/front_shell.scad: FACE_T 2.0, FRONT_SHELL_DEPTH 8.25
+//     (face outer surface to PCB; 7.5 before pilink-crd), shaft hole dia 8.5mm.
 // [A] .planning/decisions/2026-11-15-upright-desk-clock-form-factor.md
 //     and proposal 6c: knob cap dia ~18mm; proud knob accepted.
 //
-// Derived: shaft tip above outer face = 24.5 - 7.5 = 17.0 (matches
+// Derived: shaft tip above outer face = 24.5 - 8.25 = 16.25 (matches
 // front_shell.scad KNOB_PROUD_MM); bushing top above outer face =
-// 11.5 - 7.5 = 4.0.
+// 11.5 - 8.25 = 3.25. (pilink-crd: the front cavity grew 0.75, so the
+// shaft stands 0.75 less proud; the knob is 0.75 lower and its counterbore
+// 0.75 shallower, and the shaft's engagement in the D-bore stays 12.0.)
 //
 // [D2] Alps EC11E catalogue, Drawing No. 2 (EC11E18244AU), as read by
 //     the PR reviewer: shaft dia 6, D-flat across-flats 4.5 (+0/-0.1),
@@ -42,9 +44,12 @@ $fn = 96;
 SHAFT_DIA          = 6.0;   // Alps EC11E "6mm D-shaft" (ADR, proposal, bead)
 SHAFT_FLAT_ACROSS  = 4.5;   // [D2] +0/-0.1 (flat to opposite round)
 SHAFT_FLAT_LEN     = 10.0;  // [D2] from shaft tip
-SHAFT_PROUD        = 17.0;  // [R]+[F] tip above outer face
+FRONT_SHELL_DEPTH  = 8.25;  // [F] restated (common.scad Z_PCB_FRONT; check_fit.py checks the knob on the shaft)
+SHAFT_TIP_ABOVE_PCB   = 24.5;  // [R]
+BUSHING_TOP_ABOVE_PCB = 11.5;  // [R]
+SHAFT_PROUD        = SHAFT_TIP_ABOVE_PCB - FRONT_SHELL_DEPTH;   // 16.25, tip above outer face
 BUSHING_DIA        = 7.0;   // UNCONFIRMED (matches front_shell.scad)
-BUSHING_PROUD      = 4.0;   // [R]+[F] bushing top above outer face
+BUSHING_PROUD      = BUSHING_TOP_ABOVE_PCB - FRONT_SHELL_DEPTH; // 3.25, bushing top above outer face
 PUSH_TRAVEL        = 0.5;   // [R] switch travel (nominal; +-0.3 tolerance)
 
 /* --------------------------------- Knob --------------------------------- */
@@ -63,18 +68,18 @@ EDGE_R         = 1.2;   // top-edge fillet radius
 // Counterbore on the underside so the knob clears the bushing and the
 // face hole while the shaft is pressed.
 CB_DIA   = 8.5 + 0.0;                       // = front_shell ENCODER_SHAFT_HOLE_DIA
-CB_DEPTH = (BUSHING_PROUD - KNOB_GAP) + PUSH_TRAVEL + 0.5; // 4.0
+CB_DEPTH = (BUSHING_PROUD - KNOB_GAP) + PUSH_TRAVEL + 0.5; // 3.25
 
 // Derived
-SHAFT_TIP_Z = SHAFT_PROUD - KNOB_GAP;       // 16.0 in knob coords
-BORE_TOP_Z  = SHAFT_TIP_Z + TIP_CLEAR;      // 16.0
-KNOB_H      = BORE_TOP_Z + TOP_WALL;        // 17.5
+SHAFT_TIP_Z = SHAFT_PROUD - KNOB_GAP;       // 15.25 in knob coords
+BORE_TOP_Z  = SHAFT_TIP_Z + TIP_CLEAR;      // 15.25
+KNOB_H      = BORE_TOP_Z + TOP_WALL;        // 16.75
 D_FLAT_MARGIN = 0.3;                        // mm, in case the real flat is shorter than 10mm
-D_FROM_Z    = SHAFT_TIP_Z - SHAFT_FLAT_LEN + D_FLAT_MARGIN; // 6.3: D profile above, round below
+D_FROM_Z    = SHAFT_TIP_Z - SHAFT_FLAT_LEN + D_FLAT_MARGIN; // 5.55: D profile above, round below
 D_BORE_FROM = CB_DEPTH;                     // bore shared with counterbore top
 ENGAGE_LEN  = SHAFT_TIP_Z - CB_DEPTH;       // 12.0 mm of shaft in the D-bore
-// The flat is only 10mm long, so z=4..6.3 is the round (non-flat) shaft
-// section and gets a round bore; the D profile is used for z=6.3..16
+// The flat is only 10mm long, so z=3.25..5.55 is the round (non-flat) shaft
+// section and gets a round bore; the D profile is used for z=5.55..15.25
 // (D_FLAT_MARGIN keeps a slightly short real flat from hitting the D-bore start).
 
 /* ------------------------------ Grip features ------------------------------ */

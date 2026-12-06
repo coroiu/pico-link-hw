@@ -197,14 +197,14 @@ SW102_X_FACE_LOCAL = SW102_X_BOARD_LOCAL + BOARD_TO_FACE_X_OFFSET; // 54.5mm
 PINHOLE_DIAMETER = 1.5; // mm, ADR (upright-desk-clock-form-factor.md)
 
 // Display-panel shadow, board-local: PANEL_BOARD_X0/X1/Y0 in common.scad
-// (pilink-4qc: x 34.12..93.12, y 4..46). Converted to face-local X using the
+// (pilink-crd: x 29.38..88.38, y 4..46; was 34.12..93.12). Converted to face-local X using the
 // same offset as everything else in this file. Only the X range is used
 // below (see "Display-panel / ground-plane clearance check" note further
 // down for why Y/Z aren't checked here).
 PANEL_X_MIN_BOARD_LOCAL = PANEL_BOARD_X0;
 PANEL_X_MAX_BOARD_LOCAL = PANEL_BOARD_X1;
-PANEL_X_MIN_FACE_LOCAL = PANEL_X_MIN_BOARD_LOCAL + BOARD_TO_FACE_X_OFFSET; // 36.62mm
-PANEL_X_MAX_FACE_LOCAL = PANEL_X_MAX_BOARD_LOCAL + BOARD_TO_FACE_X_OFFSET; // 95.62mm
+PANEL_X_MIN_FACE_LOCAL = PANEL_X_MIN_BOARD_LOCAL + BOARD_TO_FACE_X_OFFSET; // 31.88mm (pilink-crd)
+PANEL_X_MAX_FACE_LOCAL = PANEL_X_MAX_BOARD_LOCAL + BOARD_TO_FACE_X_OFFSET; // 90.88mm (pilink-crd)
 
 // ---------------------------------------------------------------------------
 // This file's own choices (not sourced from any ADR/finding -- stated so a
@@ -422,9 +422,9 @@ echo(str("[pilink-8hx.4] Mount X ", MOUNT_X_MIN, "-", MOUNT_X_MAX,
 // as a marker and never actually compared it with anything. Doing that
 // comparison honestly, with real numbers:
 //
-//   Display-panel shadow, face-local X: PANEL_X_MIN_FACE_LOCAL..PANEL_X_MAX_FACE_LOCAL = 36.62-95.62mm (pilink-6lz).
+//   Display-panel shadow, face-local X: PANEL_X_MIN_FACE_LOCAL..PANEL_X_MAX_FACE_LOCAL = 31.88-90.88mm (pilink-crd; 36.62-95.62 before).
 //   New mount, face-local X:            MOUNT_X_MIN..MOUNT_X_MAX           = 58.25-106.05mm.
-//   X-overlap: max(0, min(95.62,106.05) - max(36.62,58.25)) = 37.37mm.
+//   X-overlap: max(0, min(90.88,106.05) - max(31.88,58.25)) = 32.63mm (37.37 before pilink-crd moved the panel toward the knob).
 //
 // That overlap is NOT avoidable by sliding the mount further: the panel
 // shadow alone spans 59mm of the face's 127.5mm width, and the only clear
@@ -467,10 +467,10 @@ echo(str("[pilink-8hx.4] Display-panel shadow X ", PANEL_X_MIN_FACE_LOCAL, "-",
 // face_x = board_x + 2.5).
 //
 // Display-panel shadow Y start, board-local, from hardware/README.md:971
-// (now y:[4,46], pilink-4qc) -- only the X range was captured above; this is
+// (y:[4,46] at pilink-4qc; y:[4.85,46.85] since pilink-crd's PANEL_DROP) -- only the X range was captured above; this is
 // its Y start, needed for the face-Y estimate.
 PANEL_Y_MIN_BOARD_LOCAL = PANEL_BOARD_Y0;
-PANEL_Y_MIN_FACE_LOCAL = PANEL_Y_MIN_BOARD_LOCAL + BOARD_TO_FACE_Y_OFFSET; // 7.0mm below the face top edge (pilink-6lz; = Qface 49)
+PANEL_Y_MIN_FACE_LOCAL = PANEL_Y_MIN_BOARD_LOCAL + BOARD_TO_FACE_Y_OFFSET; // 7.85mm below the face top edge (Qface 48.15; pilink-crd PANEL_DROP 0.85, was 7.0)
 
 // The element itself sits on the top wall's INNER surface, i.e.
 // WALL_THICKNESS below the face's own top edge (face-y=0) -- an estimate,
@@ -480,18 +480,18 @@ ANTENNA_ELEMENT_FACE_Y_ESTIMATE = WALL_THICKNESS; // ~2.0mm below the face top e
 // Board's own top edge (where SW101/SW102's copper and the board outline
 // itself sit) is at face-y = BOARD_TO_FACE_Y_OFFSET = 3.0mm (Qface 53; pilink-6lz, was 4.0).
 CLEARANCE_TO_BOARD_TOP_EDGE_ESTIMATE = BOARD_TO_FACE_Y_OFFSET - ANTENNA_ELEMENT_FACE_Y_ESTIMATE; // 1.0mm (pilink-6lz: was 2.0)
-// Panel frame's top edge is at face-y = PANEL_Y_MIN_FACE_LOCAL = 7.0mm (pilink-6lz, was 9.0).
-CLEARANCE_TO_PANEL_FRAME_ESTIMATE = PANEL_Y_MIN_FACE_LOCAL - ANTENNA_ELEMENT_FACE_Y_ESTIMATE; // 5.0mm (pilink-6lz: was 7.0)
+// Panel frame's top edge is at face-y = PANEL_Y_MIN_FACE_LOCAL = 7.85mm (pilink-crd; 7.0 at pilink-6lz, 9.0 before).
+CLEARANCE_TO_PANEL_FRAME_ESTIMATE = PANEL_Y_MIN_FACE_LOCAL - ANTENNA_ELEMENT_FACE_Y_ESTIMATE; // 5.85mm (pilink-crd; 5.0 at pilink-6lz, 7.0 before)
 
 // The guidance (ANTENNA_KEEPOUT_FROM_METAL, ~46mm -- roughly the element's
 // own length) is measured against a face that is only FACE_H=56mm tall in
-// total, with only ~7mm of that above the panel's own top edge (pilink-6lz:
-// was ~9mm). So this
+// total, with only ~8mm of that above the panel's own top edge (pilink-crd;
+// ~7mm at pilink-6lz, ~9mm before). So this
 // is not a marginal shortfall and not something a different X position in
 // this same top wall can fix: EVERY top-wall position puts the element
 // within single-digit mm of the board's top-edge copper and the panel
-// frame, roughly 9-46x closer (46/5 ~= 9.2x to the panel frame, 46/1 =
-// 46x to the board edge; pilink-6lz -- was 6.6x/23x)
+// frame, roughly 8-46x closer (46/5.85 ~= 7.9x to the panel frame, 46/1 =
+// 46x to the board edge; pilink-crd -- 9.2x at pilink-6lz, 6.6x/23x before)
 // than the ~46mm guidance asks for. That is a
 // real RF-performance trade-off (reduced range/link reliability risk), not
 // a modeling gap to leave open in an echo() addressed to a mechanical
