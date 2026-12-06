@@ -250,6 +250,7 @@ DENSITY_FR4 = 1.85        # PCB slab
 DENSITY_COMPONENT = 1.0   # courtyard x height boxes (mostly air around small parts)
 DENSITY_DISPLAY = 1.35    # panel slab 59 x 42 x 2.2 (pilink-crd: as seated, less clip preload) -> ~7.4 g, a 2.4" TFT module class figure (assumed)
 DENSITY_SCREW = 7.8       # M2 steel
+DENSITY_BRASS = 8.5       # heat-set inserts (pilink-8hx.7)
 # EC11E18244AU detent torque, N.mm: 10 +/- 7 mN.m (Alps datasheet, pilink-g8a;
 # .research/findings/2026-11-15-encoder-ec11e18244au-specs.md) -> nominal, worst.
 KNOB_DETENT_TORQUE_NMM = (10.0, 17.0)
@@ -451,19 +452,16 @@ def build_envelope(pcb_path, ev):
     # Shell screws (pilink-8hx.7, common.scad): M2 socket head cap screw driven
     # from the back. Head (ISO 4762 max 3.8 x 2.0) in the back-shell counterbore,
     # bearing face at SCREW_SEAT_Z; shank d2 forward through the boss and the
-    # PCB to the PCB front. From there to the tip at SCREW_TIP_Z it threads
-    # itself into the front-shell standoff's pilot hole (pilink-crd: no
-    # inserts); that stretch is modelled as its 1.6 core inside the hole, the
-    # thread bite into the plastic is checked on its own in
-    # shell_fastener_checks().
+    # PCB to the tip at SCREW_TIP_Z inside the front-shell insert. The brass
+    # insert itself (knurl OD x length, flush with the standoff top = PCB front).
     for i, (hx, hy) in enumerate(ev["PCB_MOUNT_HOLES_BOARD"]):
         sz, tz = ev["SCREW_SEAT_Z"], ev["SCREW_TIP_Z"]
         parts["screw_H%d.head" % (i + 1)] = (cyl(fx(hx), fq(hy), sz, sz + ev["SCREW_HEAD_H"], ev["SCREW_HEAD_D"]), "S",
                                              "M2 socket head d%.1fx%.1f (ISO 4762 max)" % (ev["SCREW_HEAD_D"], ev["SCREW_HEAD_H"]))
-        parts["screw_H%d.shank" % (i + 1)] = (cyl(fx(hx), fq(hy), ZF, sz, ev["SCREW_D"]), "S",
-                                              "M2x%g shank, back to the PCB front" % ev["SCREW_LEN"])
-        parts["screw_H%d.core" % (i + 1)] = (cyl(fx(hx), fq(hy), tz, ZF + 0.01, 1.6), "S",
-                                             "M2 core in the pilot hole, tip at Z %.2f" % tz)
+        parts["screw_H%d.shank" % (i + 1)] = (cyl(fx(hx), fq(hy), tz, sz, ev["SCREW_D"]), "S",
+                                              "M2x%g shank, tip at Z %.2f" % (ev["SCREW_LEN"], tz))
+        parts["insert_H%d" % (i + 1)] = (cyl(fx(hx), fq(hy), ZF - ev["INSERT_LEN"], ZF, ev["INSERT_OD"]), "S",
+                                         "M2 heat-set insert d%.1f x %.1f" % (ev["INSERT_OD"], ev["INSERT_LEN"]))
 
     # Display panel where it really sits (pilink-crd): in the front shell's
     # pocket, front face on the register at PANEL_FRONT_Z, PANEL_T (measured
@@ -539,7 +537,7 @@ def printed_front_handedness_checks(rec, failed, fv, printed, pcb_path, ev):
     in the STL. Positions come straight from the .kicad_pcb (F.Cu, every part
     checked here is front-side): courtyard centres of SW303 and SW305..SW308
     (the knob bore and the A/B/X/Y bores, through the face plate) and the
-    H1..H4 hole centres (screw standoffs). Each is probed at the expected
+    H1..H4 hole centres (insert standoffs). Each is probed at the expected
     printed position, and at the un-mirrored one for the report."""
     import pcbnew
     b = pcbnew.LoadBoard(pcb_path)
@@ -549,7 +547,7 @@ def printed_front_handedness_checks(rec, failed, fv, printed, pcb_path, ev):
             pts += [(d.GetStart().x / 1e6, d.GetStart().y / 1e6), (d.GetEnd().x / 1e6, d.GetEnd().y / 1e6)]
     ox, oy = min(p[0] for p in pts), min(p[1] for p in pts)
     W, FT, ZF = fv["FACE_W"], fv["FACE_T"], fv["FRONT_SHELL_DEPTH"]
-    r_ann = (fv["PILOT_HOLE_D"] / 2 + fv["STANDOFF_OD"] / 2) / 2   # on the standoff top, off the hole
+    r_ann = (fv["INSERT_HOLE_D"] / 2 + fv["STANDOFF_OD"] / 2) / 2   # on the standoff top, off the pocket
 
     def bore_open(x, q):
         # A ray from in front of the face along +Z: a bore lets it through the plate.
@@ -676,7 +674,8 @@ def display_retention_checks(rec, failed, check, fv, ev, front, part):
 
 def display_insertion_checks(rec, failed, fv, ev, rigid, beams, inserts):
     """pilink-crd (review of PR #118): the panel has to GET into the seated
-    pose, from the open back, past everything already in the shell. Sweeps the full-thickness
+    pose, from the open back, past everything already in the shell (H4's
+    insert included: inserts are heat-set first). Sweeps the full-thickness
     panel along the insertion sequence in display_mount.scad's header:
       A. tilted (knob end up), lowered straight down until its
          button end's front edge is on the pocket floor, its back corner just
@@ -686,7 +685,7 @@ def display_insertion_checks(rec, failed, fv, ev, rigid, beams, inserts):
       D. slid back to the nominal seated position.
     Each step is the convex hull of two poses (exact for A, B, D; for C the
     arc between 0.25-degree steps sags < 0.001mm). The rigid shell
-    (front_shell(beams = false)) must not be touched at all;
+    (front_shell(beams = false)) and the inserts must not be touched at all;
     the flex clip beams only at their barbs, by no more than CLIP_BARB (the
     deflection the beam's strain budget allows). Run at both ends of the
     usable tilt window (display_mount.scad INSERT_TILT_MIN..MAX, 0.25 deg
@@ -736,7 +735,7 @@ def display_insertion_checks(rec, failed, fv, ev, rigid, beams, inserts):
         steps.append(("D settle to the seated position", pose(xw - m, zfl + m, 0.0), pose(X1, zfl + m, 0.0)))
         return steps
 
-    hard = union([rigid, inserts]) if inserts is not None else rigid
+    hard = union([rigid, inserts])
     bx0, bx1 = fv["CLIP_CX"] - fv["CLIP_BARB_LEN"] / 2, fv["CLIP_CX"] + fv["CLIP_BARB_LEN"] / 2
 
     def sweep(t, beams_too=True):
@@ -764,7 +763,7 @@ def display_insertion_checks(rec, failed, fv, ev, rigid, beams, inserts):
     # no contact with anything rigid, the beams only at the barbs.
     for t in (round(tilt_min + 0.25, 2), th0, round(tilt_max - 0.25, 2)):
         nst, bad, defl, beam_bad = sweep(t)
-        rec("display panel insertion at %g deg vs rigid front shell" % t, "FAIL" if bad else "OK",
+        rec("display panel insertion at %g deg vs rigid front shell + inserts" % t, "FAIL" if bad else "OK",
             ("; ".join(bad[:4]) + (" (+%d more)" % (len(bad) - 4) if len(bad) > 4 else "")) if bad else
             "%d swept steps (lower, slide under the lip, swing down, settle): no contact; usable tilt %.1f..%.1f deg" % (
                 nst, tilt_min, tilt_max))
@@ -796,18 +795,17 @@ def display_insertion_checks(rec, failed, fv, ev, rigid, beams, inserts):
 
 def shell_fastener_checks(rec, failed, check, fv, bv, ev, meta, front, back, fins, pcb, parts):
     """pilink-8hx.7: screws from the back through counterbored back-shell
-    bosses and the PCB into pilot holes in front-shell standoffs (pilink-crd:
-    thread-forming, no inserts), plus
+    bosses and the PCB into heat-set inserts in front-shell standoffs, plus
     the seam lip that locates the PCB. Everything measured on the rendered
     meshes, not taken from the .scad constants, where it can be."""
     MX, QT = ev["MARGIN_X"], ev["QTOP"]
     ZF = fv["FRONT_SHELL_DEPTH"]
     ZB = ZF + bv["PCB_T"]
     BODY_T = bv["BODY_T"]
-    zf = (fv["PILOT_FLOOR_Z"] + ZF) / 2                           # mid pilot hole
+    zf = (fv["FACE_T"] + ZF) / 2                                  # mid standoff: insert pocket
     zb = BODY_T - (bv["BACK_WALL_T"] + bv["REAR_CLEARANCE"] / 2)  # mid boss: clearance hole
     zc = BODY_T - bv["CBORE_DEPTH"] / 2                           # counterbore
-    r_ann = (fv["PILOT_HOLE_D"] / 2 + fv["STANDOFF_OD"] / 2) / 2    # on the standoff / boss end, off the hole
+    r_ann = (fv["INSERT_HOLE_D"] / 2 + fv["STANDOFF_OD"] / 2) / 2   # on the standoff / boss end, off the hole
     r_cb = (bv["SCREW_CLEARANCE_D"] / 2 + bv["CBORE_D"] / 2) / 2    # on the counterbore floor
     for i, (hx, hy) in enumerate(ev["PCB_MOUNT_HOLES_BOARD"]):
         name = "H%d" % (i + 1)
@@ -816,19 +814,19 @@ def shell_fastener_checks(rec, failed, check, fv, bv, ev, meta, front, back, fin
         if name in meta["holes"]:
             px, py, drill = meta["holes"][name]
             pts["PCB hole d%.1f" % drill] = np.array([px + MX, QT - py])
-        for label, mesh, z, r in (("front pilot hole", front, zf, fv["PILOT_HOLE_D"] / 2),
+        for label, mesh, z, r in (("front insert pocket", front, zf, fv["INSERT_HOLE_D"] / 2),
                                   ("back clearance hole", back, zb, bv["SCREW_CLEARANCE_D"] / 2),
                                   ("back counterbore", back, zc, bv["CBORE_D"] / 2)):
             hit = hole_by_rays(mesh, nom, z, r)
             if hit is not None:
                 pts[label] = hit[0]
-        missing = [l for l in ("front pilot hole", "back clearance hole", "back counterbore") if l not in pts]
+        missing = [l for l in ("front insert pocket", "back clearance hole", "back counterbore") if l not in pts]
         if not any(k.startswith("PCB hole") for k in pts):
             missing.append("PCB hole " + name)
         vals = list(pts.values())
         spread = max(float(np.linalg.norm(a - b)) for a in vals for b in vals) if len(vals) > 1 else float("nan")
         ok = not missing and spread <= 0.02
-        rec("screw axis %s coaxial: PCB hole / counterbore / clearance hole / pilot hole" % name, "OK" if ok else "FAIL",
+        rec("screw axis %s coaxial: PCB hole / counterbore / clearance hole / insert pocket" % name, "OK" if ok else "FAIL",
             "spread %.3f mm at (X,Q) (%.2f, %.2f)%s" % (spread, nom[0], nom[1],
                                                       "; NOT FOUND: " + ", ".join(missing) if missing else ""))
         if not ok:
@@ -846,14 +844,14 @@ def shell_fastener_checks(rec, failed, check, fv, bv, ev, meta, front, back, fin
             continue
         seat_z, boss_z, stand_z, floor_z = BODY_T + 1 - seat, ZB - 0.3 + boss_top, ZF + 0.3 - stand_top, ZF - 0.05 - floor
         tip_z = seat_z - bv["SCREW_LEN"]
-        eng = stand_z - tip_z           # thread formed from the standoff top down to the tip
+        eng = stand_z - tip_z           # insert pressed flush with the standoff top
         clamp = boss_z - stand_z - bv["PCB_T"]
-        ok = (eng >= bv["SCREW_MIN_ENGAGEMENT"] and tip_z - floor_z >= 0.5
+        ok = (eng >= bv["SCREW_MIN_ENGAGEMENT"] and eng <= bv["INSERT_LEN"] + 1e-6 and tip_z - floor_z >= 0.5
               and abs(clamp) < 0.01 and floor_z >= fv["FACE_T"] - 1e-6)
         rec("screw stack %s: M2x%g engagement / clamp, measured" % (name, bv["SCREW_LEN"]), "OK" if ok else "FAIL",
-            "head seat Z %.2f, boss top %.2f, standoff top %.2f, tip %.2f, pilot floor %.2f -> engagement %.2f mm "
-            "(%.1f x d, min %.1f), tip %.2f above the floor, boss-standoff gap - PCB %.2f" % (
-                seat_z, boss_z, stand_z, tip_z, floor_z, eng, eng / bv["SCREW_D"], bv["SCREW_MIN_ENGAGEMENT"],
+            "head seat Z %.2f, boss top %.2f, standoff top %.2f, tip %.2f, pocket floor %.2f -> engagement %.2f mm "
+            "(min %.1f, insert %.1f), tip %.2f above the floor, boss-standoff gap - PCB %.2f" % (
+                seat_z, boss_z, stand_z, tip_z, floor_z, eng, bv["SCREW_MIN_ENGAGEMENT"], bv["INSERT_LEN"],
                 tip_z - floor_z, clamp))
         if not ok:
             failed.append("screw stack " + name)
@@ -871,12 +869,17 @@ def shell_fastener_checks(rec, failed, check, fv, bv, ev, meta, front, back, fin
         rec("counterbore %s vs USB-C opening" % name, "OK" if dd >= 2.0 else "FAIL", "%.1f mm of back wall between" % dd)
         if dd < 2.0:
             failed.append("counterbore %s vs USB-C" % name)
-    # Thread forming (pilink-crd): the M2's 2.0 thread has to bite into the
-    # printed pilot hole; INFO only (the printed hole comes out ~0.1-0.2 small).
-    rec("M2 thread bite in the front-shell pilot holes", "INFO",
-        "thread d%.1f in modelled d%.2f pilot: %.2f mm radial bite as modelled, over %.2f mm (standoff d%.1f)" % (
-            bv["SCREW_D"], fv["PILOT_HOLE_D"], (bv["SCREW_D"] - fv["PILOT_HOLE_D"]) / 2,
-            fv["FRONT_SHELL_DEPTH"] - bv["SCREW_TIP_Z"], fv["STANDOFF_OD"]))
+    # Inserts in their melt-in holes: the knurl has to cut into the PRINTED
+    # hole. Since pilink-8hx.9 the modelled hole (3.25) is a little over the
+    # knurl OD (3.2) and relies on FDM printing small holes ~0.1-0.2 small,
+    # so zero modelled interference is expected; INFO only.
+    ins = union([m for n, (m, s, _) in parts.items() if n.startswith("insert_")])
+    v, _ = inter(ins, front)
+    rec("heat-set inserts vs front-shell melt-in holes", "INFO",
+        "%.2f mm3 of knurl interference in total as modelled (OD %.1f in d%.2f holes; the printed hole comes out smaller)" % (
+            v, bv["INSERT_OD"], fv["INSERT_HOLE_D"]))
+    check("heat-set inserts vs back shell + PCB envelope", ins,
+          union([back] + [m for n, (m, s, _) in parts.items() if not n.startswith(("screw_", "insert_")) and n != "PCB"]))
     # Seam: rim gap measured on the meshes, at the bottom wall's outer half.
     xs, qs = bv["FACE_W"] / 2, bv["RABBET_RIM_T"] / 2
     fr = ray_hit(front, [xs, qs, ZF + 1.0], [0, 0, -1])
@@ -1056,7 +1059,7 @@ def main():
         "ENCODER_BOARD": (fv["ENCODER_BOARD_CX"], fv["ENCODER_BOARD_CY"]),
         "PCB_MOUNT_HOLES_BOARD": bv["PCB_MOUNT_HOLES_BOARD"],
     }
-    for k in ("SCREW_SEAT_Z", "SCREW_TIP_Z", "SCREW_HEAD_D", "SCREW_HEAD_H", "SCREW_D", "SCREW_LEN"):
+    for k in ("INSERT_LEN", "INSERT_OD", "SCREW_SEAT_Z", "SCREW_TIP_Z", "SCREW_HEAD_D", "SCREW_HEAD_H", "SCREW_D", "SCREW_LEN"):
         ev[k] = bv[k]   # common.scad, pilink-8hx.7
     parts, meta, unknown = build_envelope(os.path.abspath(args.pcb), ev)
     print("  board outline %.2f x %.2f x %.2f mm (from Edge.Cuts)" % (meta["board_w"], meta["board_h"], meta["board_t"]))
@@ -1075,7 +1078,7 @@ def main():
     # structured sub-groups
     pcb = parts["PCB"][0]
     enc_parts = [n for n in parts if n.startswith("SW303")]
-    non_screw = lambda n: not n.startswith("screw_") and n != "PCB"
+    non_screw = lambda n: not n.startswith(("screw_", "insert_")) and n != "PCB"
     env_all = group(lambda n, s: non_screw(n))
     env_front_side = group(lambda n, s: non_screw(n) and s == "F")
     env_back_side = group(lambda n, s: non_screw(n) and s == "B")
@@ -1117,7 +1120,7 @@ def main():
         # per-component, only report overlaps
         bad = 0
         for n, (m, s, note) in parts.items():
-            if n == "PCB":
+            if n == "PCB" or n.startswith("insert_"):   # inserts melt into their holes by design: checked below
                 continue
             for sh_name, sh in (("front", front), ("back", back)):
                 v, loc = inter(m, sh)
@@ -1138,7 +1141,7 @@ def main():
             return parts[n][0]
         encs = union([parts[n][0] for n in enc_parts])
         check("encoder (housing+bushing+shaft) vs front shell", encs, front, dist=True, note="(through the 8.5 hole)")
-        screws = {i: union([part("screw_H%d.head" % i), part("screw_H%d.shank" % i), part("screw_H%d.core" % i)]) for i in (1, 2, 3, 4)}
+        screws = {i: union([part("screw_H%d.head" % i), part("screw_H%d.shank" % i)]) for i in (1, 2, 3, 4)}
         for i in (1, 2, 3, 4):
             check("screw H%d vs front shell" % i, screws[i], front, dist=True)
             check("screw H%d vs back shell (counterbore/clearance hole)" % i, screws[i], back, dist=True)
@@ -1147,7 +1150,8 @@ def main():
         check("display panel (seated, less clip preload) vs front shell", part("DISPLAY"), front, dist=True)
         display_retention_checks(rec, failed, check, fv, ev, front, part)
         if front_rigid is not None and clip_beams is not None:
-            display_insertion_checks(rec, failed, fv, ev, front_rigid, clip_beams, None)   # no inserts since 2026-12-06
+            display_insertion_checks(rec, failed, fv, ev, front_rigid, clip_beams,
+                                     union([m for n, (m, s, _) in parts.items() if n.startswith("insert_")]))
         else:
             rec("display panel insertion path", "FAIL", "front_rigid / clip_beams wrapper did not render")
             failed.append("display panel insertion path")
@@ -1236,8 +1240,8 @@ def main():
             failed.append("antenna mount depth span")
         check("antenna mount vs front shell", a, front, dist=True, note="(touches top-wall inner surface by design)")
         check("antenna mount vs back shell", a, back, dist=True)
-        check("antenna mount vs shell screws (pilink-8hx.7)", a,
-              union([m for n, (m, s, _) in parts.items() if n.startswith("screw_")]), dist=True)
+        check("antenna mount vs shell screws + inserts (pilink-8hx.7)", a,
+              union([m for n, (m, s, _) in parts.items() if n.startswith(("screw_", "insert_"))]), dist=True)
         check("antenna mount vs PCB envelope (slab+components)", a, union([pcb, env_all]), dist=True)
     # --- board clearance to the cavity walls, all four sides (pilink-6lz)
     # Edge.Cuts tolerance (JLCPCB +/-0.2mm) and the FDM wall tolerance
@@ -1277,7 +1281,7 @@ def main():
     # datasheet insets (wide one on the knob side), common.scad
     wx, wq = fxq(fv["PANEL_BOARD_X0"] + fv["AA_INSET_RIBBON"] + fv["AA_W"] / 2,
                  fv["PANEL_BOARD_Y0"] + fv["AA_INSET_TB"] + fv["AA_H"] / 2)
-    # left-right centred; PANEL_DROP (0 since the inserts went; <= 1mm) below the
+    # left-right centred; PANEL_DROP (<= 1mm, to clear H4's insert) below the
     # face centre (review of PR #118)
     drop = fv["PANEL_DROP"]
     ok_w = abs(wx - fv["FACE_W"] / 2) < 0.01 and abs(fv["FACE_H"] / 2 - wq - drop) < 0.01 and 0 <= drop <= 1.0
@@ -1296,7 +1300,7 @@ def main():
     # printed the same way round (relief on the left seen from the front).
     tv = scad_vars(os.path.join(enc, "display_fit_test.scad"))
     tun = ("POCKET_CLEARANCE", "PANEL_BACK_GAP", "RETAINER_LIP_OVERLAP", "CLIP_PRELOAD", "CLIP_BARB", "CLIP_BEAM_T",
-           "RECESS_DEPTH", "WINDOW_REVEAL", "WINDOW_LAND", "PILOT_HOLE_D", "PILOT_EXTRA", "STANDOFF_WALL")
+           "RECESS_DEPTH", "WINDOW_REVEAL", "WINDOW_LAND", "INSERT_HOLE_D", "INSERT_POCKET_EXTRA", "STANDOFF_WALL")
     diff = ["%s %s vs %s" % (k, fv.get(k), tv.get(k)) for k in tun if fv.get(k) != tv.get(k)]
     rec("display fit tunables: front_shell.scad == display_fit_test.scad", "FAIL" if diff else "OK",
         "; ".join(diff) if diff else ", ".join("%s %g" % (k, fv[k]) for k in tun))
@@ -1428,6 +1432,8 @@ def main():
                 continue
             if n.startswith("screw_"):
                 bodies.append((m, DENSITY_SCREW))
+            elif n.startswith("insert_"):
+                bodies.append((m, DENSITY_BRASS))
             else:
                 bodies.append((m, DENSITY_DISPLAY if n == "DISPLAY" else DENSITY_COMPONENT))
         mass = sum(abs(m.volume) * d for m, d in bodies) * 1e-3

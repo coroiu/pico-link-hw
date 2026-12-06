@@ -1,46 +1,44 @@
 // =================================================================
-// Pico Link -- front-shell screw standoffs (pilink-8hx.7; split out of
+// Pico Link -- front-shell insert standoffs (pilink-8hx.7; split out of
 // front_shell.scad for pilink-crd so the display fit test print can carry the
 // real H4 corner)
 //
 // LIBRARY ONLY, no geometry of its own (check_fit.py skips it). Included by
 // front_shell.scad and display_fit_test.scad AFTER common.scad and
 // display_mount.scad. The includer defines FACE_T, FRONT_SHELL_DEPTH and the
-// fastener tunables (PILOT_HOLE_D, PILOT_EXTRA, STANDOFF_WALL) as Customizer
-// parameters in its own file; check_fit.py fails if the two files' committed
-// defaults differ.
+// fastener tunables (INSERT_HOLE_D, INSERT_POCKET_EXTRA, STANDOFF_WALL) as
+// Customizer parameters in its own file; check_fit.py fails if the two files'
+// committed defaults differ.
 //
 // One standoff per PCB mounting hole H1..H4 (common.scad
 // PCB_MOUNT_HOLES_BOARD), from the inner face (Z = FACE_T) to the PCB front
-// (Z = FRONT_SHELL_DEPTH), with a blind pilot hole the M2 screw from the back
-// (common.scad: M2x12, head in the back-shell counterbore) cuts its own thread
-// in. No inserts since 2026-12-06 (user decision, pilink-crd).
+// (Z = FRONT_SHELL_DEPTH), with a blind melt-in pocket for a brass "M2x4x3.2"
+// heat-set insert pressed flush into its top. The screw comes from the back
+// (common.scad: M2x12, head in the back-shell counterbore).
 //
 // pilink-crd: every standoff stops at the display pocket's outline, over its
 // FULL height (display_panel_column()): the panel goes in from the open back,
 // so nothing rigid may hang over its outline anywhere between the PCB plane
 // and the pocket floor. Only H4 (board (29, 2.5)) reaches the outline; its
 // cut faces continue the pocket walls up to the PCB and locate the panel's
-// top-knob corner. Its pilot hole stays whole: the pocket outline is kept at
-// least STANDOFF_PANEL_WALL_MIN outside it (asserted below), so the screw
-// never reaches the panel's path.
+// top-knob corner. Its insert hole stays whole: the pocket outline is kept
+// STANDOFF_PANEL_WALL_MIN outside it (asserted below; common.scad PANEL_DROP
+// is what makes that true), so the brass never reaches the panel's path and
+// the hole keeps a closed wall round it.
 // =================================================================
 
-STANDOFF_OD = PILOT_HOLE_D + 2 * STANDOFF_WALL;      // 4.9
-PILOT_FLOOR_Z = SCREW_TIP_Z - PILOT_EXTRA;           // 3.65: blind, PILOT_EXTRA past the screw tip
-PILOT_DEPTH = FRONT_SHELL_DEPTH - PILOT_FLOOR_Z;     // 4.6
+STANDOFF_OD = INSERT_OD + 2 * STANDOFF_WALL; // 6.0
+INSERT_POCKET_DEPTH = INSERT_LEN + INSERT_POCKET_EXTRA; // 5.0
+INSERT_POCKET_FLOOR_Z = FRONT_SHELL_DEPTH - INSERT_POCKET_DEPTH; // 3.25 (pilink-crd; was 2.5)
 // A standoff that would leave a slot narrower than STANDOFF_MIN_GAP against a
 // cavity wall (unprintable, and a line contact if tangent) grows until it
-// fuses STANDOFF_FUSE into that wall instead. (H4, 3.5mm below the top wall,
-// grew to 7.5 for that with the old 6.0 insert standoff; at 4.9 it leaves a
-// 1.05 slot and stays round. The back shell's H4 boss is still 7.5.)
+// fuses STANDOFF_FUSE into that wall instead -- H4, 3.5mm below the top wall,
+// gets 7.5 (the back shell's H4 boss is 7.5 for the same reason).
 STANDOFF_MIN_GAP = 1.0;
 STANDOFF_FUSE = 0.25;
-// pilink-crd: least plastic between a pilot hole and the panel pocket's
-// outline where a standoff is cut back to it (about one 0.45 line). H4 has
-// 0.46 at the pocket corner (0.31 outside the screw's 2.0 thread crest), and
-// the full wall everywhere off that corner.
-STANDOFF_PANEL_WALL_MIN = 0.4;
+// pilink-crd: least plastic between an insert hole and the panel pocket's
+// outline where a standoff is cut back to it (1.5 lines at 0.45).
+STANDOFF_PANEL_WALL_MIN = 0.6;
 function wall_dist(p) = min(p[0] - WALL, FACE_W - WALL - p[0], p[1] - WALL, FACE_H - WALL - p[1]);
 function standoff_od(p) = STANDOFF_OD / 2 > wall_dist(p) - STANDOFF_MIN_GAP
     ? max(STANDOFF_OD, 2 * (wall_dist(p) + STANDOFF_FUSE)) : STANDOFF_OD;
@@ -60,12 +58,10 @@ for (i = [0 : len(STANDOFF_POSITIONS) - 1]) {
     pd = pocket_dist(p);
     cut = pd < r;
     // Cut back to the pocket outline, or clear of it by a printable gap (no
-    // sliver either way); a cut standoff keeps a closed wall round its pilot
-    // hole, so the screw never breaks into the panel's path.
+    // sliver either way); a cut standoff keeps a closed wall round its insert.
     assert(cut ? r - pd >= 0.5 : pd - r >= 0.8, str("H", i + 1, " standoff leaves a sliver against the panel pocket"));
-    assert(!cut || pd >= PILOT_HOLE_D / 2 + STANDOFF_PANEL_WALL_MIN,
-           str("H", i + 1, " pilot hole within STANDOFF_PANEL_WALL_MIN of the panel pocket (", pd - PILOT_HOLE_D / 2, ")"));
-    assert(pd >= SCREW_D / 2 + 0.2, str("H", i + 1, " screw thread within 0.2mm of the panel pocket"));
+    assert(!cut || pd >= INSERT_HOLE_D / 2 + STANDOFF_PANEL_WALL_MIN,
+           str("H", i + 1, " insert hole within STANDOFF_PANEL_WALL_MIN of the panel pocket (", pd - INSERT_HOLE_D / 2, ")"));
     // Retainers: >= 0.8mm between (posts / walls), not fused.
     for (e = [[PANEL_Q1, 1], [PANEL_Q0, -1]]) {
         qa = e[0] + e[1] * POCKET_CLEARANCE;
@@ -79,8 +75,8 @@ for (i = [0 : len(STANDOFF_POSITIONS) - 1]) {
     assert(range_dist(p, PANEL_X0 - POCKET_CLEARANCE - RIBBON_RELIEF_W, PANEL_X0, RIBBON_RELIEF_Q0, RIBBON_RELIEF_Q1) >= r + 0.2,
            str("H", i + 1, " standoff undercut by the ribbon relief"));
     echo(str("[pilink-8hx.7] H", i + 1, " standoff at (", p[0], ", ", p[1], ") d", 2 * r,
-             cut ? str(", CUT BACK to the panel pocket over its full height (by ", r - pd, "), pilot hole ",
-                       pd - PILOT_HOLE_D / 2, " and thread crest ", pd - SCREW_D / 2, " from the pocket outline")
+             cut ? str(", CUT BACK to the panel pocket over its full height (by ", r - pd, "), insert hole ",
+                       pd - INSERT_HOLE_D / 2, " from the pocket outline")
                  : str(", ", pd - r, " clear of the panel pocket")));
 }
 
@@ -95,8 +91,8 @@ module standoff_solids(positions = STANDOFF_POSITIONS) {
     }
 }
 
-module pilot_holes(positions = STANDOFF_POSITIONS) {
+module insert_pockets(positions = STANDOFF_POSITIONS) {
     for (p = positions)
-        translate([p[0], p[1], PILOT_FLOOR_Z])
-            cylinder(h = PILOT_DEPTH + 0.5, d = PILOT_HOLE_D, $fn = 24);
+        translate([p[0], p[1], INSERT_POCKET_FLOOR_Z])
+            cylinder(h = INSERT_POCKET_DEPTH + 0.5, d = INSERT_HOLE_D, $fn = 32);
 }

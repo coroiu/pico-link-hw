@@ -181,8 +181,7 @@ CORNER_R = 3.0;  // style choice (AES: "deliberate but not aggressive
 
 // =====================================================================
 // PCB mounting bosses (pilink-8hx.7: counterbored screw bosses; the PCB is
-// clamped between these and the front shell's screw standoffs; since
-// pilink-crd the screw threads itself into a pilot hole there, no inserts)
+// clamped between these and the front shell's insert standoffs)
 // =====================================================================
 // Positions: hardware/README.md, "Mounting holes for back-shell bosses"
 // row -- 4 M2 holes at board-local (10,44), (116.5,6), (116.5,44), (29,2.5)
@@ -194,11 +193,11 @@ PCB_MOUNT_HOLES_FACE  = [ for (p = PCB_MOUNT_HOLES_BOARD) board_to_face(p[0], p[
 // H4 (board (29,2.5), PCB_MOUNT_HOLES_BOARD in common.scad): the old
 // "screw head on the FRONT vs the display panel" constraint (pilink-8ag,
 // pilink-4qc) is gone since pilink-8hx.7 -- the heads are on the back now,
-// and the front shell carries a screw standoff there instead (its
-// clearance to the panel is asserted in front_standoffs.scad). Do not hard-code
+// and the front shell carries an insert standoff there instead (its
+// clearance to the panel is asserted in front_shell.scad). Do not hard-code
 // face coordinates here; derive them via board_to_face().
 //
-// Screw path (pilink-8hx.7; screw facts and the axis stack are in
+// Screw path (pilink-8hx.7; screw/insert facts and the axis stack are in
 // common.scad): a CBORE_D counterbore CBORE_DEPTH (2.2) deep from the back
 // wall's outer face, so the M2 socket head (3.8 x 2.0) sits 0.2mm below the
 // surface, bearing on the boss; then a SCREW_CLEARANCE_D hole through the

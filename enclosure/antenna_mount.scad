@@ -467,10 +467,10 @@ echo(str("[pilink-8hx.4] Display-panel shadow X ", PANEL_X_MIN_FACE_LOCAL, "-",
 // face_x = board_x + 2.5).
 //
 // Display-panel shadow Y start, board-local, from hardware/README.md:971
-// (y:[4,46], pilink-4qc; common.scad PANEL_BOARD_Y0) -- only the X range was captured above; this is
+// (y:[4,46] at pilink-4qc; y:[5,47] since pilink-crd's PANEL_DROP) -- only the X range was captured above; this is
 // its Y start, needed for the face-Y estimate.
 PANEL_Y_MIN_BOARD_LOCAL = PANEL_BOARD_Y0;
-PANEL_Y_MIN_FACE_LOCAL = PANEL_Y_MIN_BOARD_LOCAL + BOARD_TO_FACE_Y_OFFSET; // 7.0mm below the face top edge (Qface 49; 8.0 while pilink-crd's PANEL_DROP was 1)
+PANEL_Y_MIN_FACE_LOCAL = PANEL_Y_MIN_BOARD_LOCAL + BOARD_TO_FACE_Y_OFFSET; // 8.0mm below the face top edge (Qface 48; pilink-crd PANEL_DROP, was 7.0)
 
 // The element itself sits on the top wall's INNER surface, i.e.
 // WALL_THICKNESS below the face's own top edge (face-y=0) -- an estimate,
@@ -480,18 +480,18 @@ ANTENNA_ELEMENT_FACE_Y_ESTIMATE = WALL_THICKNESS; // ~2.0mm below the face top e
 // Board's own top edge (where SW101/SW102's copper and the board outline
 // itself sit) is at face-y = BOARD_TO_FACE_Y_OFFSET = 3.0mm (Qface 53; pilink-6lz, was 4.0).
 CLEARANCE_TO_BOARD_TOP_EDGE_ESTIMATE = BOARD_TO_FACE_Y_OFFSET - ANTENNA_ELEMENT_FACE_Y_ESTIMATE; // 1.0mm (pilink-6lz: was 2.0)
-// Panel frame's top edge is at face-y = PANEL_Y_MIN_FACE_LOCAL = 7.0mm (pilink-6lz; 9.0 before).
-CLEARANCE_TO_PANEL_FRAME_ESTIMATE = PANEL_Y_MIN_FACE_LOCAL - ANTENNA_ELEMENT_FACE_Y_ESTIMATE; // 5.0mm (pilink-6lz: was 7.0)
+// Panel frame's top edge is at face-y = PANEL_Y_MIN_FACE_LOCAL = 8.0mm (pilink-crd; 7.0 at pilink-6lz, 9.0 before).
+CLEARANCE_TO_PANEL_FRAME_ESTIMATE = PANEL_Y_MIN_FACE_LOCAL - ANTENNA_ELEMENT_FACE_Y_ESTIMATE; // 6.0mm (pilink-crd; 5.0 at pilink-6lz, 7.0 before)
 
 // The guidance (ANTENNA_KEEPOUT_FROM_METAL, ~46mm -- roughly the element's
 // own length) is measured against a face that is only FACE_H=56mm tall in
-// total, with only ~7mm of that above the panel's own top edge (pilink-6lz:
-// was ~9mm). So this
+// total, with only ~8mm of that above the panel's own top edge (pilink-crd;
+// ~7mm at pilink-6lz, ~9mm before). So this
 // is not a marginal shortfall and not something a different X position in
 // this same top wall can fix: EVERY top-wall position puts the element
 // within single-digit mm of the board's top-edge copper and the panel
-// frame, roughly 9-46x closer (46/5 ~= 9.2x to the panel frame, 46/1 =
-// 46x to the board edge; pilink-6lz -- was 6.6x/23x)
+// frame, roughly 8-46x closer (46/6 ~= 7.7x to the panel frame, 46/1 =
+// 46x to the board edge; pilink-crd -- 9.2x at pilink-6lz, 6.6x/23x before)
 // than the ~46mm guidance asks for. That is a
 // real RF-performance trade-off (reduced range/link reliability risk), not
 // a modeling gap to leave open in an echo() addressed to a mechanical
