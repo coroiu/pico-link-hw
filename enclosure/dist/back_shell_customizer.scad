@@ -208,7 +208,7 @@ function board_to_face(bx, by) = [board_to_x(bx), board_to_q(by)];
    extension, and the one Rev B keeps (user decision). The window (active area)
    stays centred on the face left-right, so the panel itself now sits
    (AA_INSET_RIBBON - AA_INSET_FAR) / 2 = 2.37mm LEFT of the window centre:
-   board x 29.38..88.38 (was 34.12..93.12), y 5..47 (PANEL_DROP below).
+   board x 29.38..88.38 (was 34.12..93.12), y 4.85..46.85 (PANEL_DROP below).
    Size: datasheet frame 59.0 x 42.0 x 2.1; user's calipers 59.0 x 41.95 and
    2.3 thick (2026-12-05). The pocket is sized from W/H below (datasheet,
    within 0.05 of measured); the thickness is the MEASURED 2.3 -- the
@@ -228,14 +228,20 @@ AA_INSET_TB = 2.64;      // frame -> AA on each long edge (top / bottom)
 // 2026-12-05): centred, the flipped panel's top-knob corner (board (29.38, 4))
 // came 1.55mm from H4's axis, inside the 3.2mm insert's knurl, so the panel
 // could not pass the insert on its way into the pocket. 1mm down (the most
-// the brief allows) puts the pocket outline 0.68mm outside H4's 3.25mm insert
-// hole and lets the H4 standoff stop at the pocket outline over its full
+// the brief allows) put the pocket outline 0.68mm outside H4's then 3.25mm
+// insert hole and let the H4 standoff stop at the pocket outline over its full
 // height (front_shell.scad / front_standoffs.scad assert both).
-PANEL_DROP = 1.0;
+// 2026-12-06: the user asked for the screen 0.2mm higher (0.8) now that the
+// insert hole is 3.1mm. At 0.8 the hole's wall to the pocket corner is 0.56,
+// under front_standoffs.scad STANDOFF_PANEL_WALL_MIN (0.6); 0.85 is the
+// smallest 0.05 step that keeps 0.6 (0.61). (A self-tapping M2 straight into
+// the plastic, which would have allowed 0, did not start in a 1.7mm pilot on
+// the user's printer, so the inserts stay.)
+PANEL_DROP = 0.85;
 PANEL_BOARD_X0 = FACE_W / 2 - MARGIN_X - AA_W / 2 - AA_INSET_RIBBON; // 29.38 (knob-side edge)
 PANEL_BOARD_X1 = PANEL_BOARD_X0 + PANEL_W; // 88.38 (button-side edge)
-PANEL_BOARD_Y0 = QTOP - FACE_H / 2 - PANEL_H / 2 + PANEL_DROP; // 5.0 (top edge)
-PANEL_BOARD_Y1 = PANEL_BOARD_Y0 + PANEL_H; // 47.0 (bottom edge)
+PANEL_BOARD_Y0 = QTOP - FACE_H / 2 - PANEL_H / 2 + PANEL_DROP; // 4.85 (top edge)
+PANEL_BOARD_Y1 = PANEL_BOARD_Y0 + PANEL_H; // 46.85 (bottom edge)
 
 /* ===================== Input parts (board-local) ===================== */
 // Alps EC11E18244AU shaft/knob centre (pilink-4qc): (14.25, 25).

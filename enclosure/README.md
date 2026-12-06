@@ -158,9 +158,11 @@ needs holding without tape or foam on the PCB.
   datasheet insets, wide one (7.39) on the knob side, confirmed by a photo of
   the real panel. The window stays centred left-right on the face, so the
   panel sits 2.37mm left of it; up-down, panel and window sit
-  `PANEL_DROP` = **1mm below the face centre** (review of PR #118: centred,
+  `PANEL_DROP` = **0.85mm below the face centre** (review of PR #118: centred,
   the panel's top-knob corner came inside H4's insert knurl and could not get
-  past it). Board x 29.38..88.38, y 5..47 (`common.scad`).
+  past it; 1mm until 2026-12-06, when the user asked for the screen 0.2mm
+  higher; 0.8 leaves 0.56 of wall at H4, under the 0.6 minimum, so 0.85).
+  Board x 29.38..88.38, y 4.85..46.85 (`common.scad`).
 - **Pocket:** `POCKET_CLEARANCE` 0.2mm per side (was 1.0), floor (the
   register the panel's front sits on) at `RECESS_DEPTH`. The first test
   print (2026-12-05, pocket floor still at 1.2) fit perfectly, so the pocket,
@@ -292,16 +294,19 @@ face.
 
 **Front shell: standoffs.** Each standoff is Ø6.0 (insert OD 3.2 +
 2 x 1.4mm wall, `STANDOFF_WALL`) and runs from the inner face (Z 2.0) to the
-PCB front (Z 8.25). It has a blind Ø3.25 melt-in hole 5.0 deep (`INSERT_LEN` +
+PCB front (Z 8.25). It has a blind Ø3.1 melt-in hole 5.0 deep (`INSERT_LEN` +
 1.0, for displaced plastic and the screw tip). The floor sits at Z 3.25, so
 the face plate isn't touched. The hole was Ø3.0 (0.2 under the knurl OD) until
-`pilink-8hx.9`, when the user asked for +0.25. Modelled at 3.25 it is 0.05
-over the 3.2 knurl OD, but small FDM holes print about 0.1-0.2 small, so the
-printed hole should still land under the OD, in the 3.0-3.2mm range that
-insert hole charts give for M2. The assert now allows a modelled hole up to
-`INSERT_OD` + 0.1 (3.3), so the printed hole stays at or under the OD even
-at the low end of that undersize. Customizer values above 3.3 stop the
-render. It's a Customizer parameter
+`pilink-8hx.9`, when the user asked for +0.25. **2026-12-06 (`pilink-crd`):
+measured on the user's printer, the M2x4x3.2 insert went into the 3.25 hole
+well but slightly loose, so it is now 3.1** (0.1 under the knurl OD, inside
+the 3.0-3.2mm range insert hole charts give for M2). (In between, a
+self-tapping M2 straight into a 1.7mm pilot was tried instead of the
+inserts; the screw could not be started, so that was reverted.) The assert
+allows a modelled hole up to `INSERT_OD` + 0.1 (3.3), so the printed hole
+stays at or under the OD even at the low end of the ~0.1-0.2 FDM undersize;
+with the panel at `PANEL_DROP` 0.85 the H4 wall assert (below) already stops
+the render above 3.1. It's a Customizer parameter
 (`INSERT_HOLE_D`), because the right value depends on the printer and the
 material. H4 sits 3.5mm below the top wall.
 A Ø6.0 standoff there would leave a 0.5mm slot against the wall. Instead it
@@ -311,11 +316,11 @@ already uses. The growth rule is parametric (`standoff_od()`).
 The panel goes in from the open back, so every standoff stops at the panel
 pocket's outline over its **full height** (`display_panel_column()`; the
 standoff code moved to `front_standoffs.scad`, shared with the test print).
-Only H4 is cut, by 1.44mm; its cut faces carry the pocket walls up to the
-PCB. To keep H4's insert out of the panel's path the panel sits 1mm low
-(`PANEL_DROP`): the pocket outline is then 0.68mm outside the Ø3.25 insert
-hole (asserted >= 0.6), so the hole keeps a closed wall and the knurl is
-0.7mm clear of the pocket. (A first version notched the standoff only up to
+Only H4 is cut, by 1.59mm; its cut faces carry the pocket walls up to the
+PCB. To keep H4's insert out of the panel's path the panel sits 0.85mm low
+(`PANEL_DROP`): the pocket outline is then 0.61mm outside the Ø3.1 insert
+hole (asserted >= 0.6, `STANDOFF_PANEL_WALL_MIN`), so the hole keeps a
+closed wall and the knurl is 0.56mm clear of the pocket. (A first version notched the standoff only up to
 just behind the panel; it left the standoff hanging 3.05 x 2.23mm over the
 panel's corner, so the panel could not be put in. PR #118 review.) The
 clamp is unchanged: same M2x12, 3.6mm engagement, standard pocket floor. Nothing on the front of the board is within

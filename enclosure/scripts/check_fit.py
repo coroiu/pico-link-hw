@@ -870,9 +870,9 @@ def shell_fastener_checks(rec, failed, check, fv, bv, ev, meta, front, back, fin
         if dd < 2.0:
             failed.append("counterbore %s vs USB-C" % name)
     # Inserts in their melt-in holes: the knurl has to cut into the PRINTED
-    # hole. Since pilink-8hx.9 the modelled hole (3.25) is a little over the
-    # knurl OD (3.2) and relies on FDM printing small holes ~0.1-0.2 small,
-    # so zero modelled interference is expected; INFO only.
+    # hole. pilink-8hx.9 modelled the hole at 3.25, a little over the knurl
+    # OD (3.2); since pilink-crd (2026-12-06, 3.25 measured slightly loose)
+    # it is 3.1, so a little modelled interference is expected; INFO only.
     ins = union([m for n, (m, s, _) in parts.items() if n.startswith("insert_")])
     v, _ = inter(ins, front)
     rec("heat-set inserts vs front-shell melt-in holes", "INFO",
@@ -1281,7 +1281,7 @@ def main():
     # datasheet insets (wide one on the knob side), common.scad
     wx, wq = fxq(fv["PANEL_BOARD_X0"] + fv["AA_INSET_RIBBON"] + fv["AA_W"] / 2,
                  fv["PANEL_BOARD_Y0"] + fv["AA_INSET_TB"] + fv["AA_H"] / 2)
-    # left-right centred; PANEL_DROP (<= 1mm, to clear H4's insert) below the
+    # left-right centred; PANEL_DROP (0..1mm, 0.85 since 2026-12-06, to clear H4's insert) below the
     # face centre (review of PR #118)
     drop = fv["PANEL_DROP"]
     ok_w = abs(wx - fv["FACE_W"] / 2) < 0.01 and abs(fv["FACE_H"] / 2 - wq - drop) < 0.01 and 0 <= drop <= 1.0

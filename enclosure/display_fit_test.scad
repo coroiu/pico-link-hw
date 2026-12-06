@@ -61,8 +61,8 @@ CLIP_BARB = 0.4; // [0.2:0.05:0.6]
 CLIP_BEAM_T = 0.8; // [0.6:0.1:1.2]
 
 /* [Fasteners] */
-// Melt-in hole for the M2x4x3.2 heat-set insert, mm (see front_shell.scad).
-INSERT_HOLE_D = 3.25; // [2.6:0.05:3.4]
+// Melt-in hole for the M2x4x3.2 heat-set insert, mm: 3.1 (3.25 was slightly loose on the user's printer; see front_shell.scad). Above 3.1 the H4 hole gets closer than 0.6 to the panel pocket and the render stops (front_standoffs.scad).
+INSERT_HOLE_D = 3.1; // [2.6:0.05:3.4]
 // Extra pocket depth below the insert, mm.
 INSERT_POCKET_EXTRA = 1.0; // [0.3:0.1:1.5]
 // Standoff wall around the insert's knurl OD, mm.

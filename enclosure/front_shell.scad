@@ -67,7 +67,7 @@
 // (fixed lip on the button side, two printed flex clips on the long edges,
 // knob side open over a ribbon relief) -- all in display_mount.scad, shared
 // with the display_fit_test.scad test print. The flipped panel's top-knob
-// corner reaches the H4 standoff: the panel sits PANEL_DROP (1mm) below the
+// corner reaches the H4 standoff: the panel sits PANEL_DROP (0.85mm) below the
 // face centre so the pocket outline clears H4's insert hole, and every
 // standoff stops at the pocket outline over its full height, so nothing
 // rigid hangs over the panel's way in from the back (review of PR #118; the
@@ -76,12 +76,15 @@
 // fit (2026-12-05): the plate in front of the panel is thinner (RECESS_DEPTH
 // 1.2 -> 0.8, the 0.4 goes behind the panel), and the window shows 0.8mm of
 // black round the active area with a 45-degree bevel to the face ([Display
-// window] below; display_mount.scad).
+// window] below; display_mount.scad). 2026-12-06: a self-tapping M2 did not
+// start in a printed 1.7mm pilot, so the heat-set inserts stay; their hole
+// is 3.1 (3.25 was slightly loose on the user's printer) and PANEL_DROP
+// 0.85 (was 1.0: the screen 0.15mm higher).
 // =================================================================
 
 /* [Fasteners] */
-// Melt-in hole for the M2x4x3.2 heat-set insert, mm: 3.25 (pilink-8hx.9: the user asked for +0.25 over the earlier 3.0), modelled 0.05 over the 3.2 knurl OD; small FDM holes print ~0.1-0.2 small, so the printed hole still comes out under the OD and the knurl cuts in. Insert hole-size charts give 3.0-3.2 for M2 as printed. Tune to the printer.
-INSERT_HOLE_D = 3.25; // [2.6:0.05:3.4]
+// Melt-in hole for the M2x4x3.2 heat-set insert, mm: 3.1 (pilink-crd, 2026-12-06: measured on the user's printer, the insert went into 3.25 well but slightly loose; 3.25 was pilink-8hx.9's +0.25 over the earlier 3.0). 0.1 under the 3.2 knurl OD, so the knurl cuts in. Insert hole-size charts give 3.0-3.2 for M2 as printed. Tune to the printer; above 3.1 the H4 hole gets closer than 0.6 to the panel pocket and the render stops (front_standoffs.scad).
+INSERT_HOLE_D = 3.1; // [2.6:0.05:3.4]
 // Extra pocket depth below the insert, mm: room for displaced plastic and for the screw tip.
 INSERT_POCKET_EXTRA = 1.0; // [0.3:0.1:1.5]
 // Standoff wall around the insert's knurl OD, mm (>= 1.2: 3 perimeters at 0.4).
@@ -173,7 +176,7 @@ function board_to_y(by) = board_to_q(by);
    insets: common.scad. Since pilink-crd the wide COG/ribbon border is on the
    KNOB side (left), so the panel sits (AA_INSET_RIBBON - AA_INSET_FAR) / 2 =
    2.37mm left of the window, which stays centred on the face left-right; up
-   and down both sit PANEL_DROP (1mm) below the face centre, to clear H4's
+   and down both sit PANEL_DROP (0.85mm) below the face centre, to clear H4's
    insert (common.scad). Window, pocket, ribbon relief and retainers:
    display_mount.scad (WINDOW_CX/CY, PANEL_CX/CY, PANEL_X0.. are face-frame
    values from there). */
@@ -347,9 +350,9 @@ ANT_ZONE_X1 = ANT_ZONE_X0 + 47.8;
    test print). Every standoff stops at the display pocket's outline over its
    full height, because the panel goes in from the open back; only H4 reaches
    it. To keep H4's insert out of the panel's path, the panel sits PANEL_DROP
-   (1mm) low (common.scad): its pocket outline is then 0.68mm outside the
-   3.25mm insert hole, so the hole keeps a closed wall and the brass knurl is
-   0.7mm clear of the pocket. The screw clamp is unchanged: same M2x12, same
+   (0.85mm) low (common.scad): its pocket outline is then 0.61mm outside the
+   3.1mm insert hole, so the hole keeps a closed wall and the brass knurl
+   (3.2) is 0.56mm clear of the pocket. The screw clamp is unchanged: same M2x12, same
    3.6mm engagement, standard pocket floor. */
 // (included here, after FACE_T / FRONT_SHELL_DEPTH, so check_fit.py's
 // line-by-line reader sees them first)
@@ -360,10 +363,10 @@ assert(SCREW_TIP_Z >= INSERT_POCKET_FLOOR_Z + 0.5, "screw too long: tip within 0
 assert(INSERT_POCKET_FLOOR_Z >= FACE_T, "insert pocket cuts into the face plate");
 // pilink-8hx.9: the upper bound allows the MODELLED hole to exceed the knurl
 // OD by no more than the LOW end of the FDM small-hole undersize
-// (INSERT_HOLE_D's comment: ~0.1-0.2), so the PRINTED hole stays at or under
-// the OD across that whole range: INSERT_OD + 0.1 = 3.3. Customizer values
-// above that (3.35, 3.4) stop the render on purpose. (Was INSERT_HOLE_D <
-// INSERT_OD, which the requested 3.25 fails.)
+// (~0.1-0.2), so the PRINTED hole stays at or under the OD across that whole
+// range: INSERT_OD + 0.1 = 3.3. Customizer values above that (3.35, 3.4) stop
+// the render on purpose. (Was INSERT_HOLE_D < INSERT_OD, which pilink-8hx.9's
+// 3.25 failed; the 3.1 of pilink-crd passes both.)
 FDM_HOLE_UNDERSIZE_MIN = 0.1;
 assert(INSERT_HOLE_D <= INSERT_OD + FDM_HOLE_UNDERSIZE_MIN && INSERT_HOLE_D > SCREW_D + 0.5, "insert melt-in hole vs knurl OD / screw");
 for (i = [0 : len(STANDOFF_POSITIONS) - 1]) {
@@ -567,8 +570,8 @@ front_shell_printable();
       board-local position now comes from common.scad.
    8. pilink-crd: flipped panel (ribbon to the knob), 0.2mm pocket, panel
       held by a fixed lip + two printed flex clips (display_mount.scad),
-      panel and window 1mm below the face centre so H4's standoff can stop
-      at the pocket outline with its insert whole, FRONT_CAVITY 6.25. Needs
+      panel and window 0.85mm below the face centre so H4's standoff can
+      stop at the pocket outline with its insert whole (insert hole 3.1), FRONT_CAVITY 6.25. Needs
       a printed fit check: display_fit_test.scad first (pocket, window, clip
       grip, swing-in under the lip, the H4 corner with an insert set), then
       the shell (ribbon fold).
