@@ -82,8 +82,22 @@
 // Filed as a follow-up bead (discovered-from pilink-8hx.3) rather than
 // silently left undone; see that bead for the open AC gap this
 // creates against pilink-8hx.3 as a whole.
+//
+// pilink-9ly (2026-12-07): the cap used to sit exactly flush with the
+// outer face at rest. After a physical test print the user found the caps
+// did not stick out enough for a good press and asked for about 0.5mm
+// above the face (CAP_PROTRUSION below). Only the head got longer, on its
+// outer end. The flange still sits on the plate's inner face (Z = FACE_T)
+// and the stem still starts there, so STEM_LEN, WORKING_CLEARANCE and the
+// stem tip's depth below the face (ACTUATOR_Z - WORKING_CLEARANCE) are the
+// same as before: the switch is neither preloaded nor short of travel.
 // =================================================================
 
+/* [Cap] */
+// How far the cap's outer face stands above the front plate's outer face at rest, mm. 0.5 (pilink-9ly, 2026-12-07): the user's request after a test print, where flush caps (0) were too hard to feel and press. Not derived from anything else. At full press the cap still stands CAP_PROTRUSION - SWITCH_TRAVEL - WORKING_CLEARANCE proud (0.15 at 0.5).
+CAP_PROTRUSION = 0.5; // [0:0.1:1.5]
+
+/* [Hidden] */
 $fn = 48;
 
 /* ====================== Shell geometry (restated, cited) ======================
@@ -166,9 +180,21 @@ CAP_DIA = 8.0;
 CAP_CLEARANCE_PER_SIDE = (BORE_DIA - CAP_DIA) / 2; // 0.2mm
 
 // Head (shaft) length: fills the ENTIRE bore depth (FACE_T, 2.0mm) for
-// a long, non-wobbly guided fit and a flush outer face at rest -- own
-// choice, not independently sourced beyond matching FACE_T.
-CAP_HEAD_LEN = FACE_T;
+// a long, non-wobbly guided fit -- own choice, not independently sourced
+// beyond matching FACE_T -- plus CAP_PROTRUSION (0.5mm, pilink-9ly: user
+// request after a test print) standing above the outer face at rest. Was
+// FACE_T alone (flush cap). The head spans Z = -CAP_PROTRUSION .. FACE_T,
+// so its inner end, where the flange and stem start, is still the plate's
+// inner face.
+CAP_HEAD_LEN = FACE_T + CAP_PROTRUSION; // 2.0 + 0.5 = 2.5mm
+
+// Z of the head's inner end (= flange seat = stem root): the plate's inner
+// face, whatever CAP_PROTRUSION is.
+CAP_HEAD_INNER_Z = CAP_HEAD_LEN - CAP_PROTRUSION; // = FACE_T = 2.0mm
+assert(abs(CAP_HEAD_INNER_Z - FACE_T) < 1e-9,
+    "the head's inner end must sit on the plate's inner face (Z = FACE_T), or the flange no longer seats there");
+assert(CAP_PROTRUSION >= 0,
+    "CAP_PROTRUSION < 0 would sink the cap below the outer face at rest");
 
 // Small cosmetic bevel on the cap's outer (visible) edge only -- own
 // styling choice, not sourced, same spirit as front_shell.scad's
@@ -277,6 +303,13 @@ WORKING_CLEARANCE = 0.1; // mm
 // thickness no longer sits stacked on the stem's on-axis path (it's
 // a ring in the relief pocket's off-axis annulus instead, see
 // RELIEF_DIA above), so it no longer eats into this length.
+//
+// pilink-9ly: CAP_PROTRUSION does not change this length. The stem is
+// measured from the plate's inner face (CAP_HEAD_INNER_Z), not from the
+// cap's outer face; the extra 0.5mm went onto the head's outer end. The
+// part is 0.5mm longer overall (cap face to stem tip: CAP_HEAD_LEN +
+// STEM_LEN = 2.5 + 1.15 = 3.65mm, was 3.15mm), which is exactly the
+// protrusion, so the stem tip lands at the same depth as before.
 STEM_DIA = 3.0; // mm, own choice, < SWITCH_ACTUATOR_DIA_ASSUMED (3.5mm) and < RELIEF_DIA (4.5mm)
 STEM_LEN = INNER_FACE_TO_ACTUATOR_GAP - WORKING_CLEARANCE;
 // = 1.25 - 0.1 = 1.15mm since pilink-crd (was 0.5 - 0.1 = 0.4mm,
@@ -285,14 +318,21 @@ STEM_LEN = INNER_FACE_TO_ACTUATOR_GAP - WORKING_CLEARANCE;
 // See OPEN ITEMS below for what pilink-8hx.5/.6 needs to verify.
 
 assert(STEM_LEN > 0,
-    "STEM_LEN went non-positive -- WORKING_CLEARANCE exceeds the real 0.5mm on-axis depth budget (INNER_FACE_TO_ACTUATOR_GAP), re-check the constants above");
+    "STEM_LEN went non-positive -- WORKING_CLEARANCE exceeds the on-axis depth budget (INNER_FACE_TO_ACTUATOR_GAP), re-check the constants above");
+
+// Stem tip at rest, measured from the outer face: must stay exactly
+// WORKING_CLEARANCE short of the actuator, independent of CAP_PROTRUSION.
+STEM_TIP_Z = CAP_HEAD_INNER_Z + STEM_LEN; // 2.0 + 1.15 = 3.15mm
+assert(abs(STEM_TIP_Z - (ACTUATOR_Z - WORKING_CLEARANCE)) < 1e-9,
+    "stem tip no longer stops WORKING_CLEARANCE short of the actuator -- the cap would preload the switch or lose travel");
 
 /* ============== Optional preview: cap depressed by SWITCH_TRAVEL ==============
    Purely informational -- shifts the whole plunger back by
-   SWITCH_TRAVEL + WORKING_CLEARANCE to show how far the flush cap
-   face recesses below the outer face at full press. Not used for the
-   resting-position geometry above; does not change CAP/FLANGE/STEM
-   sizing. */
+   SWITCH_TRAVEL + WORKING_CLEARANCE to show where the cap face ends up
+   at full press: CAP_PROTRUSION - 0.35 = 0.15mm still proud of the
+   outer face since pilink-9ly (it used to recess 0.35mm below it, when
+   the cap was flush at rest). Not used for the resting-position
+   geometry above; does not change CAP/FLANGE/STEM sizing. */
 PREVIEW_PRESSED = false;
 preview_offset = PREVIEW_PRESSED ? (SWITCH_TRAVEL + WORKING_CLEARANCE) : 0;
 
@@ -301,10 +341,14 @@ preview_offset = PREVIEW_PRESSED ? (SWITCH_TRAVEL + WORKING_CLEARANCE) : 0;
 // One A/B/X/Y plunger, modeled with Z=0 at the outer (visible) face
 // and Z increasing INTO the enclosure, matching front_shell.scad's own
 // convention. The resting position (PREVIEW_PRESSED = false) has the
-// cap's outer face exactly flush with Z=0.
+// cap's outer face CAP_PROTRUSION above the outer face, at Z =
+// -CAP_PROTRUSION (pilink-9ly; was flush at Z=0). check_fit.py and the
+// preview place this module in that face frame; the print plate below
+// lifts it back onto Z=0.
 module button_plunger() {
-    translate([0, 0, preview_offset]) {
-        // Head: fills the bore (Z 0 .. CAP_HEAD_LEN), flush outer face,
+    translate([0, 0, preview_offset - CAP_PROTRUSION]) {
+        // Head: fills the bore and stands CAP_PROTRUSION proud (local Z
+        // 0 .. CAP_HEAD_LEN, i.e. face-frame Z -CAP_PROTRUSION .. FACE_T),
         // small cosmetic chamfer on the visible top edge only.
         translate([0, 0, CAP_CHAMFER])
             cylinder(h = CAP_HEAD_LEN - CAP_CHAMFER, d = CAP_DIA);
@@ -345,8 +389,9 @@ module button_plunger() {
 // diamond's real board-space geometry.
 PRINT_PITCH = 16; // mm, own choice, print-plate spacing only
 module button_plungers_x4() {
+    // + CAP_PROTRUSION: cap face back on the bed (Z=0), pilink-9ly.
     for (ix = [0, 1]) for (iy = [0, 1])
-        translate([ix * PRINT_PITCH, iy * PRINT_PITCH, 0])
+        translate([ix * PRINT_PITCH, iy * PRINT_PITCH, CAP_PROTRUSION])
             button_plunger();
 }
 
@@ -413,4 +458,9 @@ button_plungers_x4();
       shaft treatment that this bead's acceptance criteria also names.
       Filed as a separate follow-up bead (discovered-from
       pilink-8hx.3) -- see the PR/bead notes for pilink-8hx.3.
+   7. pilink-9ly: CAP_PROTRUSION (0.5mm) is the user's ask after one test
+      print, not a derived figure; re-check the feel on the next print and
+      tune it in the Customizer. Raising the cap does not change the bore
+      depth needed (the head still fills exactly FACE_T inside the plate)
+      or STEM_LEN; only the visible part of the head got longer.
 */

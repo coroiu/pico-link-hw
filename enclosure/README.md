@@ -473,6 +473,17 @@ nominal / 0.3mm worst case) and the 8mm diamond pitch (11.31mm diagonal,
 ledge's y span 2..50). Only a stale `(94,34)` comment in
 `button_plunger.scad` was updated.
 
+**Update (`pilink-9ly`): caps stand 0.5mm proud at rest.** After a test
+print the flush caps were too hard to feel and press, so the user asked for
+about 0.5mm above the face. New Customizer parameter `CAP_PROTRUSION`
+(0.5mm, `[Cap]` section): the head is now `FACE_T + CAP_PROTRUSION` =
+2.5mm long and its outer face sits at face-frame Z = -0.5. The flange still
+seats on the plate's inner face and the stem still starts there, so
+`STEM_LEN` (1.15mm) and the stem tip's depth (3.15mm, 0.1mm short of the
+actuator) are unchanged; an assert checks that. At full press the cap is
+still 0.15mm proud (was 0.35mm recessed). The print plate lifts the parts
+by `CAP_PROTRUSION` so the cap faces stay on the bed.
+
 ## Back shell + rear fin stand (`back_shell.scad`, pilink-8hx.1, pilink-s98)
 
 Covers the back half of the enclosure: PCB-mounting bosses (counterbored
