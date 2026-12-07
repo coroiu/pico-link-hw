@@ -68,12 +68,14 @@ CLEAR_RAD      = 0.14;  // FDM radial clearance on the D-bore and the round
                         // bore below it (friction fit). Was 0.10: too tight
                         // on the test print [T]. Kept below the house 0.15-0.2
                         // sliding-part convention because the knob must grip.
-                        // Why 0.14, not 0.13: small FDM holes print undersize
-                        // (this printer is good to ~0.1 on a dimension, per
-                        // [F]'s display-pocket note), so 0.10 nominal left little or no real
-                        // gap; +0.04 radial (+0.08 on diameter) is about one
-                        // printer-error step, enough to be noticeably easier,
-                        // while the undersize should still leave a light press.
+                        // Why 0.14, not 0.13: small FDM holes print ~0.1-0.2
+                        // undersize on the diameter ([F] FDM_HOLE_UNDERSIZE_MIN
+                        // note), i.e. 0.05-0.1 radial, so 0.10 nominal left
+                        // ~0-0.05 real gap. 0.14 should leave ~0.04-0.09:
+                        // +0.08 on the diameter, about one undersize step, so
+                        // noticeably easier to push on. Expected, NOT
+                        // confirmed, to still grip -- the next test print
+                        // decides.
                         // The flat side gets up to 0.1 more from the shaft's
                         // +0/-0.1 flat tolerance [D2]; it locates rotation,
                         // the round side does the gripping.
