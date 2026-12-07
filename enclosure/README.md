@@ -484,6 +484,30 @@ actuator) are unchanged; an assert checks that. At full press the cap is
 still 0.15mm proud (was 0.35mm recessed). The print plate lifts the parts
 by `CAP_PROTRUSION` so the cap faces stay on the bed.
 
+**Update (`pilink-ctx`): fit tuning round 2, after a print/press test of the
+`pilink-9ly` caps.** These values replace the ones in the `pilink-9ly` note
+and the cap/bore paragraph above:
+
+- `CAP_PROTRUSION` 0.5 -> **1.0mm** (the user wanted more). The head is
+  now 3.0mm long. As in `pilink-9ly`, only the head's outer end grows; the
+  flange still seats on the plate's inner face. At full press the cap stays
+  0.7mm proud.
+- `CAP_CLEARANCE_PER_SIDE` 0.2 -> **0.15mm**, because the caps rattled
+  radially. That is the tight end of the 0.15-0.2mm/side range the file
+  cites. The cap goes from Ø8.0 to **Ø8.1mm** (`CAP_DIA` is now derived as
+  `BORE_DIA - 2 * CAP_CLEARANCE_PER_SIDE`). The Ø8.4mm bore in
+  `front_shell.scad` is unchanged. `FLANGE_DIA` (Ø9.0) follows the bore,
+  so it is unchanged too. Less radial play only improves the flange
+  worst cases (diagonal flange-to-flange is now ~2.0mm).
+- `WORKING_CLEARANCE` 0.1 -> **0.05mm**, so there is less dead travel
+  before the stem meets the actuator. `STEM_LEN` 1.15 -> 1.2mm and the stem
+  tip moves to 3.2mm deep. This is the file's own judgement call, not
+  measured on a print. It rests on the 0.1mm print showing dead travel, not
+  preload, and on 3.0 + 1.2 = 4.2mm parts being whole multiples of
+  0.1/0.2mm layers. 0.05mm is below ordinary FDM Z error, so it could
+  preload a switch. If a button sticks or feels stiff on the next print,
+  go back to 0.1. A new assert keeps it above zero.
+
 ## Back shell + rear fin stand (`back_shell.scad`, pilink-8hx.1, pilink-s98)
 
 Covers the back half of the enclosure: PCB-mounting bosses (counterbored

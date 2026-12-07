@@ -91,11 +91,21 @@
 // and the stem still starts there, so STEM_LEN, WORKING_CLEARANCE and the
 // stem tip's depth below the face (ACTUATOR_Z - WORKING_CLEARANCE) are the
 // same as before: the switch is neither preloaded nor short of travel.
+//
+// pilink-ctx (2026-12-07): second round of tuning after a print/press test
+// of the pilink-9ly caps. Three changes, each documented at its constant:
+//   - CAP_PROTRUSION 0.5 -> 1.0mm (user asked for more after living with
+//     0.5). Same pattern as pilink-9ly: only the head's outer end grows.
+//   - CAP_DIA 8.0 -> 8.1mm, so CAP_CLEARANCE_PER_SIDE 0.2 -> 0.15mm. The
+//     caps rattled radially in the bore. Done on the cap side only; the
+//     bore (front_shell.scad's BUTTON_BORE_DIA, 8.4mm) is unchanged.
+//   - WORKING_CLEARANCE 0.1 -> 0.05mm, less dead travel before the stem
+//     meets the actuator. Still nonzero on purpose; see its comment.
 // =================================================================
 
 /* [Cap] */
-// How far the cap's outer face stands above the front plate's outer face at rest, mm. 0.5 (pilink-9ly, 2026-12-07): the user's request after a test print, where flush caps (0) were too hard to feel and press. Not derived from anything else. At full press the cap still stands CAP_PROTRUSION - SWITCH_TRAVEL - WORKING_CLEARANCE proud (0.15 at 0.5).
-CAP_PROTRUSION = 0.5; // [0:0.1:1.5]
+// How far the cap's outer face stands above the front plate's outer face at rest, mm. 1.0 (pilink-ctx, 2026-12-07; was 0.5 from pilink-9ly, and flush (0) before that): the user's request after living with 0.5 on a test print. Not derived from anything else. At full press the cap still stands CAP_PROTRUSION - SWITCH_TRAVEL - WORKING_CLEARANCE proud (0.7 at 1.0).
+CAP_PROTRUSION = 1.0; // [0:0.1:1.5]
 
 /* [Hidden] */
 $fn = 48;
@@ -171,22 +181,37 @@ INNER_FACE_TO_ACTUATOR_GAP = ACTUATOR_Z - FACE_T; // 3.25 - 2.0 = 1.25mm
 
 /* ============================== Plunger geometry ============================== */
 
-// Cap diameter: matches front_shell.scad's own BUTTON_CAP_DIA (8.0mm),
-// the figure its BORE_DIA was itself built around.
-CAP_DIA = 8.0;
+// Per-side clearance to the bore. pilink-ctx: 0.15mm (was 0.2mm). The
+// bead pilink-8hx.3 suggested 0.15-0.2mm/side as the FDM clearance range;
+// 0.2 sat at its loose end and the caps rattled radially on the print/press
+// test. That got easier to notice once the cap stood proud of the face
+// (pilink-9ly): any tilt inside the bore shows up as wobble at the exposed
+// tip, and the bore guides the head over only FACE_T - BORE_CHAMFER = 1.6mm
+// of straight wall (front_shell.scad's 0.4mm entry chamfer takes the rest).
+// 0.15 is the tight end of that same range, not below it, so the cap should
+// still slide freely. Not checked against a real print yet: if the next
+// print binds, 0.175 is the obvious step back.
+CAP_CLEARANCE_PER_SIDE = 0.15; // mm, own choice within the cited range
 
-// Per-side clearance to the bore -- (BORE_DIA - CAP_DIA)/2 = 0.2mm,
-// inside the bead's own suggested 0.15-0.2mm/side FDM clearance range.
-CAP_CLEARANCE_PER_SIDE = (BORE_DIA - CAP_DIA) / 2; // 0.2mm
+// Cap diameter, derived from the bore so the clearance above is what
+// actually prints. pilink-ctx: 8.1mm (= 8.4 - 2*0.15; was 8.0, which
+// matched front_shell.scad's BUTTON_CAP_DIA, the figure that file built
+// BORE_DIA around). The tightening is done here on the cap, not by
+// shrinking the bore: front_shell.scad is out of this bead's scope and its
+// BUTTON_BORE_DIA stays 8.4mm. Its BUTTON_CAP_DIA (8.0) is now only the
+// nominal it derives the bore from, no longer this part's real diameter.
+CAP_DIA = BORE_DIA - 2 * CAP_CLEARANCE_PER_SIDE; // 8.4 - 0.3 = 8.1mm
+assert(CAP_CLEARANCE_PER_SIDE > 0,
+    "CAP_CLEARANCE_PER_SIDE <= 0 -- the cap would not fit the bore");
 
 // Head (shaft) length: fills the ENTIRE bore depth (FACE_T, 2.0mm) for
 // a long, non-wobbly guided fit -- own choice, not independently sourced
-// beyond matching FACE_T -- plus CAP_PROTRUSION (0.5mm, pilink-9ly: user
-// request after a test print) standing above the outer face at rest. Was
-// FACE_T alone (flush cap). The head spans Z = -CAP_PROTRUSION .. FACE_T,
-// so its inner end, where the flange and stem start, is still the plate's
-// inner face.
-CAP_HEAD_LEN = FACE_T + CAP_PROTRUSION; // 2.0 + 0.5 = 2.5mm
+// beyond matching FACE_T -- plus CAP_PROTRUSION (1.0mm since pilink-ctx,
+// 0.5mm in pilink-9ly; user requests after test prints) standing above the
+// outer face at rest. Was FACE_T alone (flush cap). The head spans
+// Z = -CAP_PROTRUSION .. FACE_T, so its inner end, where the flange and
+// stem start, is still the plate's inner face.
+CAP_HEAD_LEN = FACE_T + CAP_PROTRUSION; // 2.0 + 1.0 = 3.0mm
 
 // Z of the head's inner end (= flange seat = stem root): the plate's inner
 // face, whatever CAP_PROTRUSION is.
@@ -244,6 +269,10 @@ CAP_CHAMFER = 0.3;
 // and is held by display_mount.scad's retainers); the nearest display part
 // to the X button is now the button-side lip wall, outer face at face X
 // 93.08, 9.67mm from the X button's centre: 5.2mm clear of the flange.
+// pilink-ctx: radial bore play is 0.15mm now (was 0.2), so the worst cases
+// above only get better: diagonal flange-to-flange 11.31 - 9.0 - 2*0.15 =
+// ~2.0mm. FLANGE_DIA is still derived from BORE_DIA, not CAP_DIA, so the
+// fatter cap does not change it or the 0.3mm radial overlap that retains it.
 FLANGE_DIA = BORE_DIA + 0.6; // 9.0mm, radius 4.5mm
 
 // Thickness: a real structural ring now (not the old fragile 0.2mm
@@ -289,7 +318,35 @@ assert(FLANGE_T <= INNER_FACE_TO_ACTUATOR_GAP + SWITCH_BODY_OFFAXIS_RELIEF,
 // DEAD-TRAVEL gap than to PRELOAD the switch (i.e. hold it
 // permanently, marginally pressed) -- preload is the worse failure
 // mode for a tact switch. Own choice, not sourced.
-WORKING_CLEARANCE = 0.1; // mm
+//
+// pilink-ctx: 0.05mm (was 0.1mm). The user wanted the caps to sit snugger
+// on the actuator: less dead travel before the press starts. Half of the
+// old value is this file's own judgement call, not a sourced figure, and it
+// has NOT been checked against a measured print. Why it should still not
+// preload the switch:
+//   - The print/press test of the 0.1mm version showed dead travel the user
+//     could feel, not preload. So the real printed + assembled stack (stem
+//     length, plate thickness, PCB seating, switch height) ended up at or
+//     beyond the nominal gap, not short of it. Taking back half the gap
+//     keeps leaning the same way. This is an inference from feel, not a
+//     measurement of the actual gap.
+//   - With 1.0mm protrusion the printed part is CAP_HEAD_LEN + STEM_LEN =
+//     3.0 + 1.2 = 4.2mm tall and the stem 1.2mm long, both whole multiples
+//     of 0.1 and 0.2mm layers. The slicer should not round the stem tip to
+//     the next layer up, which at an odd height can add up to a layer of
+//     length (more than this whole margin).
+//   - It stays above zero, enforced by the assert below.
+// The risk, said plainly: 0.05mm is smaller than ordinary FDM Z error
+// (about +/-0.1mm) and smaller than the switch's own height tolerance (not
+// known for this SKU). A print that over-extrudes the stem or a switch at
+// the tall end of its tolerance could preload it. Preload this small on
+// 0.25mm of travel (SWITCH_TRAVEL, itself assumed) would most likely be
+// felt as a stiffer, shorter press rather than a switch held on, but check
+// on the next print: every button must click and release on its own. If one
+// sticks or feels stiff, go back to 0.1.
+WORKING_CLEARANCE = 0.05; // mm, own judgement, not verified on a print
+assert(WORKING_CLEARANCE > 0,
+    "WORKING_CLEARANCE must stay > 0 -- at 0 or below, print tolerance preloads the switch");
 
 // Stem: the narrow part that actually reaches the actuator. Diameter
 // kept at/under SWITCH_ACTUATOR_DIA_ASSUMED so it lands within the
@@ -310,9 +367,17 @@ WORKING_CLEARANCE = 0.1; // mm
 // part is 0.5mm longer overall (cap face to stem tip: CAP_HEAD_LEN +
 // STEM_LEN = 2.5 + 1.15 = 3.65mm, was 3.15mm), which is exactly the
 // protrusion, so the stem tip lands at the same depth as before.
+// pilink-ctx: the protrusion's further 0.5mm again goes onto the head only.
+// STEM_LEN does change, by +0.05mm, but only because WORKING_CLEARANCE
+// shrank: 1.25 - 0.05 = 1.2mm. Cap face to stem tip is now 3.0 + 1.2 =
+// 4.2mm, and the stem tip sits at Z = 3.2, 0.05mm short of the actuator.
+// FLANGE_T is also 1.2, so the ring and the stem tip now end level; the
+// ring is off-axis over the switch housing, 1.5mm lower (assumed), so that
+// is fine (assert on FLANGE_T above).
 STEM_DIA = 3.0; // mm, own choice, < SWITCH_ACTUATOR_DIA_ASSUMED (3.5mm) and < RELIEF_DIA (4.5mm)
 STEM_LEN = INNER_FACE_TO_ACTUATOR_GAP - WORKING_CLEARANCE;
-// = 1.25 - 0.1 = 1.15mm since pilink-crd (was 0.5 - 0.1 = 0.4mm,
+// = 1.25 - 0.05 = 1.2mm since pilink-ctx; 1.25 - 0.1 = 1.15mm from
+// pilink-crd to pilink-ctx (was 0.5 - 0.1 = 0.4mm before pilink-crd,
 // sub-millimetre and the highest-risk dimension in this file for a real
 // FDM print; the deeper front cavity removes most of that risk).
 // See OPEN ITEMS below for what pilink-8hx.5/.6 needs to verify.
@@ -322,16 +387,16 @@ assert(STEM_LEN > 0,
 
 // Stem tip at rest, measured from the outer face: must stay exactly
 // WORKING_CLEARANCE short of the actuator, independent of CAP_PROTRUSION.
-STEM_TIP_Z = CAP_HEAD_INNER_Z + STEM_LEN; // 2.0 + 1.15 = 3.15mm
+STEM_TIP_Z = CAP_HEAD_INNER_Z + STEM_LEN; // 2.0 + 1.2 = 3.2mm
 assert(abs(STEM_TIP_Z - (ACTUATOR_Z - WORKING_CLEARANCE)) < 1e-9,
     "stem tip no longer stops WORKING_CLEARANCE short of the actuator -- the cap would preload the switch or lose travel");
 
 /* ============== Optional preview: cap depressed by SWITCH_TRAVEL ==============
    Purely informational -- shifts the whole plunger back by
    SWITCH_TRAVEL + WORKING_CLEARANCE to show where the cap face ends up
-   at full press: CAP_PROTRUSION - 0.35 = 0.15mm still proud of the
-   outer face since pilink-9ly (it used to recess 0.35mm below it, when
-   the cap was flush at rest). Not used for the resting-position
+   at full press: CAP_PROTRUSION - 0.3 = 0.7mm still proud of the outer
+   face since pilink-ctx (0.15mm in pilink-9ly; it used to recess 0.35mm
+   below it, when the cap was flush at rest). Not used for the resting-position
    geometry above; does not change CAP/FLANGE/STEM sizing. */
 PREVIEW_PRESSED = false;
 preview_offset = PREVIEW_PRESSED ? (SWITCH_TRAVEL + WORKING_CLEARANCE) : 0;
@@ -463,4 +528,9 @@ button_plungers_x4();
       tune it in the Customizer. Raising the cap does not change the bore
       depth needed (the head still fills exactly FACE_T inside the plate)
       or STEM_LEN; only the visible part of the head got longer.
+   8. pilink-ctx: CAP_PROTRUSION 1.0, CAP_CLEARANCE_PER_SIDE 0.15 and
+      WORKING_CLEARANCE 0.05 all need the next print to confirm: caps
+      slide without binding, no radial rattle, and every button clicks
+      and springs back on its own (no preload). WORKING_CLEARANCE is the
+      riskiest of the three; its comment says what to fall back to.
 */
