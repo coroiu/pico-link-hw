@@ -1362,15 +1362,23 @@ or is marked as this file's own assumption.
   and the bushing 3.25mm proud: the knob is 16.75mm tall, its counterbore
   3.25 deep, round bore z=3.25..5.55, D-bore z=5.55..15.25; engagement still
   12mm. The figures in the next bullets are the original 7.5mm-depth ones.
+- **`pilink-3vx`:** the first test print at 0.10mm radial D-bore clearance was
+  really hard to push onto the shaft (too tight, not loose as first feared),
+  so `CLEAR_RAD` is now 0.14mm. That is still below the 0.15-0.2mm
+  sliding-part convention so the knob grips. Small FDM holes print ~0.1-0.2mm
+  undersize on the diameter, which left 0.10 with almost no real gap. Whether
+  0.14 still grips without spinning or wobbling is unconfirmed until the next
+  test print; if it runs loose, step back toward 0.12.
 - **Geometry (knob-local, z=0 = underside):** Ø18mm x 17.5mm tall (ADR's
   ~18mm cap); underside sits 1.0mm above the outer face (> 0.5mm push travel
   + 0.3mm tolerance); a Ø8.5 x 4.0mm counterbore clears the ~4mm-proud
   bushing and the face's Ø8.5 shaft hole; round bore z=4..6.3 (non-flat shaft
   section) then a blind D-bore z=6.3..16 matching the 10mm flat; the shaft tip
   bottoms in the bore (no tip clearance, so the knob can't creep down under
-  ~6N presses); 12mm engagement, 1.5mm top wall; 0.10mm radial FDM
-  clearance on the D-bore (friction fit). The D-bore starts 0.3mm above the
-  nominal flat start (z=6.3, `D_FLAT_MARGIN`) in case the real flat is short.
+  ~6N presses); 12mm engagement, 1.5mm top wall; 0.14mm radial FDM
+  clearance on the D-bore (friction fit; 0.10 before `pilink-3vx`). The
+  D-bore starts 0.3mm above the nominal flat start (z=6.3, `D_FLAT_MARGIN`)
+  in case the real flat is short.
   Grip: 30 knurl grooves (Ø1.2, 0.5mm deep) on the rim, 1.2mm top fillet, and
   a shallow Ø11 x 0.8mm thumb dish so the ~6N press does not slip off.
   Print upright (dish up), no supports.
@@ -1381,9 +1389,9 @@ or is marked as this file's own assumption.
   overlap per side), so no face change is needed.
 - **Shaft dims** are from Alps' EC11E catalogue Drawing No. 2 (EC11E18244AU):
   Ø6, D-flat across-flats 4.5 (+0/-0.1), flat 10mm long from the tip, 24.5mm
-  overall. **Unconfirmed:** bushing OD 7mm (not on the drawing). The 0.10mm
-  radial clearance plus shaft tolerance may run loose; check on the test
-  print.
+  overall. **Unconfirmed:** bushing OD 7mm (not on the drawing). (Superseded:
+  the original note here said the 0.10mm radial clearance might run loose;
+  the test print showed it was too tight. See the `pilink-3vx` bullet.)
 - **Open:** the knob is tall (17.5mm) because the shaft is 17mm proud; trimming
   the shaft would allow a shorter knob but is a product call, not made here.
 
