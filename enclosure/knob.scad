@@ -34,8 +34,12 @@
 //     flat length 10mm from the tip, overall 24.5mm.
 // UNCONFIRMED: bushing OD 7mm (not on Drawing No. 2; same assumption
 // as front_shell.scad). Only BUSHING_DIA / CB_DIA depend on it.
-// Fit risk: 0.10mm radial clearance plus the shaft tolerance may run
-// loose -- check on the test print and tighten CLEAR_RAD if needed.
+// [T] Test print (user, 2026-12-07, pilink-3vx): with CLEAR_RAD 0.10 the
+//     knob was really hard to push onto the shaft -- too tight, the
+//     opposite of the "may run loose" risk this note used to predict.
+//     CLEAR_RAD is now 0.14 (see its comment). Fit risk now: re-check on
+//     the next print that the knob still grips (no spin or wobble on the
+//     shaft once seated); if it does, step back toward 0.12.
 // =================================================================
 
 $fn = 96;
@@ -60,9 +64,19 @@ KNOB_GAP       = 1.0;   // underside above the outer face; own choice:
 TOP_WALL       = 1.5;   // solid above the bore's blind end
 TIP_CLEAR      = 0.0;   // shaft tip bottoms in the bore: stops the knob
                         // creeping down under repeated ~6N presses
-CLEAR_RAD      = 0.10;  // FDM radial clearance on the D-bore (friction fit;
-                        // house convention elsewhere is 0.15-0.2 for sliding
-                        // parts -- tighter here because the knob must grip)
+CLEAR_RAD      = 0.14;  // FDM radial clearance on the D-bore and the round
+                        // bore below it (friction fit). Was 0.10: too tight
+                        // on the test print [T]. Kept below the house 0.15-0.2
+                        // sliding-part convention because the knob must grip.
+                        // Why 0.14, not 0.13: small FDM holes print undersize
+                        // (this printer is good to ~0.1 on a dimension, per
+                        // [F]'s display-pocket note), so 0.10 nominal left little or no real
+                        // gap; +0.04 radial (+0.08 on diameter) is about one
+                        // printer-error step, enough to be noticeably easier,
+                        // while the undersize should still leave a light press.
+                        // The flat side gets up to 0.1 more from the shaft's
+                        // +0/-0.1 flat tolerance [D2]; it locates rotation,
+                        // the round side does the gripping.
 EDGE_R         = 1.2;   // top-edge fillet radius
 
 // Counterbore on the underside so the knob clears the bushing and the
