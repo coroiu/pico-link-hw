@@ -528,6 +528,54 @@ def ray_hit(mesh, origin, direction):
     return float(d.min()) if len(d) else None
 
 
+def ray_far(mesh, origin, direction):
+    """Distance along a ray to its LAST hit on mesh (the outer skin, for a ray
+    cast from inside a shell's cavity outward), or None."""
+    origin, direction = np.asarray(origin, float), np.asarray(direction, float)
+    locs, _, _ = mesh.ray.intersects_location([origin], [direction], multiple_hits=True)
+    if len(locs) == 0:
+        return None
+    d = (locs - origin) @ direction
+    d = d[d > 1e-6]
+    return float(d.max()) if len(d) else None
+
+
+def seam_outline_step_check(rec, failed, fv, bv, front, back):
+    """pilink-4pk: the outer silhouettes of the two shells either side of the
+    seam must match at every corner, the faceted top-left one included (a
+    clip on one shell and a round on the other steps by ~0.17mm there).
+    Horizontal rays from each corner's arc centre (inside both cavities) sweep
+    the corner; the last hit is the outer skin. Front sampled 0.3mm in front of
+    its rim, back 0.3mm behind its own rim (Z = BODY_T - BACK_RIM_BZ)."""
+    r = bv["CORNER_R"]
+    W, H = bv["FACE_W"], bv["FACE_H"]
+    zf = fv["FRONT_SHELL_DEPTH"] - 0.3
+    zb = bv["BODY_T"] - bv["BACK_RIM_BZ"] + 0.3
+    corners = (("top-left", (r, H - r), 90), ("top-right", (W - r, H - r), 0),
+               ("bottom-left", (r, r), 180), ("bottom-right", (W - r, r), 270))
+    worst = 0.0
+    parts_ = []
+    for name, (cx, cq), a0 in corners:
+        steps = []
+        for k in range(45):                      # 1, 3, .. 89 deg into the corner's 90 (past it the back's bottom fill shows)
+            a = math.radians(a0 + 1.0 + k * 2.0)
+            d = [math.cos(a), math.sin(a), 0.0]
+            f = ray_far(front, [cx, cq, zf], d)
+            b = ray_far(back, [cx, cq, zb], d)
+            if f is None or b is None:
+                rec("seam outline step (front vs back silhouette)", "FAIL", "a ray missed at the %s corner" % name)
+                failed.append("seam outline step")
+                return
+            steps.append(f - b)
+        m = max(steps, key=abs)
+        worst = max(worst, abs(m))
+        parts_.append("%s %+.3f" % (name, m))
+    ok = worst <= 0.02
+    rec("seam outline step (front vs back silhouette, all 4 corners)", "OK" if ok else "WARN",
+        "max |front - back| per corner, mm (+ = front proud): %s; toggles front %s / back %s" % (
+            ", ".join(parts_), fv.get("FACETED_CORNER_ENABLED"), bv.get("FACETED_CORNER_ENABLED")))
+
+
 def printed_front_handedness_checks(rec, failed, fv, printed, pcb_path, ev):
     """pilink-8hx.9: the printed front shell (front_shell.scad rendered as-is,
     i.e. front_shell_printable()) must not be the mirror image of the board.
@@ -1492,6 +1540,14 @@ def main():
     if front is not None and back is not None:
         rec("shell corner radii front vs back", "INFO" if fv.get("CORNER_RADIUS") == bv.get("CORNER_R") else "WARN",
             "front %.1f mm vs back %.1f mm (outer rim steps at the joint if different)" % (fv.get("CORNER_RADIUS", 0), bv.get("CORNER_R", 0)))
+        # pilink-4pk: the faceted top-left corner's plan-view clip runs through
+        # both shells; each file has its own toggle, and they must agree.
+        same = fv.get("FACETED_CORNER_ENABLED") == bv.get("FACETED_CORNER_ENABLED")
+        rec("faceted corner toggle front vs back", "INFO" if same else "WARN",
+            "front_shell FACETED_CORNER_ENABLED %s, back_shell %s, clip leg %s mm (common.scad FACET_CLIP)%s" % (
+                fv.get("FACETED_CORNER_ENABLED"), bv.get("FACETED_CORNER_ENABLED"), bv.get("FACET_CLIP"),
+                "" if same else ": the clip steps at the seam"))
+        seam_outline_step_check(rec, failed, fv, bv, front, back)
 
     # ---------------------------------------------------------------- summary
     print("\n=== Summary ===")

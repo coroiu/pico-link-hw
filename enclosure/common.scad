@@ -5,8 +5,9 @@
 // front_shell.scad, back_shell.scad and antenna_mount.scad
 // (button_plunger.scad and knob.scad are board-independent and do not), and read (as plain `NAME = expr;`
 // lines) by enclosure/scripts/check_fit.py and
-// preview/scripts/export_enclosure.py. It contains no geometry, so it is
-// not rendered on its own (check_fit.py skips it).
+// preview/scripts/export_enclosure.py. It instantiates no geometry (it
+// defines one 2D module, faceted_outline(), pilink-4pk), so it is not
+// rendered on its own (check_fit.py skips it).
 //
 // KEEP EVERY ASSIGNMENT HERE ON ONE LINE (`NAME = expr;`, trailing
 // `// comment` allowed): the Python scripts evaluate these with a
@@ -182,6 +183,36 @@ LIP_T = 0.85;            // lip thickness (2 perimeters at 0.4mm)
 LIP_CLEARANCE = 0.15;    // radial gap lip -> back-shell rabbet (leaves the back rim WALL - 1.0 = 1.0mm)
 LIP_H = 2.5;             // lip depth past the seam: covers the 1.6mm PCB edge + 0.9mm lead-in
 LIP_Z_CLEARANCE = 0.2;   // lip tip -> rabbet floor
+
+/* ===================== Faceted top-left corner (pilink-4pk) =====================
+   The knob-side top corner (face X 0, Q FACE_H) is "gem-cut" instead of the
+   plain CORNER_RADIUS / CORNER_R round the other three corners keep. Approved
+   by the user (2026-12-08) after several rounds of throwaway prototypes. Three
+   parts: a plan-view 45-degree clip on the vertical corner, running the FULL
+   depth of the body through both shells (this file: shared, so the two
+   silhouettes clip identically and do not step at the seam); a bevel along the
+   top and left face edges; and a facet across the corner itself (both
+   front_shell.scad only). Each shell has its own FACETED_CORNER_ENABLED toggle
+   (Customizer, default true); false gives that shell today's plain round back.
+   Keep the two the same (check_fit.py WARNs if not). */
+FACET_CLIP = 2.0;        // plan-view 45-degree clip leg on the top-left vertical corner, mm (pilink-4pk)
+
+// Outer silhouette in the face frame (X right, Q up, origin at the face's
+// bottom-left outer corner; the back shell's local X/Y are the same), inset by
+// i: three corners rounded r - i, concentric with the outer rounds, the
+// top-left one clipped at 45 degrees with FACET_CLIP legs, its flat moved i
+// inward (vertices k = FACET_CLIP + i * (sqrt(2) - 1) from the corner along
+// each edge). That is offset(delta = -i) of the i = 0 outline, so every wall,
+// lip and rim derived from it keeps its full thickness along the clip as well.
+module faceted_outline(r, i = 0) {
+    k = FACET_CLIP + i * (sqrt(2) - 1);
+    hull() {
+        translate([r, r]) circle(r = r - i, $fn = 48);
+        translate([FACE_W - r, r]) circle(r = r - i, $fn = 48);
+        translate([FACE_W - r, FACE_H - r]) circle(r = r - i, $fn = 48);
+        polygon([[i, FACE_H - k], [k, FACE_H - i], [k, FACE_H - k]]);
+    }
+}
 
 /* ===================== Pigtail notch (top wall) =====================
    The gap between the board's top edge (Q = QTOP = 53) and the top wall's inner

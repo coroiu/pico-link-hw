@@ -145,6 +145,50 @@ U201 is no longer on the front, so the old "U201 vs diamond" proximity
 note is obsolete. J501's FPC fold (courtyard bottom y=31.53) is not
 modelled in this file. Not rendered (no OpenSCAD).
 
+## Faceted top-left corner (`pilink-4pk`)
+
+The knob-side top corner is "gem-cut" instead of the plain 3mm round the
+other three corners keep. The design came out of several rounds of
+throwaway prototypes and the user approved it (2026-12-08). Rationale and
+every derived number are in the comments in `front_shell.scad` ("Faceted
+top-left corner") and `back_shell.scad` (next to `CORNER_R`).
+
+- **Clip:** a 45° plan-view clip with 2.0mm legs (`common.scad` `FACET_CLIP`)
+  on the vertical corner. It runs the full depth of both shells, so it reads
+  as one straight line from the face to the back. Both shells build their
+  outline from the shared `faceted_outline()`, and the cavity, the seam lip
+  and the back rabbet are offset inward from it. So the skirt stays 2.0mm, the
+  lip 0.85mm, the lip-to-rabbet gap 0.15mm and the back rim 1.0mm along the
+  clip too. (The prototype offset the rabbet from the round outline, which
+  left 0.83mm of rim against the 0.8mm floor.) The board's square corner clears
+  the cavity's corner chamfer by 0.47mm (0.5mm at the round corners).
+- **Bevel (front shell only):** 2.0mm wide at 50° from the face plane (1.29mm
+  in on the face, 1.53mm up the wall). It runs along the whole top and left
+  edges and tapers out over 10mm, ending 6mm before the top-right and
+  bottom-left rounds, so those corners are unchanged.
+- **Corner facet (front shell only):** the plane cutting 9mm / 9mm / 6.5mm
+  along the top edge / left edge / depth. It sits 45.6° from the bed, the
+  most front-facing tilt that still prints face-down without support (a
+  9/9/4mm facet at 32° needed support and was rejected). It meets the clip
+  5.06mm behind the face, well in front of the seam.
+- **Gusset:** without one, the facet would cut 0.71mm into the cavity's
+  corner. The cavity is cut back to 1.6mm behind the facet. That leaves a
+  small upward-facing wedge, 5.3mm deep at the corner and reaching 7.4mm
+  along the top and left walls. Asserts check that the gusset and the facet
+  stay at least 1mm from H4's standoff (nearest at face X 27.75), the panel
+  pocket and its ribbon relief, the SW101 pinhole, the encoder pocket / knob
+  cap (top at Q 37) and the PCB.
+- **Toggle:** `FACETED_CORNER_ENABLED` (Customizer, default `true`) in
+  *each* of `front_shell.scad` and `back_shell.scad`. `false` gives that
+  shell back its plain round, triangle-for-triangle identical to the
+  pre-`pilink-4pk` render. Keep the two toggles the same.
+  `check_fit.py` WARNs if they differ, and it now measures the seam outline
+  step at all four corners on the meshes ("seam outline step").
+
+Not yet verified: a test print, to confirm the 45.6° facet and the 50° bevel
+really print face-down without support on the user's printer, and how the
+corner looks.
+
 ## Display panel mount (`display_mount.scad`, `display_fit_test.scad`, `pilink-crd`)
 
 User findings 2026-12-05, with the real panel working on a current board:

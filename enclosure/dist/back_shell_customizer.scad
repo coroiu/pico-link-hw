@@ -120,6 +120,10 @@ PRINT_MAX_OVERHANG = 45; // [30:5:60]
 // Fill under the bottom wall (pilink-8hx.11): the shell prints upright on its fins, and the bottom wall's underside rises off the bed at LEAN_DEG (30 deg from horizontal), which needs support. The fill is a solid wedge from the bed up to that underside, ending in a chamfer at PRINT_MAX_OVERHANG that meets the rim's bottom edge, so it prints with no support. Off: the plain sloped underside (slicer support needed). With FLOAT_GAP > 0 it reaches down to the bed and closes the float under the body.
 BOTTOM_FILL = true;
 
+/* [Styling] */
+// pilink-4pk: carry the front shell's faceted top-left (knob-side) corner through this shell: a 45-degree plan-view clip (common.scad FACET_CLIP, 2.0mm legs) on that vertical corner instead of the CORNER_R round, so the clip runs straight from the face to the back. false = today's plain round. Keep front_shell.scad's FACETED_CORNER_ENABLED the same, or the outline steps at the seam.
+FACETED_CORNER_ENABLED = true;
+
 /* [Render] */
 // What to render: the assembly view, or the printable back shell (with its fins) alone.
 PART = "back_shell"; // [assembly, back_shell]
@@ -150,8 +154,9 @@ PART = "back_shell"; // [assembly, back_shell]
 // front_shell.scad, back_shell.scad and antenna_mount.scad
 // (button_plunger.scad and knob.scad are board-independent and do not), and read (as plain `NAME = expr;`
 // lines) by enclosure/scripts/check_fit.py and
-// preview/scripts/export_enclosure.py. It contains no geometry, so it is
-// not rendered on its own (check_fit.py skips it).
+// preview/scripts/export_enclosure.py. It instantiates no geometry (it
+// defines one 2D module, faceted_outline(), pilink-4pk), so it is not
+// rendered on its own (check_fit.py skips it).
 //
 // KEEP EVERY ASSIGNMENT HERE ON ONE LINE (`NAME = expr;`, trailing
 // `// comment` allowed): the Python scripts evaluate these with a
@@ -328,6 +333,36 @@ LIP_CLEARANCE = 0.15;    // radial gap lip -> back-shell rabbet (leaves the back
 LIP_H = 2.5;             // lip depth past the seam: covers the 1.6mm PCB edge + 0.9mm lead-in
 LIP_Z_CLEARANCE = 0.2;   // lip tip -> rabbet floor
 
+/* ===================== Faceted top-left corner (pilink-4pk) =====================
+   The knob-side top corner (face X 0, Q FACE_H) is "gem-cut" instead of the
+   plain CORNER_RADIUS / CORNER_R round the other three corners keep. Approved
+   by the user (2026-12-08) after several rounds of throwaway prototypes. Three
+   parts: a plan-view 45-degree clip on the vertical corner, running the FULL
+   depth of the body through both shells (this file: shared, so the two
+   silhouettes clip identically and do not step at the seam); a bevel along the
+   top and left face edges; and a facet across the corner itself (both
+   front_shell.scad only). Each shell has its own FACETED_CORNER_ENABLED toggle
+   (Customizer, default true); false gives that shell today's plain round back.
+   Keep the two the same (check_fit.py WARNs if not). */
+FACET_CLIP = 2.0;        // plan-view 45-degree clip leg on the top-left vertical corner, mm (pilink-4pk)
+
+// Outer silhouette in the face frame (X right, Q up, origin at the face's
+// bottom-left outer corner; the back shell's local X/Y are the same), inset by
+// i: three corners rounded r - i, concentric with the outer rounds, the
+// top-left one clipped at 45 degrees with FACET_CLIP legs, its flat moved i
+// inward (vertices k = FACET_CLIP + i * (sqrt(2) - 1) from the corner along
+// each edge). That is offset(delta = -i) of the i = 0 outline, so every wall,
+// lip and rim derived from it keeps its full thickness along the clip as well.
+module faceted_outline(r, i = 0) {
+    k = FACET_CLIP + i * (sqrt(2) - 1);
+    hull() {
+        translate([r, r]) circle(r = r - i, $fn = 48);
+        translate([FACE_W - r, r]) circle(r = r - i, $fn = 48);
+        translate([FACE_W - r, FACE_H - r]) circle(r = r - i, $fn = 48);
+        polygon([[i, FACE_H - k], [k, FACE_H - i], [k, FACE_H - k]]);
+    }
+}
+
 /* ===================== Pigtail notch (top wall) =====================
    The gap between the board's top edge (Q = QTOP = 53) and the top wall's inner
    surface (Q = FACE_H - WALL = 54) is BOARD_CLEARANCE_Y = 1.0mm, under the
@@ -384,6 +419,32 @@ BACK_RIM_BZ = BACK_SHELL_DEPTH - SEAM_GAP;  // 10.4
 
 CORNER_R = 3.0;  // style choice (AES: "deliberate but not aggressive
                   // corner radii"), not a dimensioned source figure.
+
+// pilink-4pk: faceted top-left corner (local X 0, Y FACE_H: the knob side,
+// seen from the front). The front shell's gem-cut corner (clip + bevel +
+// corner facet, approved 2026-12-08; rationale in front_shell.scad, "Faceted
+// top-left corner") has a 45-degree plan-view clip with FACET_CLIP (2.0) legs
+// on the vertical corner. This shell carries the same clip, from the same
+// common.scad faceted_outline(), to the back face, so it is one straight line
+// front to back with no step at the seam (check_fit.py measures it). The
+// bevel and the corner facet are front-shell only. The seam rabbet's outer
+// edge is inset from the same outline (offset by RABBET_RIM_T), so the rim
+// stays RABBET_RIM_T (1.0) thick along the clip too, and the front lip keeps
+// LIP_CLEARANCE to it: inset from the rounded outline instead, as the
+// throwaway prototype had it, the rim drops to (2 * CORNER_R - FACET_CLIP) /
+// sqrt(2) - (CORNER_R - RABBET_RIM_T) = 0.83 at the clip's middle, 0.03 over
+// the 0.8 floor. Below the rabbet, the clip is FACET_BACK_WALL (1.41) from the
+// cavity's square corner (pilink-cix: 1.59 with the round), asserted >= 1.2
+// next to the rabbet's own checks below.
+
+// Outer silhouette (local X/Y = face X/Q), inset by i: the plain CORNER_R
+// rounded rectangle, or with FACETED_CORNER_ENABLED the clipped one.
+module body_outline(i = 0) {
+    if (FACETED_CORNER_ENABLED)
+        faceted_outline(CORNER_R, i);
+    else
+        translate([i, i]) rounded_rect(FACE_W - 2*i, FACE_H - 2*i, CORNER_R - i);
+}
 
 // =====================================================================
 // PCB mounting bosses (pilink-8hx.7: counterbored screw bosses; the PCB is
@@ -576,10 +637,6 @@ module rounded_rect(w, h, r) {
     }
 }
 
-module rounded_box(w, h, depth, r) {
-    linear_extrude(height = depth) rounded_rect(w, h, r);
-}
-
 // A plain boss cylinder (no hole of its own). The screw holes and
 // counterbores are cut separately, in one difference() at the
 // back_shell_local() level, because they run on through the back wall
@@ -596,7 +653,9 @@ module back_shell_shell() {
     difference() {
         // pilink-8hx.7: up to the rim (BACK_RIM_BZ), SEAM_GAP short of the
         // front shell's rim at the PCB front (BACK_SHELL_DEPTH).
-        rounded_box(FACE_W, FACE_H, BACK_RIM_BZ, CORNER_R);
+        // pilink-4pk: body_outline() = the CORNER_R rounded rectangle, or the
+        // faceted one with the top-left clip.
+        linear_extrude(height = BACK_RIM_BZ) body_outline();
         // Hollow it out: a through-cut from just above the back wall
         // (bz = WALL_T) out past the open front rim, inset by WALL_T on all
         // four sides. pilink-6lz: FACE_W/FACE_H are now BOARD_W/H plus
@@ -661,13 +720,21 @@ module seam_rabbet() {
     translate([0, 0, RABBET_BZ0])
         linear_extrude(height = BACK_SHELL_DEPTH + 1 - RABBET_BZ0)
             difference() {
-                translate([RABBET_RIM_T, RABBET_RIM_T])
-                    rounded_rect(FACE_W - 2*RABBET_RIM_T, FACE_H - 2*RABBET_RIM_T, CORNER_R - RABBET_RIM_T);
+                body_outline(RABBET_RIM_T);   // pilink-4pk: RABBET_RIM_T in from the clip too
                 translate([WALL_T + LIP_CLEARANCE, WALL_T + LIP_CLEARANCE])
                     square([FACE_W - 2*(WALL_T + LIP_CLEARANCE), FACE_H - 2*(WALL_T + LIP_CLEARANCE)]);
             }
 }
 assert(RABBET_RIM_T >= 0.8, "seam lip + clearance leave the back shell's rim too thin");
+// pilink-4pk: with the faceted corner the rim is RABBET_RIM_T along the clip
+// as well (the rabbet is inset from the clipped outline), so the assert above
+// covers it; below the rabbet the clip passes the cavity's square corner at:
+FACET_BACK_WALL = (2 * WALL_T - FACET_CLIP) / sqrt(2);  // 1.41
+assert(!FACETED_CORNER_ENABLED || FACET_BACK_WALL >= 1.2, "faceted corner clip too close to the cavity's square corner");
+echo(FACETED_CORNER_ENABLED
+    ? str("[pilink-4pk] faceted corner: clip ", FACET_CLIP, ", rabbet rim along it ", RABBET_RIM_T,
+          ", wall to the cavity corner ", FACET_BACK_WALL)
+    : "[pilink-4pk] faceted corner OFF: plain CORNER_R round at the top-left");
 assert(RABBET_BZ0 > BACK_WALL_T + REAR_CLEARANCE - 1.5, "seam rabbet reaches too far down the walls");
 
 // pilink-9i4: the J401 boss pad (and its cable-vs-table clamp) is gone; the
