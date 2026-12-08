@@ -974,9 +974,9 @@ The board is generated, not hand-drawn. From `hardware/`, in this order:
 | 1 | `scripts/place.py` | Outline, 4 M2 mounting holes, design-rule minimums, net classes, every footprint position |
 | 1b | `scripts/antenna_reroute.py` | (library) antenna-strip track/via keepout for `route.py`, and `check_strip()` which `zones.py` runs: exits non-zero if any track/via is under the antenna element other than the documented +3V3 B.Cu run (`pilink-kiw`; it replaced the old position-matching GPIO25/HCI_TXD reroute that silently no-oped after a re-route) |
 | 1c | `scripts/sw_keepout.py` | (library, not run directly) Alps SKRTLAE010 no-copper rule areas; called by `route.py` and `zones.py` |
-| 1d | `scripts/preroute.py` | Locked hand pre-route of USB D+/D- (J401 -> U401 ESD -> R106/R107 27R -> U101, since the 2026-11-17 audit fixes), the crystal, the backlight feedback pair, the SW101/SW102 BOOTSEL/RESET + GND escapes (`pilink-a8i`: the SKRTLAE010 keepout boxes those pads in, so Freerouting leaves them unconnected), the QSPI/VREG cluster (`pilink-2wq`), U201's decoupling/EN links and the 0.8mm +3V3 trunk U1 -> U201 (`pilink-fvz`/`yt5`), the VREG block to RP2350 DS 6.3.8.1 (`pilink-2x7`) and, last, a GND via beside every SMD GND pad (`gnd_fanout.py`, `pilink-r1h`). Run after `place.py`, before `route.py`; idempotent, also on a routed board: it removes and re-adds only its own *locked* items on its nets, never the router's unlocked copper |
+| 1d | `scripts/preroute.py` | Locked hand pre-route of USB D+/D- (J401 -> U401 ESD -> R106/R107 27R -> U101, since the 2026-11-17 audit fixes), the crystal, the backlight feedback pair, the SW101/SW102 BOOTSEL/RESET + GND escapes (`pilink-a8i`: the SKRTLAE010 keepout boxes those pads in, so Freerouting leaves them unconnected), the QSPI/VREG cluster (`pilink-2wq`), U201's decoupling/EN links and the 0.8mm +3V3 trunk U1 -> U201 (`pilink-fvz`/`yt5`), the 0.8mm +5V F401 -> U1 run round the bottom of J501 (`pilink-jro`), the VREG block to RP2350 DS 6.3.8.1 (`pilink-2x7`) and, last, a GND via beside every SMD GND pad (`gnd_fanout.py`, `pilink-r1h`). Run after `place.py`, before `route.py`; idempotent, also on a routed board: it removes and re-adds only its own *locked* items on its nets, never the router's unlocked copper |
 | 2 | `scripts/route.py` | Freerouting autoroute of every net except GND and the pre-routed ones (Specctra DSN/SES round-trip); exports the SW101/102 no-copper areas, the antenna strip (board x 54..106, y 0..3), the locked GND copper and the B.Cu plane areas (`plane_keepout.py`) as keepouts. Runs several net-order seeds at once (`--jobs`) and keeps the first routing with no unconnected signal and no GND island a trial pour cannot join; prints the seed (`--seed N --tries 1` reproduces it) |
-| 3 | `scripts/widen.py` | Widens +3V3/VBUS_RAW (0.8 -> 0.6 -> 0.4 -> 0.3mm tiers) and +1V1/VREG_LX (0.4 -> 0.3mm) wherever DRC allows (`+5V` is routed at 0.8mm by its own `Supply` net class) |
+| 3 | `scripts/widen.py` | Widens +3V3/VBUS_RAW (0.8 -> 0.6 -> 0.4 -> 0.3mm tiers) and +1V1/VREG_LX (0.4 -> 0.3mm) wherever DRC allows (`+5V` is pre-routed at 0.8mm since `pilink-jro`); then a trial pour, and any GND island next to widened segments gets them set back to their routed width (`pilink-jro`) |
 | 4 | `scripts/zones.py` | GND pours on both layers, +3V3 heat spreader and stitching vias at U1 (grid points nudged to stay legal), USB stub cleanup; splits locked segments at router T-joins and prunes redundant locked tails; GND via beside C502 and GND stitching vias in every non-main GND polygon, along the fast nets and on a 4mm grid; joins any GND island left to the main ground with a track (`gnd_repair.py`); then a per-polygon GND report and the ground-plane gate (exits non-zero if any GND copper is not one connected ground, a GND fragment has no via, or a capacitor GND pad has no via within 1mm) (`pilink-r1h`), and the GND path gate (`gnd_paths.py`: exits non-zero if the regulator's ground or a gated U101 decoupler reaches the exposed pad only by a copper path over its limit, `pilink-93a`/`pilink-xy5`) |
 | check | `scripts/gnd_paths.py` | Prints the copper path length (and layer changes) from each U101 decoupler / VREG GND pad to the exposed pad and the gate result; also run by `zones.py` and `route.py` |
 | check | `scripts/drc_summary.py -v` | `kicad-cli pcb drc` with schematic parity, summarised |
@@ -1032,6 +1032,7 @@ not re-derived here.
 | Rule (ADR / proposal 6c) | Applied as |
 |---|---|
 | Outline 122.5 x 50mm, parallel to the face (`pilink-4qc`: widened from 118) | `BOARD_W, BOARD_H = 122.5, 50.0` |
+| **`pilink-jro` (2026-12-08, user decision) -- supersedes the J501, J401 / USB group, boost cluster and panel coordinates in every row below.** J501 lands where the flipped panel's ribbon reaches (no FPC extension) | See "J501 into the panel tail band, J401 moved (`pilink-jro`)" below. Panel (`PANEL`) **x:[29.38, 88.38] y:[4.85, 46.85]**, the flipped panel as `enclosure/common.scad` mounts it. **J501 (56.40, 33.10) rot 270**, F.Cu (rotation and pad-to-net order unchanged). **J401 (71.25, 37.00) rot 0**, B.Cu, with U401 (71.25, 32.2), C401 (71.05, 28.9), F401 (65.0, 37.0), D401 (64.06, 40.6) moved with it (+10.0 in x). Boost cluster turned 180 degrees and moved beside J501's top pins: C501 (75.0, 24.35), L501 (76.5, 20.35), D501 (70.0, 23.35), U501 (70.0, 20.35), C502 (65.0, 23.35), R501 (70.0, 17.35). R401-R404 did not move |
 | **`pilink-4qc` (2026-11-16, user decision) -- supersedes every pre-4qc x/y coordinate for the items below in the rows that follow (those rows are kept as history).** Visible ACTIVE AREA, knob and diamond centred on the face | Board widened 118 -> **122.5**, board centre x = **61.25**. Panel outline (59x42) placed so the active area (insets L 2.65 / R 7.39 / T,B 2.64 -> centre 27.13 from the panel's left edge, 21 from its top) is centred at **(61.25, 25)**: panel **x:[34.12, 93.12] y:[4, 46]** (was x:[28,87] y:[5,47]). Knob shaft **(14.25, 25)** (anchor SW303 **(6.75, 22.5)**), diamond centre **(108.25, 25)**: both exactly 47.0 from the active-area centre. Diamond keeps the 8mm pitch: Y (108.25,17), X (100.25,25), B (116.25,25), A (108.25,33). X-flange vs front-shell ledge: ledge outer edge = panel right + 2.0 = 95.12, X flange (R4.5) left edge 95.75 -> **0.63mm nominal, 0.43mm worst case** after the 0.2mm radial bore play (requirement >=0.5 nominal / >=0.3 worst). Width chosen so SW306 and the knob courtyard keep >=1.0mm to the board edge. J501 moved with the panel (+6.12, -1): anchor **(65.52, 18)** rot 270, insertion face still 24mm in from the panel's right edge, centre still 7.0mm above the panel's centreline. J401 re-centred in x: **(61.25, 37)**, B.Cu. Mounting holes **(10,44), (116.5,6), (116.5,44), (29,2.5)**: the panel top is now y=4, so H4's 4.0mm head at (59,2.5) (reaching y=4.5) would overlap the 3.3mm panel stack and there is no room to go higher, so H4 moved left of the panel (head reaches x=31, 3.1mm clear of x=34.12). Backlight boost cluster (C501/L501/D501/U501/C502/R501) moved with J501 (+6.12, -1) and F401/R401-404 +6.12 in x (keeps the `backlight_sw_vs_fb` FB geometry; `preroute.py` hand-routes `Net-(J501-LED_K)` and `Net-(D501-K)` because Freerouting alone failed that rule). U201 + its B.Cu passives, R305-308, SW101/102 and the RP2350B cluster did not move; parts newly under the panel (x 87-93: C201/C202/R201/C203 on B.Cu, R305-308 0402) are low |
 | Knob (SW303) centred near the board's true vertical middle (`pilink-2yw`, 2026-11-16 -- supersedes the original "lower third, ~19mm up the face" rule below, which was only a consequence of sharing a column with U201, not a deliberate target) | Shaft/knob centre at **(16, 25)** -- exactly board-vertical-centre (50/2), no compromise needed once U201 left this column. Footprint anchor is pad A, not the shaft (local offset (7.5, 2.5) from anchor), so the placed anchor is **(8.5, 22.5)**. Re the README's own board-to-face mapping caveat below, with the two conventions kept straight (a code-review correction to this cell, `pilink-2yw`, 2026-11-16 -- the arithmetic below previously had them swapped): under the README's stated (unverified) **bottom-aligned** default (board's bottom edge flush with the face's bottom edge), the face's own vertical centre (28mm up the ~56mm face) falls at **board y=22**, so this placement (board y=25) sits **3mm below** the face's centre under that convention -- not exactly centred on it. If instead the face is **centred on the board** (6mm of slack split evenly top/bottom), the face's visual centre reads as **board y=25**, exactly matching this placement -- "exactly centred" is only true under that second convention. Which of the two is real is still open, per the caveat below, for `pilink-8hx.1`/`.2` to confirm against the actual boss geometry. Either reading is a real improvement over the old placement (board y=31), which was **9mm** below face-centre under the bottom-aligned convention or **6mm** under the centred one -- there was never a single "~12mm-ish" figure. **Unchanged by `pilink-hdl`** (2026-11-16): the knob was already exactly on y=25; this bead's job was getting the diamond (below) onto y=25 too, at the same time, without re-opening the knob's own placement |
 | ~~Knob centre in the lower third of the left zone, ~19mm up the face~~ (superseded above) | ~~Shaft/knob centre at (16, 31), anchor (8.5, 28.5)~~ -- was only this low because U201 shared the column (see below); not a target worth preserving |
@@ -2107,3 +2108,117 @@ toward the top of the board, on the pad that joins the trace to C104's
 left pad and the DVDD run, not the one joining U101 pin 63); a KiCad GUI
 look at the VREG block; a glance at Figure 26 if in doubt about the
 orientation; the bring-up scope check of the 1.1V rail.
+
+### J501 into the panel tail band, J401 moved (`pilink-jro`)
+
+Since `pilink-crd` (PR #118) the enclosure mounts the display flipped, ribbon
+on the knob side. The `pilink-ebd` audit found J501's rotation and pad-to-net
+order already right for that (cable entry toward the knob-side ribbon, LED_A
+/ panel pin 1 at the top end of the row), but its position was still the one
+laid out for the un-flipped panel: the pad row 15.1mm above the ribbon's tail
+band and the entry face 33.1mm in from the ribbon edge, which is why the
+bench needed an FPC extension. User decision (2026-12-08): fix it on the
+board, moving J401 out of the way. **`pilink-xaq`'s "rotate J501 180 deg"
+note is not applied**: it predates the flip and would reverse the pin order
+again. Coordinates are board-local mm (x right, y down the face).
+
+| Part | Before | Now |
+|---|---|---|
+| Panel (`place.py` `PANEL`, User.Comments outline) | x 34.12..93.12, y 4..46 (un-flipped) | **x 29.38..88.38, y 4.85..46.85** = `enclosure/common.scad` `PANEL_BOARD_*` |
+| J501 (F.Cu, rot 270) | (65.52, 18.00) | **(56.40, 33.10)**: pad row y 23.35..42.85, centred on the tail band (y 22.85..43.35, centre 33.10); entry face x 53.38, **24.0mm** in from the ribbon edge (x 29.38), the J-fold rule from proposal 6c / `pilink-0o2` (33.05mm free FPC less ~5.5mm in the fold, +/-2mm) |
+| J401 (B.Cu, rot 0) | (61.25, 37.00) | **(71.25, 37.00)**: only x changes, so the plug stays Q = 16 up the back (`pilink-hdl`/`pilink-ipr` cable-to-table figure); face coordinates (63.75, 16) -> **(73.75, 16)** |
+| U401 / C401 / F401 / D401 | with J401 | moved with it as a rigid group (+10.0 in x): (71.25, 32.2) / (71.05, 28.9) / (65.0, 37.0) / (64.06, 40.6), so `preroute.py`'s USB/VBUS geometry is unchanged |
+| Boost cluster | C501 (76.12, 36) etc., low on the board | turned 180 degrees as a group and moved beside J501's top pins into J501's old strip: C501 (75.0, 24.35), L501 (76.5, 20.35), D501 (70.0, 23.35), U501 (70.0, 20.35), C502 (65.0, 23.35), R501 (70.0, 17.35). Turned so the feedback side (R501, U501 FB, C502, D501 K) faces J501 and the switching node faces away, as before |
+| R401-R404 | (90.12/94.12, 30/32) | unchanged |
+
+Why J401 goes there: J501's new courtyard (x 53.06..60.04, y 20.55..45.66)
+covers J401's old spot, and J401's through-hole contacts would land under
+J501's pad row. Moving J401 up or down the board changes the cable height
+the stance was just tuned for (`pilink-ipr`), and lower is worse for the
+cable-vs-table problem; east along the same y keeps it. dx = 10 leaves a
+~1.8mm channel between J501's GND fan-out via column (x 60.78) and D401 for
+J501's signal escapes; the old boost cluster spot had to be vacated for it.
+The opening stays well inside the rear fins (board x ~31 / ~91). **The
+enclosure has not been changed**: `back_shell.scad` still puts the USB-C
+opening at board x 61.25 (`J401_FACE`), so the full fit check fails its
+J401 checks until the enclosure follow-up (`pilink-u01`) lands.
+
+Script changes:
+
+- `place.py`: `PANEL` from `common.scad`; J501's anchor derived from the
+  panel (`PANEL_TAIL_CY`, `J501_INSET`); the USB group from `J401_X/Y`; the
+  boost cluster from `BOOST_X/Y` + `BOOST_DXY` (old offsets, turned).
+- `preroute.py`: LED_K / LED_A re-laid for the new cluster (LED_K wraps over
+  pin 40 as before, then 45 degrees up into R501.2 from the west; LED_A
+  straight across into C502.2, under C502's GND pad into D501.1; the
+  U501.5 -> D501.1 link turned with the cluster). The +3V3 boost branch is
+  now 0.8mm straight down from the trunk into L501.2, then 0.6mm round
+  C501's GND pad into C501.2. **New: +5V F401 -> U1 is locked** (0.8mm,
+  F.Cu): with J501 between F401 and U1 the router put +5V under J501 on
+  B.Cu, in the lane the button and display GPIOs need. It runs past D401's
+  east side, along the bottom strip at y 48.9 (under J501, close enough to
+  the edge that no GND sliver forms) and then the old route from (31, 39.7)
+  to U1, C1 and TP1.
+- `widen.py`: after widening, a trial pour as `zones.py` does it; any GND
+  island next to widened segments gets those segments put back to their
+  routed width. Here C120's GND pocket was closed by its +3V3 stub at
+  0.8mm (route.py's GND check runs on the narrow tracks); 12 segments near
+  it were set back and `zones.py` then joined the pocket with a via.
+- `check_fit.py --orientation-only`: the `pilink-jro` KNOWN entry is gone
+  (all three J501 checks pass); new checks that the board's panel outline
+  matches `common.scad` and that J501's entry face is 24 +/- 2mm from the
+  ribbon edge (was an INFO line).
+
+**Measured, master (2d8ad85) -> this PR** (`net_resistance.py`: tracks and
+vias only, pours ignored; lengths from the copper):
+
+| | master | now |
+|---|---|---|
+| LED_K (J501.39 -> R501/U501) / LED_A (J501.40 -> C502/D501/U501) track | 48.6 / 45.9 mm | **18.2 / 15.0 mm** |
+| USB D+ / D- (J401 -> R107/R106), B.Cu | 27.42 / 23.85 mm | 37.42 / 33.85 mm (+10mm each, skew unchanged); MCU side 2.47 / 4.19 mm, unchanged |
+| +5V F401.1 -> U1.3 | 37.1 mOhm | 53.2 mOhm (97mm of 0.8mm track; ~10mV more drop at the 0.65A peak) |
+| +3V3 U1 -> U501.6 (boost) | 83.3 mOhm | 65.7 mOhm |
+| +3V3 U1 -> U101.64 | 89.8 mOhm | 115.1 mOhm (router path; 68 power segments still at 0.2mm after widen, master 56) |
+| +3V3 U1 -> U201.2, VBUS_RAW J401.B9/A9 -> F401 | 62.3, 4.9/23.6 mOhm | same |
+| GND paths to the EP, gated pads (`gnd_paths.py`) | as in the tables above | identical, gate passes |
+| C114.2 GND path to the EP (not gated) | 22.5 mm, 3 vias | **43.3 mm, 3 vias** (the PSRAM/QSPI pocket's ground goes the long way round in this routing) |
+| Track segments / vias / GND vias | 960 / 469 / 345 | 905 / 457 / 342 |
+| B.Cu signal track | 1427 mm | 1358 mm |
+| GND_F polygons / largest; GND_B | 18 / 3360; 15 / 3691 mm^2 | 18 / 2978; 11 / 4294 mm^2 |
+
+**Verification, committed run.** place -> preroute -> route -> widen ->
+zones. **55 Freerouting attempts**: 29 with a first version of the scripts
+(no +5V pre-route; none clean), 26 with the final ones. Failures were the
+usual ESP32 UART nets, the button GPIOs 24-27, PSRAM_CS's R105 link, GND
+pockets at U103/C114/C121/C120, no session file and overrun. The committed
+routing is seed 125 (`--seed 100` run), accepted by `route.py` with every
+gate passing; no hand finishing. The session is `routing/accepted.ses`.
+
+- `kicad-cli pcb drc --severity-all --schematic-parity --refill-zones`:
+  **74 violations, 0 errors, 0 unconnected, 0 parity**, all silkscreen
+  warnings (38 `silk_over_copper`, 34 `silk_overlap`, 2
+  `silk_edge_clearance`; master 40/35/2). `backlight_sw_vs_fb`, the J401
+  rules and `vreg_lx_neck` pass.
+- `kicad-cli sch erc --severity-all`: **0 errors, 24 warnings**, the same
+  `isolated_pin_label` spare GPIOs (no schematic change).
+- `netlist_check.py`: **359 pins, 0 mismatches, 0 polarity failures**.
+- `check_fit.sh --orientation-only`: **14 OK, 0 FAIL, 0 WARN, 1 INFO, 2
+  KNOWN** (SW101/SW102, `pilink-95d`).
+- `zones.py` ground-plane gate and `gnd_paths.py` gate pass; the antenna
+  strip check passes.
+- Full `check_fit.sh` (enclosure unchanged): **137 OK, 2 FAIL, 0 WARN, 10
+  INFO, 2 KNOWN**. The 2 FAILs are the expected ones, `J401 vs back shell`
+  and `J401 body vs back shell (cutout/boss)` (18.2 mm^3, 1.8mm deep: the
+  shell now sits beside the opening's shroud, which is still at board x
+  61.25); fixed by `pilink-u01`. Nothing else (J501, the boost cluster)
+  touches either shell.
+
+Still needs a human:
+
+- A paper or real-panel fit before ordering: the 24mm inset comes from the
+  datasheet FPC length less an estimated fold, not a measured tail.
+- A KiCad GUI look at J501's new surroundings: several router tracks run
+  under the connector body between its MP tabs and its pad row; the boost
+  cluster and the LED_K/LED_A runs; the +5V run along the bottom edge.
+- The enclosure follow-up `pilink-u01` (USB-C opening, shroud, ribbon
+  path) before the full `check_fit.sh` is meaningful again.
