@@ -7,7 +7,14 @@ Exports a fresh netlist from the root schematic with kicad-cli and compares
 every (ref, pin) -> net against the pads in pico-link-hw.kicad_pcb. Also
 lists nets that reach only one pad (legal for ERC, but each one is either a
 deliberately spare pin or a connection somebody forgot).
-Exits non-zero on any pin mismatch.
+
+Polarity (pilink-ebd): a pin-for-pin match says nothing about whether a
+polarised part's symbol pins land on the right footprint pads -- a symbol
+with A and K swapped is still self-consistent. So every diode/LED (footprint
+library Diode_* / LED_*, where KiCad puts the cathode on pad 1) must have
+the symbol's K pin on pad 1, and the parts in POLARITY must have their
+marked pad on the named net.
+Exits non-zero on any pin mismatch or polarity failure.
 """
 import collections
 import os
@@ -23,24 +30,61 @@ HW = os.path.normpath(os.path.join(HERE, ".."))
 BOARD = os.path.join(HW, "pico-link-hw.kicad_pcb")
 SCH = os.path.join(HW, "pico-link-hw.kicad_sch")
 
+# Footprint libraries whose pad 1 is the cathode (KiCad library convention
+# for D_* and LED_* footprints, marked by the silkscreen bar/notch).
+CATHODE_PAD1_LIBS = re.compile(r"^(Diode_|LED_)")
+# Polarised parts that are not diodes: (ref, marked pad) -> net that pad must
+# be on, and where the rule comes from.
+POLARITY = {
+    # Abracon AOTA-B201610 polarity dot = footprint pad 2; it goes on VOUT
+    # (+1V1) per RP2350 datasheet Figure 26 (hardware/BOM.md flag 2).
+    ("L101", "2"): ("+1V1", "L101 polarity dot on +1V1 (RP2350 DS Fig. 26, BOM.md flag 2)"),
+}
+
 
 def schematic_nets():
+    """(ref, pin) -> net, (ref, pin) -> symbol pin name, ref -> footprint."""
     with tempfile.TemporaryDirectory() as tmp:
         out = os.path.join(tmp, "netlist.net")
         subprocess.run(["kicad-cli", "sch", "export", "netlist", "-o", out, SCH],
                        check=True, stdout=subprocess.DEVNULL)
         text = open(out).read()
-    pins = {}
+    pins, funcs = {}, {}
     nets = text[text.index("(nets"):]
     for block in re.split(r"\(net\s+\(code", nets)[1:]:
         name = re.search(r'\(name "([^"]*)"\)', block).group(1)
-        for n in re.finditer(r'\(node\s+\(ref "([^"]+)"\)\s+\(pin "([^"]+)"\)', block):
+        for n in re.finditer(r'\(node\s+\(ref "([^"]+)"\)\s+\(pin "([^"]+)"\)'
+                             r'(?:\s+\(pinfunction "([^"]*)"\))?', block):
             pins[(n.group(1), n.group(2))] = name
-    return pins
+            if n.group(3) is not None:
+                funcs[(n.group(1), n.group(2))] = n.group(3)
+    fps = dict(re.findall(r'\(comp\s+\(ref "([^"]+)"\)\s+\(value "[^"]*"\)\s+\(footprint "([^"]*)"\)',
+                          text[:text.index("(nets")]))
+    return pins, funcs, fps
+
+
+def polarity_check(funcs, fps, brd):
+    """Count polarity failures (see the module docstring); prints each part."""
+    bad = 0
+    for ref, fp in sorted(fps.items()):
+        if not CATHODE_PAD1_LIBS.match(fp):
+            continue
+        # kicad-cli suffixes pin names with the pin number ("K_1")
+        name = re.sub(r"_\d+$", "", funcs.get((ref, "1"), "?"))
+        ok = name == "K"
+        print(f"POLARITY {'OK  ' if ok else 'FAIL'} {ref} ({fp}): pad 1 (cathode) is symbol pin {name!r}"
+              f" on {sorted(brd.get((ref, '1'), {'?'}))}")
+        bad += not ok
+    for (ref, pad), (net, why) in sorted(POLARITY.items()):
+        got = brd.get((ref, pad), set())
+        ok = got == {net}
+        print(f"POLARITY {'OK  ' if ok else 'FAIL'} {why}: {ref}.{pad} on {sorted(got) or 'no such pad'}")
+        bad += not ok
+    return bad
 
 
 def main():
-    sch = schematic_nets()
+    sch, funcs, fps = schematic_nets()
     board = pcbnew.LoadBoard(BOARD)
     brd = {}
     for fp in board.GetFootprints():
@@ -62,6 +106,9 @@ def main():
             print(f"EXTRA NET    {key[0]}.{key[1]}: board {sorted(nets)} not in schematic")
             bad += 1
     print(f"{len(sch)} schematic pins compared, {bad} mismatches")
+    pol = polarity_check(funcs, fps, brd)
+    print(f"{pol} polarity failures")
+    bad += pol
 
     by_net = collections.defaultdict(set)
     for (ref, pin), net in sch.items():

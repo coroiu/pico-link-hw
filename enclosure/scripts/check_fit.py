@@ -37,8 +37,11 @@ import shutil
 import subprocess
 import sys
 
-import numpy as np
-import trimesh
+try:
+    import numpy as np
+    import trimesh
+except ImportError:  # --orientation-only needs only pcbnew
+    np = trimesh = None
 
 # ---------------------------------------------------------------- scad utils
 
@@ -489,6 +492,220 @@ def build_envelope(pcb_path, ev):
     parts["RIBBON"] = (trimesh.boolean.union([fold, behind], engine="manifold"), "F",
                        "display ribbon folded behind the panel (photo estimate, 0.6 thick, band Q %.1f..%.1f)" % (rq0, rq1))
     return parts, meta, unknown
+
+
+# ------------------------------------------- orientation / access direction
+# pilink-ebd: SW101/SW102 shipped with their actuators facing into the board
+# (pilink-95d) and J501 was laid out for a panel orientation it does not mate
+# with (pilink-xaq, pilink-jro). Nothing checked which WAY a part faces. These
+# checks read the direction each direction-sensitive part really faces off its
+# pads on the board, not off rotation numbers, so a footprint swap, flip or
+# rotation is followed. They compare it with what the enclosure expects.
+# A check named in ORIENT_KNOWN that fails is reported KNOWN, tracked by that
+# bead and not counted as a FAIL. A listed check that passes is a WARN, so the
+# entry gets removed with the fix. Diode/LED/inductor polarity (pad 1 = K, the
+# L101 dot) is a PCB-only rule: hardware/scripts/netlist_check.py.
+ORIENT_KNOWN = {
+    "SW101 actuator faces its top-wall pinhole": "pilink-95d",
+    "SW102 actuator faces its top-wall pinhole": "pilink-95d",
+    "J501 pad row inside the panel tail band": "pilink-jro",
+}
+# CFAF240320A0 tail as mounted (display_mount.scad ribbon-relief comment; photo
+# of the real panel, 2026-12-05, +/-0.5): 20.5mm wide, 3.5..24mm from the
+# panel's bottom edge with the ribbon on the knob side. Turned 180 degrees
+# (ribbon on the button side), that is 3.5..24mm from the top edge.
+PANEL_TAIL_FROM_EDGE = (3.5, 24.0)
+PANEL_TAIL_TOL = 0.5      # photo reading
+# Panel pin 1 position (CFAF240320A0 datasheet p.5, as checked in pilink-xaq):
+# the numbered view is the REAR view, tail down, pin 40 left and pin 1 right.
+# From the front with the tail leaving the left (knob) edge, pin 1 is at the
+# top; leaving the right edge, it is at the bottom. A J-fold behind the panel
+# folds about a vertical line, so the top-to-bottom order is the same at J501.
+# ESP32-WROOM-32E/32UE datasheet v2.1, Fig. 11 (pilink-bl2, antenna_mount.scad):
+# U.FL centre 3.27mm in from the module's long edge on the pin 25-38 side and
+# 3.07mm in from the antenna-end edge.
+UFL_FROM_PIN38_EDGE, UFL_FROM_ANTENNA_EDGE = 3.27, 3.07
+UFL_TOL = 0.3
+
+
+def orientation_checks(rec, failed, pcb_path, fv, bv):
+    """Expected vs actual facing direction of every direction-sensitive part
+    (pilink-ebd). Board-local frame: x right, y DOWN the face, seen from the
+    front (F.Cu)."""
+    import pcbnew
+    b = pcbnew.LoadBoard(pcb_path)
+    pts = []
+    for d in b.GetDrawings():
+        if d.GetLayer() == pcbnew.Edge_Cuts:
+            pts += [(d.GetStart().x / 1e6, d.GetStart().y / 1e6), (d.GetEnd().x / 1e6, d.GetEnd().y / 1e6)]
+    ox, oy = min(p[0] for p in pts), min(p[1] for p in pts)
+
+    def loc(v):
+        return v.x / 1e6 - ox, v.y / 1e6 - oy
+
+    def centroid(f, pred):
+        c = [loc(p.GetPosition()) for p in f.Pads() if pred(p.GetNumber())]
+        return (sum(x for x, _ in c) / len(c), sum(y for _, y in c) / len(c)) if c else None
+
+    def fab_box(f):
+        """Fab-layer outline of the body (shapes only, stroke width removed)."""
+        lid = pcbnew.B_Fab if f.IsFlipped() else pcbnew.F_Fab
+        x0 = y0 = 1e9
+        x1 = y1 = -1e9
+        for g in f.GraphicalItems():
+            if g.GetLayer() != lid or not isinstance(g, pcbnew.PCB_SHAPE):
+                continue
+            r, w = g.GetBoundingBox(), g.GetWidth() / 2e6
+            x0, x1 = min(x0, r.GetX() / 1e6 - ox + w), max(x1, r.GetRight() / 1e6 - ox - w)
+            y0, y1 = min(y0, r.GetY() / 1e6 - oy + w), max(y1, r.GetBottom() / 1e6 - oy - w)
+        return x0, x1, y0, y1
+
+    def unit(a, c):
+        dx, dy = c[0] - a[0], c[1] - a[1]
+        n = math.hypot(dx, dy)
+        return dx / n, dy / n
+
+    def word(d):
+        names = {(0, -1): "-y (up, toward the top edge)", (0, 1): "+y (down, toward the bottom edge)",
+                 (-1, 0): "-x (left, toward the knob)", (1, 0): "+x (right, toward the buttons)"}
+        k = min(names, key=lambda a: (a[0] - d[0]) ** 2 + (a[1] - d[1]) ** 2)
+        return "%s [%+.2f, %+.2f]" % (names[k], d[0], d[1])
+
+    def verdict(name, ok, detail):
+        known = ORIENT_KNOWN.get(name)
+        if ok:
+            rec(name, "WARN" if known else "OK", detail + (
+                "; passes but is still listed as known (%s): remove it from ORIENT_KNOWN" % known if known else ""))
+        elif known:
+            rec(name, "KNOWN", detail + " -- tracked by " + known)
+        else:
+            rec(name, "FAIL", detail)
+            failed.append(name)
+
+    fps = {f.GetReference(): f for f in b.GetFootprints()}
+
+    def get(ref, fp_pat, what):
+        f = fps.get(ref)
+        if f is None or not re.search(fp_pat, f.GetFPIDAsString()):
+            verdict("%s footprint has a direction rule" % ref, False,
+                    "%s is %s, not %s: add its %s rule to orientation_checks()" % (
+                        ref, f.GetFPIDAsString() if f else "missing", fp_pat, what))
+            return None
+        return f
+
+    # --- side-actuated SW101/SW102: the stem must point at the top-wall
+    # pinhole (front_shell.scad pinhole_cutouts(), at board x SW10x_BOARD[0]).
+    # Alps SKRTLAE010 footprint: signal pads "1" on the terminal side, "MP"
+    # tabs on the stem side; the Fab outline must reach further on the tab
+    # side (the stem), which is checked too. The real boards agree (pilink-95d).
+    for ref, key in (("SW101", "SW101_BOARD"), ("SW102", "SW102_BOARD")):
+        f = get(ref, "SKRTLAE010", "actuator-direction")
+        if f is None:
+            continue
+        term, tabs = centroid(f, lambda n: n == "1"), centroid(f, lambda n: n == "MP")
+        d = unit(term, tabs)
+        x0, x1, y0, y1 = fab_box(f)
+        corners = [(x, y) for x in (x0, x1) for y in (y0, y1)]
+        mid = ((term[0] + tabs[0]) / 2, (term[1] + tabs[1]) / 2)
+        reach = [((x - mid[0]) * d[0] + (y - mid[1]) * d[1]) for x, y in corners]
+        if max(reach) <= -min(reach):
+            verdict("%s footprint has a direction rule" % ref, False,
+                    "Fab outline does not reach further on the MP-tab side: the stem-side rule no longer fits this footprint")
+            continue
+        tip_y = mid[1] + max(reach) * d[1] if abs(d[1]) > 0.9 else None
+        stem_x, hole_x = (x0 + x1) / 2, fv[key][0]
+        ok = d[1] < -0.9 and abs(stem_x - hole_x) <= 0.5
+        verdict("%s actuator faces its top-wall pinhole" % ref, ok,
+                "stem points %s%s; pinhole x %.2f vs stem x %.2f" % (
+                    word(d), "" if tip_y is None else ", tip at board y %.2f" % tip_y, hole_x, stem_x))
+
+    # --- parts that act or mate along the board normal: which side they are on
+    # decides whether they face the face plate or the back shell.
+    normal = [("SW303", "EC11E.*Vertical", "F", "encoder shaft through the face bore"),
+              ("J401", "TYPE-C-31-D", "B", "vertical receptacle opens through the back shell"),
+              ("U201", "ESP32-WROOM-32UE", "B", "module top (U.FL) faces the back shell relief pocket")]
+    normal += [(r, "PTS645", "F", "top-actuated plunger under its face button") for r in ("SW305", "SW306", "SW307", "SW308")]
+    for ref, pat, side, why in normal:
+        f = get(ref, pat, "mating/actuation side")
+        if f is None:
+            continue
+        got = "B" if f.IsFlipped() else "F"
+        verdict("%s on %s.Cu" % (ref, side), got == side, "on %s.Cu: %s" % (got, why))
+
+    # --- U201: antenna end toward the top wall (antenna mount, pigtail notch),
+    # and the U.FL where back_shell.scad / antenna_mount.scad assume it.
+    f = get("U201", "ESP32-WROOM-32UE", "antenna-end")
+    if f is not None:
+        far = centroid(f, lambda n: n.isdigit() and 15 <= int(n) <= 24)
+        d = unit(far, centroid(f, lambda n: n in ("1", "38")))
+        verdict("U201 antenna end toward the top wall", d[1] < -0.9, "antenna end points %s" % word(d))
+        x0, x1, y0, y1 = fab_box(f)
+        p38 = centroid(f, lambda n: n == "38")
+        if abs(d[1]) >= abs(d[0]):
+            uy = y0 + UFL_FROM_ANTENNA_EDGE if d[1] < 0 else y1 - UFL_FROM_ANTENNA_EDGE
+            ux = x0 + UFL_FROM_PIN38_EDGE if p38[0] < (x0 + x1) / 2 else x1 - UFL_FROM_PIN38_EDGE
+        else:
+            ux = x0 + UFL_FROM_ANTENNA_EDGE if d[0] < 0 else x1 - UFL_FROM_ANTENNA_EDGE
+            uy = y0 + UFL_FROM_PIN38_EDGE if p38[1] < (y0 + y1) / 2 else y1 - UFL_FROM_PIN38_EDGE
+        ax, ay = bv["U201_UFL_BOARD_ASSUMED"]
+        verdict("U201 U.FL where the shells assume it", math.hypot(ux - ax, uy - ay) <= UFL_TOL,
+                "from the pads + datasheet Fig. 11: (%.2f, %.2f); back_shell U201_UFL_BOARD_ASSUMED (%.2f, %.2f)" % (
+                    ux, uy, ax, ay))
+
+    # --- J501 vs the panel's ribbon. Which edge the ribbon leaves from is read
+    # off the enclosure: the panel sits off the window centre toward its wide
+    # ribbon border (common.scad AA_INSET_RIBBON).
+    f = get("J501", "FC-05B40P21H20", "cable-entry")
+    if f is not None:
+        px0, px1, py0, py1 = fv["PANEL_BOARD_X0"], fv["PANEL_BOARD_X1"], fv["PANEL_BOARD_Y0"], fv["PANEL_BOARD_Y1"]
+        win_cx = fv["FACE_W"] / 2 - fv["MARGIN_X"]
+        rs = -1 if (px0 + px1) / 2 < win_cx else 1
+        side = "knob (-x)" if rs < 0 else "button (+x)"
+        # FC-05B40P21H20 is a back-flip part: the cable enters on the side
+        # opposite its contact leads (BXCONN drawing BX-CN-001-A, pilink-xaq).
+        contacts = [(loc(p.GetPosition()), p) for p in f.Pads() if p.GetNumber().isdigit()]
+        sig = centroid(f, lambda n: n.isdigit())
+        x0, x1, y0, y1 = fab_box(f)
+        entry = unit(sig, ((x0 + x1) / 2, (y0 + y1) / 2))
+        verdict("J501 cable entry faces the panel ribbon edge", entry[0] * rs > 0.9,
+                "ribbon on the %s side (panel centre x %.2f, window %.2f); cable enters from %s" % (
+                    side, (px0 + px1) / 2, win_cx, word(entry)))
+        # Panel pin 1 is LED_A, the backlight anode rail = D501's cathode net.
+        knet = [p.GetNetname() for p in fps["D501"].Pads() if p.GetNumber() == "1"][0]
+        p1 = [xy for xy, p in contacts if p.GetNetname() == knet]
+        ys = [xy[1] for xy, _ in contacts]
+        xs = [xy[0] for xy, _ in contacts]
+        row0, row1 = min(ys), max(ys)
+        want_top = rs < 0
+        if max(xs) - min(xs) > row1 - row0:
+            verdict("J501 panel pin 1 (LED_A) at the panel pin-1 end", False,
+                    "the contact row runs along x (%.2f..%.2f), not along the ribbon edge (y)" % (min(xs), max(xs)))
+        elif len(p1) != 1:
+            verdict("J501 panel pin 1 (LED_A) at the panel pin-1 end", False,
+                    "%d J501 contacts on %s (D501 cathode), expected 1" % (len(p1), knet))
+        else:
+            at_top = p1[0][1] < (row0 + row1) / 2
+            verdict("J501 panel pin 1 (LED_A) at the panel pin-1 end", at_top == want_top,
+                    "LED_A (%s) contact at board y %.2f, the %s end of the row y %.2f..%.2f; "
+                    "panel pin 1 comes in at the %s" % (
+                        knet, p1[0][1], "top" if at_top else "bottom", row0, row1, "top" if want_top else "bottom"))
+        a, c = PANEL_TAIL_FROM_EDGE
+        band = (py1 - c, py1 - a) if rs < 0 else (py0 + a, py0 + c)
+        pw = 0.15   # half the 0.3mm contact pad
+        inside = band[0] - PANEL_TAIL_TOL <= row0 - pw and row1 + pw <= band[1] + PANEL_TAIL_TOL
+        verdict("J501 pad row inside the panel tail band", inside,
+                "tail board y %.2f..%.2f (centre %.2f), pad row y %.2f..%.2f (centre %.2f): %.1f mm off" % (
+                    band[0], band[1], sum(band) / 2, row0 - pw, row1 + pw, (row0 + row1) / 2,
+                    (row0 + row1) / 2 - sum(band) / 2))
+        face = x0 if entry[0] < 0 else x1
+        edge = px0 if rs < 0 else px1
+        rec("J501 entry face to the panel ribbon edge", "INFO",
+            "%.1f mm (entry face x %.2f, ribbon edge x %.2f); the panel's stiffened ribbon ends ~13mm from the "
+            "frame (display_mount.scad, photo), the tail length past it is unmeasured" % (abs(face - edge), face, edge))
+
+    f = fps.get("J101")
+    if f is not None and f.IsDNP():
+        rec("J101 SWD header", "INFO", "DNP (pilink-cto): pads only, hand-fitted with the shell open; nothing to check")
 
 
 # ------------------------------------------------- shell fasteners (8hx.7)
@@ -1000,17 +1217,39 @@ def main():
     ap.add_argument("--json", help="write results to this JSON file")
     ap.add_argument("--reuse", action="store_true", help="reuse STLs already in --work (dev speed-up)")
     ap.add_argument("--keep-stl", action="store_true", help="(informational) STLs stay in --work")
+    ap.add_argument("--orientation-only", action="store_true",
+                    help="only the part orientation / access direction checks (pilink-ebd); needs pcbnew, no OpenSCAD")
     args = ap.parse_args()
     enc = os.path.abspath(args.enclosure)
-    import tempfile
-    work = os.path.abspath(args.work or tempfile.mkdtemp(prefix="fitcheck"))
-    os.makedirs(work, exist_ok=True)
     results = []   # (pair, status, detail)
     failed = []
 
     def rec(pair, status, detail=""):
         results.append((pair, status, detail))
         print("%-5s %-58s %s" % (status, pair, detail), flush=True)
+
+    def finish(render_fail=False):
+        print("\n=== Summary ===")
+        n = {k: sum(1 for r in results if r[1] == k) for k in ("OK", "FAIL", "WARN", "INFO", "KNOWN")}
+        print("%d OK, %d FAIL, %d WARN, %d INFO, %d KNOWN (open bead, not a FAIL)" % (
+            n["OK"], n["FAIL"], n["WARN"], n["INFO"], n["KNOWN"]))
+        for f in failed:
+            print("  FAIL:", f)
+        if args.json:
+            json.dump([{"pair": p, "status": s, "detail": d} for p, s, d in results], open(args.json, "w"), indent=1)
+        print("\nCAD-level check only: not the printed fit check (pilink-8hx.5).")
+        return 1 if (failed or render_fail) else 0
+
+    if args.orientation_only:
+        print("\n=== Orientation / access direction (pilink-ebd) ===")
+        orientation_checks(rec, failed, os.path.abspath(args.pcb),
+                           scad_vars(os.path.join(enc, "front_shell.scad")), scad_vars(os.path.join(enc, "back_shell.scad")))
+        return finish()
+    if trimesh is None:
+        sys.exit("check_fit.py needs numpy and trimesh (or run with --orientation-only)")
+    import tempfile
+    work = os.path.abspath(args.work or tempfile.mkdtemp(prefix="fitcheck"))
+    os.makedirs(work, exist_ok=True)
 
     # ---------------------------------------------------- 1. render all scad
     print("\n=== 1. OpenSCAD render of every enclosure/*.scad ===")
@@ -1167,6 +1406,9 @@ def main():
                 d = "(dist n/a: %s)" % e
         rec(pair, "OK", ("no overlap; " + d + " " + note).strip())
         return 0.0
+
+    print("\n=== 3b. Orientation / access direction (pilink-ebd) ===")
+    orientation_checks(rec, failed, os.path.abspath(args.pcb), fv, bv)
 
     print("\n=== 4. Interference checks (face frame) ===")
     # --- envelope vs shells
@@ -1558,16 +1800,7 @@ def main():
         seam_outline_step_check(rec, failed, fv, bv, front, back)
 
     # ---------------------------------------------------------------- summary
-    print("\n=== Summary ===")
-    n_ok = sum(1 for r in results if r[1] == "OK")
-    print("%d OK, %d FAIL, %d WARN, %d INFO" % (n_ok, sum(1 for r in results if r[1] == "FAIL"),
-                                                 sum(1 for r in results if r[1] == "WARN"), sum(1 for r in results if r[1] == "INFO")))
-    for f in failed:
-        print("  FAIL:", f)
-    if args.json:
-        json.dump([{"pair": p, "status": s, "detail": d} for p, s, d in results], open(args.json, "w"), indent=1)
-    print("\nCAD-level check only: not the printed fit check (pilink-8hx.5).")
-    return 1 if (failed or render_fail) else 0
+    return finish(render_fail)
 
 
 if __name__ == "__main__":

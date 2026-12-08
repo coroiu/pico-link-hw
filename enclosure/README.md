@@ -1679,11 +1679,32 @@ lowered flat is stopped by the lip (a sanity check on the sweep); that
 on the knob side). The window check is now "centred left-right,
 `PANEL_DROP` below centre".
 
-It exits non-zero if any pair overlaps.
+Since `pilink-ebd` it also checks which way each direction-sensitive part
+faces (`orientation_checks()`, section 3b). Directions are read from the
+part's pads on the board, not from its rotation number:
+- SW101/SW102: the stem points at its top-wall pinhole.
+- SW303 and SW305-SW308 sit on F.Cu (they act toward the face).
+- J401 and U201 sit on B.Cu (they face the back shell).
+- U201: the antenna end points at the top wall, and the U.FL sits where
+  `back_shell.scad` assumes it.
+- J501: the cable entry faces the panel's ribbon edge, panel pin 1 (LED_A)
+  meets its own contact, and the contact row sits inside the panel's tail
+  band.
+
+The ribbon side is read from `common.scad` (the panel sits off the window
+centre toward its ribbon border). A check whose mismatch is already tracked
+by an open bead is listed in `ORIENT_KNOWN`. It reports `KNOWN` and does not
+fail the run; once it passes it reports `WARN`, so the fix PR removes its
+entry. Diode/LED pad-1 and L101 polarity checks are PCB-only and live in
+`hardware/scripts/netlist_check.py`. The audit behind these checks is
+`.research/findings/2026-12-08-revb-orientation-audit.md`.
+
+It exits non-zero on any FAIL.
 
 ```bash
 enclosure/scripts/check_fit.sh                 # full run (~5 min via docker)
 enclosure/scripts/check_fit.sh --json out.json # also dump results
+enclosure/scripts/check_fit.sh --orientation-only  # direction checks only: seconds, host pcbnew, no OpenSCAD
 ```
 
 It runs on the host when `openscad` and python (`pcbnew`, `trimesh`,
