@@ -508,7 +508,6 @@ def build_envelope(pcb_path, ev):
 ORIENT_KNOWN = {
     "SW101 actuator faces its top-wall pinhole": "pilink-95d",
     "SW102 actuator faces its top-wall pinhole": "pilink-95d",
-    "J501 pad row inside the panel tail band": "pilink-jro",
 }
 # CFAF240320A0 tail as mounted (display_mount.scad ribbon-relief comment; photo
 # of the real panel, 2026-12-05, +/-0.5): 20.5mm wide, 3.5..24mm from the
@@ -516,6 +515,11 @@ ORIENT_KNOWN = {
 # (ribbon on the button side), that is 3.5..24mm from the top edge.
 PANEL_TAIL_FROM_EDGE = (3.5, 24.0)
 PANEL_TAIL_TOL = 0.5      # photo reading
+# J-fold reach (product-layout proposal 6c, pilink-0o2): 33.05mm of free FPC
+# from the frame edge to the tail end, ~5.5mm of it in the fold, so J501's
+# insertion face sits ~24mm in from the panel's ribbon edge, +/-2mm of slack
+# in the fold. Further in needs the FPC extension the bench used (pilink-jro).
+J501_INSET, J501_INSET_TOL = 24.0, 2.0
 # Panel pin 1 position (CFAF240320A0 datasheet p.5, as checked in pilink-xaq):
 # the numbered view is the REAR view, tail down, pin 40 left and pin 1 right.
 # From the front with the tail leaving the left (knob) edge, pin 1 is at the
@@ -583,6 +587,23 @@ def orientation_checks(rec, failed, pcb_path, fv, bv):
             failed.append(name)
 
     fps = {f.GetReference(): f for f in b.GetFootprints()}
+
+    # --- the panel rectangle place.py draws on User.Comments (its PANEL
+    # constant, used for the panel-shadow rule) must be the panel as the
+    # enclosure mounts it (common.scad PANEL_BOARD_*); it was stale after
+    # the pilink-crd flip until pilink-jro.
+    rects = [d for d in b.GetDrawings() if d.GetLayer() == pcbnew.Cmts_User
+             and isinstance(d, pcbnew.PCB_SHAPE) and d.GetShape() == pcbnew.SHAPE_T_RECT]
+    want = (fv["PANEL_BOARD_X0"], fv["PANEL_BOARD_X1"], fv["PANEL_BOARD_Y0"], fv["PANEL_BOARD_Y1"])
+    if len(rects) != 1:
+        verdict("board panel outline matches the enclosure panel", False,
+                "%d rectangles on User.Comments, expected place.py's one panel outline" % len(rects))
+    else:
+        (ax, ay), (bx, by) = loc(rects[0].GetStart()), loc(rects[0].GetEnd())
+        got = (min(ax, bx), max(ax, bx), min(ay, by), max(ay, by))
+        verdict("board panel outline matches the enclosure panel", max(abs(g - w) for g, w in zip(got, want)) <= 0.05,
+                "User.Comments x %.2f..%.2f y %.2f..%.2f (place.py PANEL); common.scad PANEL_BOARD_* "
+                "x %.2f..%.2f y %.2f..%.2f" % (got + want))
 
     def get(ref, fp_pat, what):
         f = fps.get(ref)
@@ -699,9 +720,10 @@ def orientation_checks(rec, failed, pcb_path, fv, bv):
                     (row0 + row1) / 2 - sum(band) / 2))
         face = x0 if entry[0] < 0 else x1
         edge = px0 if rs < 0 else px1
-        rec("J501 entry face to the panel ribbon edge", "INFO",
-            "%.1f mm (entry face x %.2f, ribbon edge x %.2f); the panel's stiffened ribbon ends ~13mm from the "
-            "frame (display_mount.scad, photo), the tail length past it is unmeasured" % (abs(face - edge), face, edge))
+        verdict("J501 entry face within the ribbon's J-fold reach", abs(abs(face - edge) - J501_INSET) <= J501_INSET_TOL,
+                "%.1f mm in from the ribbon edge (entry face x %.2f, ribbon edge x %.2f), want %.0f +/- %.0f "
+                "(datasheet FPC length less the fold); not yet checked against a real panel's tail" % (
+                    abs(face - edge), face, edge, J501_INSET, J501_INSET_TOL))
 
     f = fps.get("J101")
     if f is not None and f.IsDNP():

@@ -94,7 +94,28 @@ HOLES = [(10, 44), (116.5, 6), (116.5, 44), (29, 2.5)]
 # 0.63mm nominal / 0.43mm worst case (0.2mm bore play), SW306 and the knob
 # courtyard sit >=1.0mm from the board edge; y-centre 25 -> y:[4,46]. (Older comment text above that
 # says x:[28,87] y:[5,47] is the pre-pilink-4qc geometry.)
-PANEL = {"x": (34.12, 93.12), "y": (4.0, 46.0)}
+# pilink-jro: the panel as the enclosure really mounts it. Since pilink-crd
+# (PR #118) the panel is flipped, ribbon/COG edge on the KNOB side, so it sits
+# 2.37mm left of the window centre, and PANEL_DROP (0.85) below it:
+# enclosure/common.scad PANEL_BOARD_X0/X1/Y0/Y1 = x:[29.38,88.38]
+# y:[4.85,46.85]. common.scad is the source; check_fit.py --orientation-only
+# compares this rectangle (drawn on User.Comments below) with it. The old
+# x:[34.12,93.12] y:[4,46] was the un-flipped panel.
+PANEL = {"x": (29.38, 88.38), "y": (4.85, 46.85)}
+# The panel's ribbon tail as mounted (display_mount.scad ribbon-relief
+# comment, photo of a real panel, +/-0.5): 3.5..24mm up from the panel's
+# bottom edge, i.e. board y 22.85..43.35, centre 33.10.
+PANEL_TAIL_FROM_BOTTOM = (3.5, 24.0)
+PANEL_TAIL_CY = PANEL["y"][1] - sum(PANEL_TAIL_FROM_BOTTOM) / 2
+# J-fold reach: the FPC has 33.05mm of free length from the frame edge to the
+# tail end; the fold takes ~5.5mm, so J501's insertion face sits ~24mm in from
+# the panel's ribbon edge, +/-2mm of slack in the fold (product-layout
+# proposal 6c, pilink-0o2). The ribbon edge is the knob-side edge (PANEL x0).
+J501_INSET = 24.0
+# FC-05B40P21H20 at rot 270: its Fab outline's cable-entry (west) face is
+# 3.02mm left of the footprint anchor; the contact row runs along y,
+# centred on the anchor (pins 1..40 at anchor y +9.75 .. -9.75).
+J501_ANCHOR_TO_ENTRY = 3.02
 
 MM = pcbnew.FromMM
 
@@ -116,6 +137,25 @@ RING = 7.2  # decoupling cap centre distance from U101 centre
 # courtyard's bottom edge sits, just above C104's (the DMBJ part's edge).
 L101_CRT = 1.75
 L101_CRT_BOTTOM = CY - 7.71
+
+# USB-C group anchor (pilink-jro): J401 was (61.25, 37) from pilink-4qc until
+# J501 moved into the panel tail band; see J401's entry in P.
+J401_DX = 10.0
+J401_X, J401_Y = 61.25 + J401_DX, 37.0
+
+# Backlight boost cluster (pilink-jro). Same internal layout as before
+# (pilink-4qc / pilink-rqd: L501 1.5mm further from U501 for the
+# backlight_sw_vs_fb rule), turned 180 degrees as a rigid group and moved up
+# beside J501's top pins (38 +3V3, 39 LED_K, 40 LED_A, now at board y
+# ~23.4-24.4), into the strip J501 used to occupy. Turned so the feedback
+# side (R501, U501 FB, C502, D501 K) faces J501 and the switching node
+# (L501, D501 A, U501 SW) faces away from it, as before. BOOST_DXY: offsets
+# from C501 in the old (unturned) layout, with each part's old rotation;
+# BOOST_X/Y: where C501 goes. BOOST_Y - 1 = 23.35 puts C502 and D501 level
+# with J501 pin 40 (LED_A), so LED_A runs straight across (preroute.py).
+BOOST_X, BOOST_Y = 75.0, 24.35
+BOOST_DXY = {"C501": (0.0, 0.0, 0), "L501": (-1.5, 4.0, 180), "D501": (5.0, 1.0, 180),
+             "U501": (5.0, 4.0, 0), "C502": (10.0, 1.0, 0), "R501": (5.0, 7.0, 0)}
 
 # ref: (x, y, rot) ; rot None/str => auto-orient so pad 1 faces `face`
 P = {
@@ -194,19 +234,33 @@ P = {
     # x stays 59 (between the rear legs); that is inside the panel shadow
     # either way, so J401's front-side THT leg protrusion flag is NOT
     # resolved by moving it up (only moving it past x=87 would).
-    "J401": (61.25, 37.0, 0),  # pilink-4qc: x re-centred on the wider board (BOARD_W/2)
+    # pilink-4qc: x re-centred on the wider board (BOARD_W/2).
+    # pilink-jro: J501 now sits in the panel tail band (see J501 below),
+    # x 53.05..60.04 / y 20.54..45.66 incl. courtyard, which covers J401's old
+    # spot (61.25, 37). The whole USB group (J401, U401, C401, F401, D401)
+    # moves east as one rigid block by J401_DX, so every relative geometry
+    # preroute.py relies on is unchanged; y stays 37 (Q = 16 up the back,
+    # pilink-hdl/pilink-ipr's cable-to-table figure). dx = 10 leaves a ~1.8mm
+    # channel between J501's GND fan-out via column (x 60.78) and D401's
+    # courtyard for the J501 signal pins' escapes. J401's courtyard is then
+    # x 66.71..75.79, 10mm right of the board centre: still well inside the
+    # rear fins (board x ~31 / ~91, back_shell.scad FIN_OFFSET_X 30). The
+    # back shell's USB opening (USBC_PFACE) has to follow: enclosure
+    # follow-up bead, not changed here.
+    "J401": (J401_X, J401_Y, 0),
     # --- USB-C protection and termination (pilink-audit-a) -------------------
     # pilink-e63: U401 (USBLC6-2SC6) on B.Cu right above J401 (courtyards
     # touch, no overlap), rot 90 so D-/D+ flow straight through it north-south:
     # west column pins 3/4 = USB_DM (from J401 B7), east column 1/6 = USB_DP
     # (from B6), GND (pin 2) on the J401 side, VBUS (pin 5) away from it.
-    "U401": (61.25, 32.2, 90),
+    "U401": (J401_X, 32.2, 90),
     # pilink-uqt: C401 100nF on U401's VBUS pin (ST DocID 11265 Fig. 18), on
     # F.Cu right over U401, pad 1 (VBUS_RAW) east on the VBUS via preroute.py
     # drops from pin 5. B.Cu has no room: the USB pair's lanes and U401's
     # courtyard box the via in, and east of U401 the D+ column is in the way.
-    # x 61.05 keeps its courtyard off J501's (x >= 62.17).
-    "C401": (61.05, 28.9, 180),
+    # x 61.05 kept its courtyard off J501's (x >= 62.17) before pilink-jro;
+    # it now moves with the USB group.
+    "C401": (J401_X - 0.2, 28.9, 180),
     # pilink-8rz: 27R series resistors on B.Cu under U101, next to the vias
     # that take pins 67 (DP) / 66 (DM) down from F.Cu; pad 1 (MCU side) west.
     # preroute.py lays the copper; the via/pad geometry is derived there.
@@ -215,10 +269,10 @@ P = {
     # pilink-yt5: F401 moved from the CC pocket (x 90) to J401's west side so
     # the unfused VBUS_RAW run is ~2mm instead of ~28mm; pad 2 (VBUS_RAW) east
     # toward J401's VBUS column, pad 1 (+5V) west toward U1.
-    "F401": (55.0, 37.0, 0),
+    "F401": (J401_X - 6.25, J401_Y, 0),
     # pilink-e63: D401 (SMF5.0A TVS) on +5V directly below F401 pad 1,
     # cathode (pad 1) north.
-    "D401": (54.06, 40.6, 270),
+    "D401": (J401_X - 7.19, J401_Y + 3.6, 270),
     # R401-404 (CC Rd pull-downs / ADC taps) stay in their old pocket.
     "R401": (90.12, 32.0, 0),
     "R402": (90.12, 30.0, 0),
@@ -360,19 +414,24 @@ P = {
     # re-tuned here: the difference is sub-pad-pitch and doesn't change any
     # DRC/netlist result, but say the real built number rather than quoting
     # the finding's number as if it were hit exactly.
-    "J501": (65.52, 18.0, 270),  # pilink-4qc: moved with the panel (+6.12, -1) so the FPC-fold offsets are unchanged
-    # pilink-4qc: boost cluster moved with J501 (+6.12,-1) and the F401/R401-404 pocket +6.12 in x,
-    # keeping J501-LED_K -> U501 FB geometry (backlight_sw_vs_fb DRU rule).
-    "C501": (76.12, 36.0, 0),
-    # L501 shifted 1.5mm further from U501 than a naive mirror of the old
-    # layout would put it: at (70,41) its own pin 1 (SW node) landed only
-    # 1.0mm from U501 pin 3 (FB), short of the custom DRU keepout below
-    # (1.2mm) -- caught by DRC, not assumed.
-    "L501": (74.62, 40.0, 180),
-    "D501": (81.12, 37.0, 180),
-    "U501": (81.12, 40.0, 0),
-    "C502": (86.12, 37.0, 0),
-    "R501": (81.12, 43.0, 0),
+    # pilink-4qc: (65.52, 18.0), moved with the then-unflipped panel.
+    # pilink-jro: that spot was laid out for the un-flipped panel (ribbon on
+    # the button side). With the flipped panel (pilink-crd) J501's rotation
+    # and pad-to-net order are already right (pilink-ebd audit: cable entry
+    # toward the knob-side ribbon, LED_A / panel pin 1 at the top end), so
+    # the rotation stays 270 and only the position changes: the pad row is
+    # centred on the panel's tail band (y PANEL_TAIL_CY = 33.10, was 18.0,
+    # 15.1mm off) and the entry face sits J501_INSET (24mm) in from the
+    # ribbon edge (x 53.38, was 62.50 = 33.1mm in, which is why the bench
+    # needed an FPC extension). Do NOT apply pilink-xaq's old "rotate J501
+    # 180" note: it predates the flip and would reverse the pin order again.
+    "J501": (PANEL["x"][0] + J501_INSET + J501_ANCHOR_TO_ENTRY, PANEL_TAIL_CY, 270),
+    # Backlight boost cluster C501/L501/D501/U501/C502/R501: added below from
+    # BOOST_DXY (turned 180 degrees about C501, placed at BOOST_X/Y).
+    # pilink-4qc history: L501 shifted 1.5mm further from U501 than a naive
+    # mirror of the older layout would put it: at (70,41) its own pin 1 (SW
+    # node) landed only 1.0mm from U501 pin 3 (FB), short of the custom DRU
+    # keepout (1.2mm) -- caught by DRC, not assumed.
     # --- user controls -----------------------------------------------------
     # Knob (SW303): the footprint's anchor is pad A (the solder side), NOT
     # the shaft -- the shaft/knob centre sits at local (+7.5,+2.5) from the
@@ -444,10 +503,13 @@ P = {
     # and the encoder's courtyard above it in the same ~12mm-tall pocket.
     "J101": (20.0, 46.0, 180),
 }
+# boost cluster, turned 180 degrees as a group (see BOOST_DXY)
+for _ref, (_dx, _dy, _rot) in BOOST_DXY.items():
+    P[_ref] = (BOOST_X - _dx, BOOST_Y - _dy, (_rot + 180) % 360)
 
 REF_TEXT = {"L101": (CX + 3.0, L101_CRT_BOTTOM - 2 * L101_CRT - 0.8),
             "R104": (CX + 7.4, CY - 7.14), "C105": (CX + 7.4, CY - 6.11),
-            "U401": (65.0, 31.6)}
+            "U401": (J401_X + 3.75, 31.6)}
 # B.Cu parts packed too tightly for a readable reference on B.SilkS (every
 # spot overlaps a neighbour's pad or silk): reference hidden on silk, it is
 # still on B.Fab and in the CPL.

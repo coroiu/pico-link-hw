@@ -23,6 +23,7 @@ stitching vias are untouched (pilink-ggt).
     C203 -> R201, two GND vias, all B.Cu.
   * +3V3 trunk (pilink-yt5): 0.8mm F.Cu from U1's tab to two vias at C202,
     along the empty strip above the panel.
+  * +5V F401 -> U1 (pilink-jro): 0.8mm F.Cu round the bottom of J501.
   * XIN / XOUT: out of U101's bottom edge between decoupling caps C110/C117,
     then to Y101 pad 1 / R101 pad 2 (F.Cu), ending at each pad's centre
     (pilink-xzs: XIN used to stop 0.57mm short of Y101 pad 1 and leave the
@@ -77,7 +78,7 @@ DP_MCU = "/RP2350B + Memory/USB_DP_MCU"
 DM_MCU = "/RP2350B + Memory/USB_DM_MCU"
 VBUS = "/USB-C/VBUS_RAW"
 ORIGIN = 100.0   # board-local (0,0) on the KiCad page; keep in sync with place.py
-PREROUTE_NETS = ["USB_DP", "USB_DM", DP_MCU, DM_MCU, VBUS, "/USB-C/CC2",
+PREROUTE_NETS = ["USB_DP", "USB_DM", DP_MCU, DM_MCU, VBUS, "/USB-C/CC2", "+5V",
                  XIN, XOUT, LED_K, LED_A,
                  BOOT_NET, RESET_NET, "GND", "+1V1", "+3V3", "ESP32_EN",
                  LX_NET, AVDD_NET, PSRAM_CS, GPIO41] + QSPI_NETS
@@ -97,6 +98,13 @@ def main():
         p = next(p for p in fp.Pads() if p.GetNumber() == num)
         return p.GetPosition().x / 1e6, p.GetPosition().y / 1e6
 
+    def pext(ref, num):
+        """(x0, y0, x1, y1) of a pad's bounding box, board page mm."""
+        fp = board.FindFootprintByReference(ref)
+        p = next(p for p in fp.Pads() if p.GetNumber() == num)
+        bb = p.GetBoundingBox()
+        return (bb.GetLeft() / 1e6, bb.GetTop() / 1e6, bb.GetRight() / 1e6, bb.GetBottom() / 1e6)
+
     def path(net, layer, pts, width=W):
         code = board.FindNet(net).GetNetCode()
         for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
@@ -111,11 +119,11 @@ def main():
             t.SetLocked(True)
             board.Add(t)
 
-    def via(net, x, y):
+    def via(net, x, y, d=VIA_D, drill=VIA_DRILL):
         v = pcbnew.PCB_VIA(board)
         v.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
-        v.SetWidth(MM(VIA_D))
-        v.SetDrill(MM(VIA_DRILL))
+        v.SetWidth(MM(d))
+        v.SetDrill(MM(drill))
         v.SetViaType(pcbnew.VIATYPE_THROUGH)
         v.SetNetCode(board.FindNet(net).GetNetCode())
         v.SetLocked(True)
@@ -269,28 +277,44 @@ def main():
     path(XOUT, F, [xout, (xout[0], r_xout[1] - 0.96),
                    (xout[0] + 0.93, r_xout[1] - 0.03), r_xout])
 
-    # ---- backlight feedback (pilink-4qc) ---------------------------------
-    # J501 pin 39 -> R501 pad 2 (the FB divider), kept right of the boost
-    # cluster so it stays >=1.2mm from the switching node (DRU rule
-    # backlight_sw_vs_fb). Shape copied from the pre-pilink-4qc master
-    # autoroute, expressed relative to J501 pin 39 so it follows the pair
-    # (J501 and the boost cluster move together). Freerouting, left alone,
-    # looped the net through B.Cu and failed that rule. U501 pin 3 -> R501
-    # is left to the router (short).
-    j39 = pad("J501", "39")
-    ox, oy = j39[0] - 62.08, j39[1] - 9.75
-    led = [(62.08, 9.75), (61.28, 9.75), (61.05, 9.52), (61.05, 8.97),
-           (61.23, 8.78), (63.03, 8.78), (77.36, 23.11), (77.36, 36.97),
-           (77.63, 37.24), (77.63, 41.88), (75.51, 44.0)]
-    path(LED_K, F, [(x + ox, y + oy) for x, y in led])
-    # Net-(D501-K) runs in parallel just below it (pin 40 -> D501 pad 1);
-    # the router could not complete it once LED_K was fixed without it.
-    ka = [(62.08, 9.25), (62.89, 9.25), (76.65, 23.01), (76.65, 38.0)]
-    path(LED_A, F, [(x + ox, y + oy) for x, y in ka])
-    # ... and U501 pin 5 -> D501 pad 1 (short F.Cu link, same shape as before)
-    ku = [(76.14, 41.0), (76.45, 41.0), (77.07, 40.38), (77.07, 38.42), (76.65, 38.0)]
-    path(LED_A, F, [(x + ox, y + oy) for x, y in ku])
-
+    # ---- backlight feedback (pilink-4qc, pilink-jro) ----------------------
+    # J501 pin 39 (LED_K) -> R501 pad 2 (the FB divider) and pin 40 (LED_A)
+    # -> C502 / D501 pad 1. Since pilink-jro the boost cluster sits right of
+    # J501's top pins, turned so its feedback side (R501, C502, D501 K)
+    # faces J501 and its switching node (L501, D501 A, U501 SW) faces away
+    # (place.py BOOST_DXY). Freerouting, left alone, looped LED_K through
+    # B.Cu and failed backlight_sw_vs_fb (>=1.2mm from Net-(D501-A)), so
+    # both nets are laid here.
+    #  * LED_K leaves pin 39's inner end and wraps over pin 40 (the same
+    #    wrap as before, relative to pin 39), then runs 45 degrees up and
+    #    level into R501 pad 2 from the west, clear of every SW-node pad.
+    #    U501 pin 3 -> R501 is left to the router (short).
+    #  * LED_A runs straight across from pin 40 into C502 pad 2 (level with
+    #    it), then under C502's GND pad into D501 pad 1.
+    #  * U501 pin 5 (OV) -> D501 pad 1, west of U501's pin 6: the old link,
+    #    turned with the cluster.
+    j39, j40 = pad("J501", "39"), pad("J501", "40")
+    r501_2 = pad("R501", "2")
+    c502_2, d501_1, u501_5 = pad("C502", "2"), pad("D501", "1"), pad("U501", "5")
+    wrap = [(0.0, 0.0), (-0.8, 0.0), (-1.03, -0.23), (-1.03, -0.78), (-0.85, -0.97), (0.95, -0.97)]
+    led = [(j39[0] + dx, j39[1] + dy) for dx, dy in wrap]
+    kx, ky = led[-1]
+    yk = r501_2[1]
+    assert j40[1] < j39[1] and yk < ky and kx + (ky - yk) < r501_2[0] - 0.5, \
+        "LED_K pre-route assumes J501 pin 40 above pin 39 and R501 up and right of them"
+    led += [(kx + (ky - yk), yk), r501_2]
+    path(LED_K, F, led)
+    assert abs(j40[1] - c502_2[1]) < 0.01 and j40[0] < c502_2[0] < d501_1[0], \
+        "LED_A pre-route assumes C502 pad 2 level with J501 pin 40, D501 pad 1 east of it"
+    path(LED_A, F, [j40, c502_2])
+    yb = max(pext("C502", "1")[3], pext("C502", "2")[3]) + 0.45   # 0.35mm under the pads
+    assert pext("D501", "1")[3] < yb - 0.3
+    path(LED_A, F, [c502_2, (c502_2[0], yb - 0.3), (c502_2[0] + 0.3, yb),
+                    (d501_1[0] - 0.3, yb), (d501_1[0], yb - 0.3), d501_1])
+    ku = [(0.0, 0.0), (-0.31, 0.0), (-0.93, 0.62), (-0.93, 2.58)]
+    assert abs(u501_5[0] - 0.51 - d501_1[0]) < 0.01 and abs(u501_5[1] + 3.0 - d501_1[1]) < 0.01, \
+        "U501 pin 5 -> D501 link assumes the turned boost cluster geometry"
+    path(LED_A, F, [(u501_5[0] + dx, u501_5[1] + dy) for dx, dy in ku] + [d501_1])
     # ---- SW101 / SW102 BOOTSEL / RESET (pilink-a8i) ------------------------
     # The Alps SKRTLAE010 no-copper area (sw_keepout.py) boxes in pad 2 (GND)
     # and both pad-1 lands on F.Cu, so Freerouting cannot reach them and
@@ -346,13 +370,6 @@ def main():
     #    inner ends).
     #  * AVDD: pin 61 -> C105.1 (C_FILT) directly (~1.6mm), R104 (33R) just
     #    above it.
-    def pext(ref, num):
-        """(x0, y0, x1, y1) of a pad's bounding box, board page mm."""
-        fp = board.FindFootprintByReference(ref)
-        p = next(p for p in fp.Pads() if p.GetNumber() == num)
-        bb = p.GetBoundingBox()
-        return (bb.GetLeft() / 1e6, bb.GetTop() / 1e6, bb.GetRight() / 1e6, bb.GetBottom() / 1e6)
-
     x61, y61 = pad("U101", "61")
     x62, y62 = pad("U101", "62")
     x63, y63 = pad("U101", "63")
@@ -508,38 +525,47 @@ def main():
     c113_1 = pad("C113", "1")
     path("+3V3", F, [r4_1, (c113_1[0], r4_1[1]), c113_1], width=0.25)
 
-    # ---- +3V3 branch to the backlight boost (pilink-e4b) -------------------
-    # The router fed U501/L501 (and J501's +3V3 pins) through ~35mm of 0.2mm
-    # track, ~149 mOhm from U1. Locked branch off the trunk instead: 45
-    # degrees down from the trunk (west of J501's MP1 tab) and level under
-    # the connector body into J501 pin 38 (+3V3), out of its outer end
-    # beside LED_A at 0.3mm (LED_A above, pin 37 below: the router's own
-    # geometry there), then 0.8mm straight down east of J501's GND via
-    # column into L501 pad 2, and 0.6mm on to C501 pad 2 below C501's GND
-    # pad. LED_K/LED_A wrap J501's top and run diagonally down to the boost,
-    # so any F.Cu way into the boost from the trunk passes pin 38. C501.2 ->
-    # U501.6 (~6mm) stays with the router and widen.py.
-    j38 = pad("J501", "38")
-    j_x0, _, j_x1, _ = pext("J501", "38")      # pad row: inner (west) / outer (east) end
+    # ---- +3V3 branch to the backlight boost (pilink-e4b, pilink-jro) -------
+    # The router fed U501/L501 through ~35mm of 0.2mm track, ~149 mOhm from
+    # U1, so the boost gets a locked branch off the trunk. Since pilink-jro
+    # the cluster sits right under the trunk: 0.8mm straight down from it
+    # into L501 pad 2 (+3V3, the cluster's east pad), then 0.6mm down, west
+    # over C501's GND pad and into C501 pad 2 (the old shape, turned with
+    # the cluster). C501.2 -> U501.6 stays with the router and widen.py.
     l5_2 = pad("L501", "2")
     c501_2 = pad("C501", "2")
-    l5_top = pext("L501", "2")[1]
-    c501_bot = pext("C501", "1")[3]
-    xs = ORIGIN + 59.0                          # leaves the trunk (y2) here
-    yj = j38[1]
-    xv = j_x1 + 2.15                            # 0.5mm clear of the column at pad end + 0.95
-    d0 = (j_x1 + 0.08, yj)
-    y_top = yj + (xv - d0[0]) + 0.5             # 0.3mm diagonal end + stub; 0.8mm from here
-    y_bot = l5_top - 0.6
-    assert d0[0] < xv < l5_2[0] < c501_2[0] and xs + (yj - y2) < j_x0 - 0.55, \
-        "+3V3 boost branch assumes J501 west of L501/C501 and the trunk above J501"
-    path("+3V3", F, [(xs, y2), (xs + (yj - y2), yj), (j_x0 - 0.55, yj)], width=0.6)
-    path("+3V3", F, [(j_x0 - 0.55, yj), j38], width=0.3)
-    path("+3V3", F, [j38, d0, (xv, y_top - 0.5), (xv, y_top)], width=0.3)
-    path("+3V3", F, [(xv, y_top), (xv, y_bot), (l5_2[0], y_bot + (l5_2[0] - xv)), l5_2], width=0.8)
-    y_c = c501_bot + 0.6                        # 0.6mm track 0.3mm below C501.1
-    path("+3V3", F, [l5_2, (l5_2[0], y_c + 0.6), (l5_2[0] + 0.6, y_c), (c501_2[0], y_c),
+    y_c = min(pext("C501", "1")[1], pext("C501", "2")[1]) - 0.6   # 0.6mm track 0.3mm above C501
+    assert c501_2[0] < l5_2[0] < v3a[0] - 0.55 and y2 < pext("L501", "2")[1] and l5_2[1] < y_c - 0.6, \
+        "+3V3 boost branch assumes L501 pad 2 under the trunk, C501 below L501 and pad 2 west"
+    path("+3V3", F, [(l5_2[0], y2), l5_2], width=0.8)
+    path("+3V3", F, [l5_2, (l5_2[0], y_c - 0.6), (l5_2[0] - 0.6, y_c), (c501_2[0], y_c),
                      c501_2], width=0.6)
+    # ---- +5V F401 -> U1 (pilink-jro) ----------------------------------------
+    # The whole board's input current (0.8mm, Supply class). Before pilink-jro
+    # the router ran it on F.Cu west from F401 along y 39.7 and diagonally up
+    # to U1. J501 now stands between F401 and U1 (x 53..60, y 20.5..45.7), so
+    # left to the router +5V crossed under J501 on B.Cu, in the lane the
+    # button GPIOs and J501's display GPIOs need. Locked here on F.Cu
+    # instead: F401 pad 1 straight down into D401 pad 1 (the TVS), 45 degrees
+    # past D401's GND pad on its east side, down to the board's bottom strip
+    # under J501, west along it at y 48.9 (close enough to the edge that no
+    # GND sliver is left under it), 45 degrees up to the old route's corner
+    # (31, 39.7) and from there the old route unchanged: the long diagonal to
+    # x 10.85, up into U1 pin 3, on to C1, and a via at (10.85, 15.7) down to
+    # TP1 on B.Cu.
+    f1, d1 = pad("F401", "1"), pad("D401", "1")
+    u1_3, c1_2, tp1 = pad("U1", "3"), pad("C1", "2"), pad("TP1", "1")
+    d2_x1 = pext("D401", "2")[2]
+    assert abs(f1[0] - d1[0]) < 0.05 and d1[1] > f1[1] and abs(u1_3[1] - c1_2[1] - 2.3) < 0.05, \
+        "+5V pre-route assumes D401 pad 1 under F401 pad 1 and C1 left of U1"
+    x5 = d2_x1 + 1.14                           # 0.74mm clear of D401's GND pad
+    y5 = ORIGIN + 48.9
+    xc, yc = ORIGIN + 31.0, ORIGIN + 39.7       # the pre-pilink-jro route's corner
+    path("+5V", F, [f1, d1, (x5, d1[1] + (x5 - d1[0])), (x5, y5), (xc + (y5 - yc), y5), (xc, yc),
+                    (u1_3[0], yc - (xc - u1_3[0])), (u1_3[0], ORIGIN + 15.7), u1_3,
+                    (c1_2[0] + 2.25, u1_3[1]), c1_2], width=0.8)
+    via("+5V", u1_3[0], ORIGIN + 15.7, 0.8, 0.4)   # Supply-class via
+    path("+5V", B, [(u1_3[0], ORIGIN + 15.7), (tp1[0] + 0.6, tp1[1]), tp1], width=0.8)
 
     # ---- QSPI cluster replay (pilink-2wq) ----------------------------------
     # --no-qspi leaves the QSPI nets to the router; capture_qspi.py then

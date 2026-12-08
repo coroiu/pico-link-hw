@@ -32,6 +32,22 @@ TIERS = {
     "/RP2350B + Memory/VREG_LX": (0.4, 0.3),
 }
 MM = pcbnew.FromMM
+ISLAND_MARGIN = 1.0   # mm round a GND island's bounding box (see main())
+
+
+def gnd_islands_after_pour():
+    """[(label, (x0, y0, x1, y1) board IU)] for each GND island a trial pour
+    of the saved board leaves (route.py gnd_preview: pour, stitch, join)."""
+    import zones
+    from route import gnd_preview
+    _, b = gnd_preview(BOARD)
+    out = []
+    for label, layers in zones.gnd_components(b)[1]:
+        boxes = [ps.BBox() for L in layers for ps in layers[L]]
+        if boxes:
+            out.append((label, (min(r.GetLeft() for r in boxes), min(r.GetTop() for r in boxes),
+                                max(r.GetRight() for r in boxes), max(r.GetBottom() for r in boxes))))
+    return out
 
 
 def drc_uuids():
@@ -83,6 +99,33 @@ def main():
         else:
             raise SystemExit(f"widen: DRC did not converge at {w}mm")
         print(f"  {w}mm: {len(trying)} of {len(before)} segments")
+    # pilink-jro: a widened track can close the gap the GND pour used to get
+    # into a pocket (C120's GND via was cut off by its +3V3 stub at 0.8mm),
+    # and route.py's GND check ran on the narrow tracks. Pour a copy the way
+    # zones.py will; for every GND island left, put the segments widened next
+    # to it (within ISLAND_MARGIN of its bounding box) back to their routed
+    # width, and check again.
+    for _ in range(5):
+        islands = gnd_islands_after_pour()
+        if not islands:
+            break
+        back = set()
+        for label, box in islands:
+            n0 = len(back)
+            x0, y0, x1, y1 = (box[0] - MM(ISLAND_MARGIN), box[1] - MM(ISLAND_MARGIN),
+                              box[2] + MM(ISLAND_MARGIN), box[3] + MM(ISLAND_MARGIN))
+            for u, t in segs.items():
+                r = t.GetBoundingBox()
+                if (t.GetWidth() > start[u] and r.GetRight() > x0 and r.GetLeft() < x1
+                        and r.GetBottom() > y0 and r.GetTop() < y1):
+                    back.add(u)
+            print(f"  {label}: {len(back) - n0} widened segment(s) near it set back")
+        if not back:
+            print("  GND island(s) not next to a widened segment; left for zones.py")
+            break
+        for u in back:
+            segs[u].SetWidth(start[u])
+        pcbnew.SaveBoard(BOARD, board)
     widened = sum(1 for u, t in segs.items() if t.GetWidth() > start[u])
     narrow = sum(1 for t in segs.values() if t.GetWidth() <= MM(0.2))
     print(f"widened {widened} of {len(segs)} power segments ({rounds} DRC rounds); "
