@@ -24,6 +24,13 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 # must match their sources; fail fast if one is stale. Not counted among
 # check_fit.py's checks.
 python3 "$HERE/make_customizer.py" --check
+# pilink-ebd: the orientation checks need only pcbnew, so run them on the host
+# whenever it has pcbnew (no OpenSCAD, trimesh or docker).
+if [[ " $* " == *" --orientation-only "* ]] && python3 -c "import pcbnew" >/dev/null 2>&1; then
+  cd "$ROOT"
+  exec python3 enclosure/scripts/check_fit.py --enclosure enclosure \
+    --pcb hardware/pico-link-hw.kicad_pcb "$@"
+fi
 if command -v openscad >/dev/null 2>&1 && \
    python3 -c "import pcbnew, trimesh, manifold3d, scipy, rtree" >/dev/null 2>&1; then
   cd "$ROOT"
