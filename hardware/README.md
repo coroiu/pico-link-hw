@@ -3,6 +3,15 @@
 KiCad project goes here: schematic, PCB layout, footprints, and a BOM with
 JLCPCB/LCSC part numbers.
 
+> **Revision status:** the [`rev-a`](https://github.com/coroiu/pico-link-hw/releases/tag/rev-a)
+> tag/release marks the hardware exactly as fabricated and assembled for the
+> first boards (JLCPCB order SMT026112063222_Y3, 2026-11-21) — see its known
+> issues (`pilink-xaq`/`pilink-jro`, `pilink-6b0`, `pilink-95d`). Everything
+> past that tag, including any Rev B work tracked under the `revb` bead
+> label, is **unfabricated and untested on real hardware** until a Rev B
+> board is actually built and bench-tested — treat it as unverified design
+> work, not a working revision, until that happens.
+
 ## Project skeleton (pilink-7el.1)
 
 `pico-link-hw.kicad_pro` / `pico-link-hw.kicad_sch` is the root KiCad 8
