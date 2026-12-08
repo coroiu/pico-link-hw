@@ -387,15 +387,16 @@ MOUNT_LAND_WIDTH  = ANTENNA_ELEMENT_WIDTH + 2 * ASSEMBLY_CLEARANCE_WIDTH;  // 7.
 // plane +/- 1.5), giving a 2.0mm-high crossing (the pre-pilink-6lz gap).
 // The cable goes behind the board to X ~109, crosses forward through the
 // notch, and returns left inside the front cavity to the exit above; the
-// extra ~20mm is absorbed by the spool's excess length. check_fit.py sweeps a
+// extra ~20mm comes out of the pigtail's excess length. check_fit.py sweeps a
 // Ø1.13 probe through the notch and reports the clearance. Front-to-back travel from the cavity
 // (bz ~2) to the mount's cable exit is bounded by the top-wall cavity
 // depth (~10mm, see the mount-depth note above). Estimated pigtail needed:
 //   5 + 2 + 10 + 4.28 ~= 21mm, call it ~30mm with bend radii/slack.
 // The part's pigtail is ~240mm per Kinghelm's table (the drawing says 100mm,
 // unresolved, pilink-bl2), so up to ~210mm of excess has to be stowed (coiled/looped) inside the enclosure.
-// pilink-phg: it is wound on a printed spool in the back shell's cavity
-// (back_shell.scad pigtail_spool(), board (73,18)), not in this mount. Clearances checked:
+// pilink-1vs: the back shell's printed winding post for it (pilink-phg) was
+// removed at the user's request; where the excess goes is an open question
+// (enclosure/README.md "Pigtail slack stowage"), not this mount's job. Clearances checked:
 //   - SW101/SW102 pinholes (face X 44.5/54.5, Q ~50.3) vs the cable at X ~95-114:
 //     >40mm apart.
 //   - Restored A/B/X/Y diamond (courtyard board y 13.58-36.43, front side)

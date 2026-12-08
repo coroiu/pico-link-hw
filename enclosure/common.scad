@@ -6,8 +6,8 @@
 // (button_plunger.scad and knob.scad are board-independent and do not), and read (as plain `NAME = expr;`
 // lines) by enclosure/scripts/check_fit.py and
 // preview/scripts/export_enclosure.py. It instantiates no geometry (it
-// defines one 2D module, faceted_outline(), pilink-4pk), so it is not
-// rendered on its own (check_fit.py skips it).
+// defines the faceted-corner modules of pilink-4pk, but calls none), so it is
+// not rendered on its own (check_fit.py skips it).
 //
 // KEEP EVERY ASSIGNMENT HERE ON ONE LINE (`NAME = expr;`, trailing
 // `// comment` allowed): the Python scripts evaluate these with a
@@ -184,35 +184,107 @@ LIP_CLEARANCE = 0.15;    // radial gap lip -> back-shell rabbet (leaves the back
 LIP_H = 2.5;             // lip depth past the seam: covers the 1.6mm PCB edge + 0.9mm lead-in
 LIP_Z_CLEARANCE = 0.2;   // lip tip -> rabbet floor
 
-/* ===================== Faceted top-left corner (pilink-4pk) =====================
-   The knob-side top corner (face X 0, Q FACE_H) is "gem-cut" instead of the
-   plain CORNER_RADIUS / CORNER_R round the other three corners keep. Approved
-   by the user (2026-12-08) after several rounds of throwaway prototypes. Three
-   parts: a plan-view 45-degree clip on the vertical corner, running the FULL
-   depth of the body through both shells (this file: shared, so the two
-   silhouettes clip identically and do not step at the seam); a bevel along the
-   top and left face edges; and a facet across the corner itself (both
-   front_shell.scad only). Each shell has its own FACETED_CORNER_ENABLED toggle
-   (Customizer, default true); false gives that shell today's plain round back.
-   Keep the two the same (check_fit.py WARNs if not). */
-FACET_CLIP = 2.0;        // plan-view 45-degree clip leg on the top-left vertical corner, mm (pilink-4pk)
+/* ===================== Faceted corners (pilink-4pk) =====================
+   "Gem-cut" body corners instead of the plain CORNER_RADIUS / CORNER_R rounds.
+   The look was explored on the top-left corner only (throwaway prototypes,
+   approved by the user 2026-12-08); the user then asked for all four corners
+   and every edge to match, the back corners included. Each shell has its own
+   FACETED_CORNER_ENABLED toggle (Customizer, default true; false gives that
+   shell its plain rounds back). Keep the two the same: check_fit.py WARNs if
+   not, and measures the seam outline at all four corners.
+     - Clip: 45 degrees in plan, FACET_CLIP legs, on all four vertical corners,
+       the full depth of both shells, so each reads as one straight line from
+       the face to the back face.
+     - Bevel: FACET_BEVEL_W wide at FACET_BEVEL_ANGLE from the face plane.
+       Front shell: the whole face perimeter. Back shell: the top and side
+       edges of the rear face, NOT the bottom-rear edge (the print-bed datum
+       of the back shell, which prints standing on its fins; back_shell.scad).
+     - Corner facet: the plane u/FACET_CUT_U + v/FACET_CUT_V + w/FACET_CUT_W
+       = 1 in corner-local coordinates (u, v in from the two edges, w in from
+       the face). Front shell: all four face corners. Back shell: the two top
+       rear corners only (back_shell.scad: printability and the bed datum).
+   These dimensions are shared, so the two shells cannot drift apart; their
+   printability is asserted in each shell for its own print orientation. */
+FACET_CLIP = 2.0;        // plan-view 45-degree clip leg on each vertical corner, mm
+FACET_BEVEL_W = 2.0;     // bevel facet width (slant), mm
+FACET_BEVEL_ANGLE = 50;  // bevel angle from the face plane, deg (front shell, face-down: 40 from vertical)
+FACET_CUT_U = 9.0;       // corner facet: reach along the top/bottom edge from the corner, mm
+FACET_CUT_V = 9.0;       // corner facet: reach along the side edge from the corner, mm
+FACET_CUT_W = 6.5;       // corner facet: reach in depth from the face, mm (tiltF45: 45.6 deg from the front shell's bed; 4.0 gave 32 deg and needed support)
+FACET_MIN_WALL = 1.6;    // plastic kept behind a corner facet, normal to it (4 perimeters at 0.4): the gusset, mm
+FACET_BEVEL_INSET = FACET_BEVEL_W * cos(FACET_BEVEL_ANGLE); // 1.29: bevel width on the face
+FACET_BEVEL_RISE = FACET_BEVEL_W * sin(FACET_BEVEL_ANGLE);  // 1.53: bevel height up the side wall
+FACET_N = [1 / FACET_CUT_U, 1 / FACET_CUT_V, 1 / FACET_CUT_W]; // facet plane: FACET_N . [u, v, w] = 1
+FACET_GUSSET_C = 1 + FACET_MIN_WALL * norm(FACET_N);       // gusset plane: FACET_N . [u, v, w] = this
+FACET_CUT_Z_AT_CLIP = FACET_CUT_W * (1 - FACET_CLIP / max(FACET_CUT_U, FACET_CUT_V)); // 5.06: deepest point of a facet on the outer silhouette (on the clip)
+// The four corners as [X0, Q0, sx, sq]: corner-local u = sx * (X - X0), v = sq * (Q - Q0).
+FACET_CORNERS = [[0, FACE_H, 1, -1], [FACE_W, FACE_H, -1, -1], [0, 0, 1, 1], [FACE_W, 0, -1, 1]];
 
 // Outer silhouette in the face frame (X right, Q up, origin at the face's
 // bottom-left outer corner; the back shell's local X/Y are the same), inset by
-// i: three corners rounded r - i, concentric with the outer rounds, the
-// top-left one clipped at 45 degrees with FACET_CLIP legs, its flat moved i
-// inward (vertices k = FACET_CLIP + i * (sqrt(2) - 1) from the corner along
-// each edge). That is offset(delta = -i) of the i = 0 outline, so every wall,
-// lip and rim derived from it keeps its full thickness along the clip as well.
-module faceted_outline(r, i = 0) {
+// i: an octagon, every corner clipped at 45 degrees with FACET_CLIP legs, the
+// clips moved i inward with the sides (vertices k = FACET_CLIP + i * (sqrt(2)
+// - 1) from each corner along each edge). That is offset(delta = -i) of the
+// i = 0 outline, so every wall, lip and rim derived from it keeps its full
+// thickness along the clips too.
+module faceted_outline(i = 0) {
     k = FACET_CLIP + i * (sqrt(2) - 1);
+    polygon([[i, k], [k, i], [FACE_W - k, i], [FACE_W - i, k],
+             [FACE_W - i, FACE_H - k], [FACE_W - k, FACE_H - i], [k, FACE_H - i], [i, FACE_H - k]]);
+}
+
+// Corner-local (u, v, w) -> the shell's frame (X, Q, depth from the face the
+// facet is on), for corner c (an entry of FACET_CORNERS). Three corners are
+// mirrored: the children are symmetric cutters, so handedness does not matter.
+module facet_at(c) {
+    multmatrix([[c[2], 0, 0, c[0]], [0, c[3], 0, c[1]], [0, 0, 1, 0]]) children();
+}
+
+// Corner-local region FACET_N . [u, v, w] < c (the facet at c = 1, the gusset
+// plane at FACET_GUSSET_C) from 1mm outside the body (u, v, w >= -1): the
+// tetrahedron between (-1, -1, -1) and the plane's three points with two
+// coordinates at -1.
+module facet_corner_region(c) {
+    e = 1;
+    a = c * FACET_CUT_U; b = c * FACET_CUT_V; d = c * FACET_CUT_W;  // the plane's intercepts
+    hull()
+        polyhedron(points = [[-e, -e, -e],
+                             [a * (1 + e / b + e / d), -e, -e],
+                             [-e, b * (1 + e / a + e / d), -e],
+                             [-e, -e, d * (1 + e / a + e / b)]],
+                   faces = [[0, 1, 2], [0, 3, 1], [0, 2, 3], [1, 3, 2]]);
+}
+
+// Bevel along corner-local +u: section in (v, w) with legs FACET_BEVEL_INSET /
+// FACET_BEVEL_RISE, carried past the body so it cuts cleanly. Full size from
+// u = -5 to len_full; with runout > 0 it then shrinks to nothing (a section
+// wholly outside the body) over runout, otherwise it runs on full size to
+// len_full + 5.
+module facet_bevel_cutter(len_full, runout = 0) {
+    B = FACET_BEVEL_INSET;
+    HB = FACET_BEVEL_RISE;
+    e = 0.01;
     hull() {
-        translate([r, r]) circle(r = r - i, $fn = 48);
-        translate([FACE_W - r, r]) circle(r = r - i, $fn = 48);
-        translate([FACE_W - r, FACE_H - r]) circle(r = r - i, $fn = 48);
-        polygon([[i, FACE_H - k], [k, FACE_H - i], [k, FACE_H - k]]);
+        for (u = runout > 0 ? [-5, len_full] : [-5, len_full + 5])
+            translate([u, 0, 0]) rotate([90, 0, 90])
+                linear_extrude(height = e)
+                    polygon([[-5, -5], [B + 5 * B / HB, -5], [B, 0], [0, HB], [-5, HB + 5 * HB / B]]);
+        if (runout > 0)
+            translate([len_full + runout, 0, 0]) rotate([90, 0, 90])
+                linear_extrude(height = e)
+                    polygon([[-5, -5], [0, -5], [0, 0], [-5, 0]]);
     }
 }
+
+// Signed distance (mm, + = outside) from point p (shell frame X, Q) to the
+// half-plane FACET_N[0] u + FACET_N[1] v < c of corner k: the plan footprint
+// of a facet at depth w (c = 1 - w / FACET_CUT_W) or of a gusset. A lower
+// bound for the distance to the footprint itself, which is inside it.
+function facet_plan_dist(p, c, k) =
+    let(u = k[2] * (p[0] - k[0]), v = k[3] * (p[1] - k[1]))
+    (u * FACET_N[0] + v * FACET_N[1] - c) / norm([FACET_N[0], FACET_N[1]]);
+// Least facet_plan_dist over the points pts and the corners ks.
+function facet_min_dist(pts, c, ks = FACET_CORNERS) = min([ for (k = ks, p = pts) facet_plan_dist(p, c, k) ]);
 
 /* ===================== Pigtail notch (top wall) =====================
    The gap between the board's top edge (Q = QTOP = 53) and the top wall's inner

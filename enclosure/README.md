@@ -145,49 +145,73 @@ U201 is no longer on the front, so the old "U201 vs diamond" proximity
 note is obsolete. J501's FPC fold (courtyard bottom y=31.53) is not
 modelled in this file. Not rendered (no OpenSCAD).
 
-## Faceted top-left corner (`pilink-4pk`)
+## Faceted corners (`pilink-4pk`)
 
-The knob-side top corner is "gem-cut" instead of the plain 3mm round the
-other three corners keep. The design came out of several rounds of
-throwaway prototypes and the user approved it (2026-12-08). Rationale and
-every derived number are in the comments in `front_shell.scad` ("Faceted
-top-left corner") and `back_shell.scad` (next to `CORNER_R`).
+The body corners are "gem-cut" instead of plain 3mm rounds. The look was
+worked out on the knob-side top corner over several rounds of throwaway
+prototypes and the user approved it (2026-12-08). The user then asked for all
+four corners and every edge to match, the back corners included. The shared
+dimensions and modules are in `common.scad` ("Faceted corners"). The rationale
+and every derived number are in `front_shell.scad` ("Faceted corners") and
+`back_shell.scad` (next to `CORNER_R`, and "Faceted rear face").
 
-- **Clip:** a 45° plan-view clip with 2.0mm legs (`common.scad` `FACET_CLIP`)
-  on the vertical corner. It runs the full depth of both shells, so it reads
-  as one straight line from the face to the back. Both shells build their
-  outline from the shared `faceted_outline()`, and the cavity, the seam lip
-  and the back rabbet are offset inward from it. So the skirt stays 2.0mm, the
-  lip 0.85mm, the lip-to-rabbet gap 0.15mm and the back rim 1.0mm along the
-  clip too. (The prototype offset the rabbet from the round outline, which
-  left 0.83mm of rim against the 0.8mm floor.) The board's square corner clears
-  the cavity's corner chamfer by 0.47mm (0.5mm at the round corners).
-- **Bevel (front shell only):** 2.0mm wide at 50° from the face plane (1.29mm
-  in on the face, 1.53mm up the wall). It runs along the whole top and left
-  edges and tapers out over 10mm, ending 6mm before the top-right and
-  bottom-left rounds, so those corners are unchanged.
-- **Corner facet (front shell only):** the plane cutting 9mm / 9mm / 6.5mm
-  along the top edge / left edge / depth. It sits 45.6° from the bed, the
-  most front-facing tilt that still prints face-down without support (a
-  9/9/4mm facet at 32° needed support and was rejected). It meets the clip
-  5.06mm behind the face, well in front of the seam.
-- **Gusset:** without one, the facet would cut 0.71mm into the cavity's
-  corner. The cavity is cut back to 1.6mm behind the facet. That leaves a
-  small upward-facing wedge, 5.3mm deep at the corner and reaching 7.4mm
-  along the top and left walls. Asserts check that the gusset and the facet
-  stay at least 1mm from H4's standoff (nearest at face X 27.75), the panel
-  pocket and its ribbon relief, the SW101 pinhole, the encoder pocket / knob
-  cap (top at Q 37) and the PCB.
+- **Clips, both shells, all four corners:** a 45° plan-view clip with 2.0mm
+  legs (`FACET_CLIP`) on each vertical corner, through the full depth, so each
+  one reads as a single straight line from the face to the back. Both shells
+  build their outline from the shared `faceted_outline()`. The cavity, seam lip
+  and back rabbet are offset inward from it, so along every clip the skirt
+  stays 2.0mm, the lip 0.85mm, the lip-to-rabbet gap 0.15mm and the back rim
+  1.0mm. (The prototype offset the rabbet from the round outline, which left
+  0.83mm of rim against the 0.8mm floor.) The board's square corners clear the
+  cavity's corner chamfers by 0.47mm (0.5mm at the rounds). Below the rabbet,
+  each clip is 1.41mm from the back cavity's square corner.
+- **Front shell:**
+  - *Bevel:* 2.0mm wide at 50° from the face plane (1.29mm in on the face,
+    1.53mm up the wall) around the whole face perimeter. The bottom edge is
+    included: on this shell it is the front-bottom edge, ~9mm above the table.
+  - *Corner facets:* at all four face corners, cutting 9 / 9 / 6.5mm (along
+    the top or bottom edge / along the side edge / in depth). They sit 45.6°
+    from the bed, the most front-facing tilt that still prints face-down
+    without support (a 9/9/4mm facet at 32° needed support and was rejected).
+  - *Gussets:* without them, each facet would cut 0.71mm into its cavity
+    corner. The cavity is cut back to 1.6mm behind each facet, leaving a small
+    upward-facing wedge 5.3mm deep, reaching 7.4mm along the walls. Asserts
+    keep every gusset and facet at least 1mm in plan from every standoff,
+    button bore, pinhole, the knob cap / encoder pocket, the panel pocket /
+    ribbon relief / retainers, the pigtail notch and the antenna zone. The
+    closest is 2.73mm, H2/H3's standoffs. Every gusset also ends 1mm or more
+    in front of the PCB.
+- **Back shell:** it prints standing on its fins at the 30° lean, not
+  face-down, so each face's printability was re-derived for that orientation.
+  Overhang limit: 45°.
+  - *Top-rear corner facets* (same 9 / 9 / 6.5mm): they face slightly
+    upward, so they print. Their gussets: without them the facets would cut
+    1.13mm into the square cavity corners. Each gusset reaches bz 5.9 (the
+    seam rabbet starts at 7.9) and faces 85° from horizontal.
+  - *Rear bevel* along the top edge (faces up) and the two side edges (71°
+    from horizontal). The side bevels taper out over 10mm and end 9mm above
+    the bottom.
+  - *Bottom-rear corners: no facet and no bevel*, only the clip. The
+    bottom-rear edge is this shell's print-bed datum, and a 9/9/6.5 facet
+    there would sit 38° from horizontal, so it would need support. With 9mm
+    legs, the only support-free depths are ≤ 2.9mm (a shallow, mostly
+    backward-facing cut) or ≥ 28mm (deeper than the body, i.e. no facet).
+  - *Bottom clips:* they print at 52° from horizontal, better than the old
+    rounds, whose lowest strip was past the limit. The bottom fill now runs
+    out to the clips (X 2 from each side, was 3).
 - **Toggle:** `FACETED_CORNER_ENABLED` (Customizer, default `true`) in
   *each* of `front_shell.scad` and `back_shell.scad`. `false` gives that
-  shell back its plain round, triangle-for-triangle identical to the
-  pre-`pilink-4pk` render. Keep the two toggles the same.
-  `check_fit.py` WARNs if they differ, and it now measures the seam outline
-  step at all four corners on the meshes ("seam outline step").
+  shell back its plain rounds, triangle-for-triangle identical to the
+  pre-`pilink-4pk` render. Keep the two toggles the same: `check_fit.py`
+  WARNs if they differ. It also measures the seam outline step at all four
+  corners on the meshes ("seam outline step"). The facet and bevel
+  dimensions live in `common.scad`, not the Customizer, so the two shells
+  cannot drift apart.
 
-Not yet verified: a test print, to confirm the 45.6° facet and the 50° bevel
-really print face-down without support on the user's printer, and how the
-corner looks.
+Not yet verified: a test print. It should confirm that the front's 45.6°
+facets and 50° bevel print face-down without support, and that the back's
+facets, bevel and bottom clips print upright, on the user's printer. It
+should also show how the corners look.
 
 ## Display panel mount (`display_mount.scad`, `display_fit_test.scad`, `pilink-crd`)
 
@@ -903,7 +927,7 @@ surface angle from horizontal), not from a slicer.
   and the pigtail notch is beside it. Where the antenna goes is a separate
   decision, so it's filed as `pilink-8hx.12` (with the bosses below).
 - **Interior, minor:** the PCB bosses (Ø7/Ø7.5 x 7mm) and the spool post and
-  lugs (2.6mm) are cylinders off the back wall pointing 30° above
+  lugs (2.6mm; removed since, `pilink-1vs`) are cylinders off the back wall pointing 30° above
   horizontal. Only a strip along each underside is past 45° (the boss
   undersides are 30° for 7mm; H4's boss joins the top wall's). The USB-C
   opening's top face is a 30° ceiling 2mm deep and 13.2mm wide. A slicer
@@ -1034,6 +1058,15 @@ capacity is unaffected; the U.FL-to-spool run got shorter (about 12mm of
 free run to the spool's lug circle, was about 17mm).
 
 ### Pigtail slack stowage (`pilink-phg`)
+
+> **Removed (`pilink-1vs`, 2026-12-08, user request).** The printed post and
+> lugs described below (`pigtail_spool()`, the `SPOOL_*` constants and its
+> `check_fit.py` clearance check) are gone from `back_shell.scad`. The
+> section is kept as history. **Open question for the owner:** the pigtail's
+> excess (~210mm if it is the 240mm cable, ~70mm if the drawing's 100mm is
+> right) now has no modelled place to go. Is a shorter pigtail planned, an
+> antenna change that avoids routing excess coax inside the enclosure, or is
+> it meant to stay a loose, unmanaged loop in the rear cavity for now?
 
 The antenna pigtail is ~240mm per the part number
 KH-FPC2.4G-1.13IPEX-240 and the "CABLE RF-1.13-L=240 MM" row of Kinghelm's
