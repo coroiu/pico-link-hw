@@ -1,8 +1,8 @@
 // Pico Link enclosure -- back shell + rear fin stand (pilink-8hx.1, pilink-s98)
 //
 // Scope of THIS file: the back shell (PCB-mounting bosses, the clearance
-// cavity behind the PCB, the rear USB-C cutout and the top-wall pigtail
-// notch) plus the stand: two flat triangular fins off the
+// cavity behind the PCB, the rear USB-C cutout with its shroud (pilink-ipr)
+// and the top-wall pigtail notch) plus the stand: two flat triangular fins off the
 // back wall, each carrying two rubber-foot pads, printed in one piece with
 // the shell (pilink-s98, replaces the glued two-leg A-frame and the base
 // strip with feet). The front shell, knob, plungers and antenna mount are
@@ -60,8 +60,8 @@
 /* [Stand] */
 // Body lean back from vertical, degrees (30: user decision 2026-12-02, pilink-8hx.10, after a printed sample tipped forward too easily at 25, the 2026-11-17 value; the ADR started from ~15). Fins, pads and the tip-over estimate all follow it. A smaller lean moves the CoG forward: with the front pads flush behind the rear-bottom edge (FRONT_FOOT_OFFSET 0) the forward tip-over margin (body CoG, fins left out; check_fit.sh 2026-12-02) is ~3.8mm at 30 (with the bottom fill, pilink-8hx.11; ~4.0 without), ~1.2 at 25, and negative below ~22.6 (the assert stops the render; raise FRONT_FOOT_OFFSET to compensate: each +1 adds ~1mm).
 LEAN_DEG = 30; // [8:1:40]
-// How far the fin bottoms reach below the body's lowest (rear-bottom) edge, mm. 0 = flush: the float then comes from the rubber feet only.
-FLOAT_GAP = 0; // [0:0.5:15]
+// How far the fin bottoms reach below the body's lowest (rear-bottom) edge, mm. 0 = flush: the float then comes from the rubber feet only. 8 (pilink-ipr, user request 2026-12-08: the cable interferes with the table and tips the unit, so the stance is raised; was 0): J401 sits 8mm higher, a 6.3mm cable boot reaches the table 40.8mm along the cable instead of 24.8, and the bottom fill grows down to the bed. A starting point, not a user-given target: retune after a real test. Static tip-over (check_fit.sh mass model, vs 0): front margin 3.09mm (3.22), but the CoG is 6mm higher, so it tips forward after 4.8 deg of tilt (6.0) and a button press tips it back at 3.39 N (7.45; the ADR's press estimate is ~2.5 N). The model does NOT cover a cable pulling sideways or back on J401, which has more leverage at the taller stance.
+FLOAT_GAP = 8; // [0:0.5:15]
 
 /* [Fins] */
 // Fin thickness, mm (lateral). The fins stay this thin except at the foot pads.
@@ -116,6 +116,16 @@ BOTTOM_FILL = true;
 /* [Styling] */
 // pilink-4pk: faceted corners matching the front shell: 45-degree plan-view clips (common.scad FACET_CLIP, 2.0mm legs) on all four vertical corners instead of the CORNER_R rounds, a bevel along the rear face's top and side edges (not the bottom-rear edge, the print-bed datum) and corner facets at the two top rear corners (the bottom rear ones would need support). false = the plain rounds. Keep front_shell.scad's FACETED_CORNER_ENABLED the same, or the outline steps at the seam.
 FACETED_CORNER_ENABLED = true;
+
+/* [USB-C opening] */
+// pilink-ipr: a shroud inside the back wall that closes the view past J401 into the cavity: the plug opening steps down, just behind the receptacle's mating face, to a collar hugging the connector's 9.0 x 3.2 shell. false = the plain opening cut straight through into the cavity.
+USBC_SHROUD = true;
+// Gap per side between the collar and J401's shell, mm. 0.5 covers the back shell's float on the board (lip 0.15 + board hole 0.1), the connector in its holes (~0.1), the shell's 9.0 vs ~9.2 drawing measurement and FDM hole shrink; it is also the width of the dark ring left visible round the connector.
+USBC_SHROUD_CLEARANCE = 0.5; // [0.3:0.05:1.5]
+// Collar thickness along the connector axis, mm. Looking in more than atan(clearance / depth) off axis (18 deg at 0.5 / 1.5), the ring shows the collar's own wall, not the cavity.
+USBC_SHROUD_DEPTH = 1.5; // [0.8:0.1:3]
+// Extra per side on the plug opening over the 13.2 x 7.4 it had before pilink-ipr (a max-spec 12.35 x 6.5 overmould + ~0.85), mm: the plug now runs 0.8mm further down the opening before it meets the step, so a little more room makes insertion easier.
+USBC_OPENING_GROW = 0.5; // [0:0.1:1.5]
 
 /* [Render] */
 // What to render: the assembly view, or the printable back shell (with its fins) alone.
@@ -301,8 +311,14 @@ USBC_BOSS_RISE = 0.0;
 // USBC_MATING_BZ), so a full-size plug has to pass the opening to seat. USB-IF
 // Type-C spec (rev 1.2) max overmould is 12.35 x 6.5mm with 6.65mm of plug past
 // it; opening = overmould + ~0.85mm FDM clearance, corners radiused.
-USBC_CUTOUT_W   = 13.2;
-USBC_CUTOUT_H   = 7.4;
+// pilink-ipr: + USBC_OPENING_GROW per side (14.2 x 8.4 at the default), see
+// "USB-C shroud" below. This is the opening at the back wall's outer face.
+USBC_PLUG_OVERMOULD_W = 12.35;  // USB-IF Type-C rev 1.2 max overmould
+USBC_PLUG_OVERMOULD_H = 6.5;
+USBC_CUTOUT_W0  = 13.2;         // the opening before pilink-ipr
+USBC_CUTOUT_H0  = 7.4;
+USBC_CUTOUT_W   = USBC_CUTOUT_W0 + 2 * USBC_OPENING_GROW;   // 14.2
+USBC_CUTOUT_H   = USBC_CUTOUT_H0 + 2 * USBC_OPENING_GROW;   // 8.4
 USBC_CUTOUT_R   = 1.0;
 USBC_MATING_BZ  = BACK_WALL_T + REAR_CLEARANCE - USBC_HEIGHT_ABOVE_PCB; // 2.5: mating face depth below the outer face
 USBC_BOSS_PAD_W = 18.0;  // raised-boss footprint around the cutout
@@ -579,14 +595,179 @@ module rear_facet_cuts() {
 }
 assert(RABBET_BZ0 > BACK_WALL_T + REAR_CLEARANCE - 1.5, "seam rabbet reaches too far down the walls");
 
+// =====================================================================
+// USB-C shroud (pilink-ipr)
+// =====================================================================
+// User request 2026-12-08: from outside you could see past J401 into the
+// cavity. The plug opening (USBC_CUTOUT_W x _H, sized for a max-spec plug
+// overmould) used to run straight through the 2mm back wall, and the
+// connector's shell behind it is only 9.0 x 3.2 (USBC finding), so a
+// straight-in view saw ~68 mm2 of the PCB's back round the shell.
+//
+// The shroud is a solid block on the back wall's inner face round the
+// opening. The cut through it is:
+//   - the plug opening, from the outer face (bz 0) down to the step plane
+//     USBC_SHROUD_BZ0 = USBC_MATING_BZ (2.5) + USBC_SHROUD_PLUG_GAP (0.3) =
+//     2.8. A mated plug's overmould stops at or short of the receptacle's
+//     mating face (the plug's metal shell goes into the receptacle, the
+//     overmould can't), so it never reaches the step; the 0.3 covers the
+//     receptacle sitting a little low (height tolerance / seating).
+//   - from there a collar hole USBC_SHROUD_DEPTH (1.5) deep, the shell's
+//     outline grown by USBC_SHROUD_CLEARANCE (0.5) all round, then open
+//     into the cavity. 10.0 x 4.2 at the defaults.
+// Clearance: 0.5 per side, against a stack-up of the back shell's float on
+// the board (seam lip LIP_CLEARANCE 0.15 to the front shell, which holds the
+// board by the screws: ~0.1 in the board holes), the connector's float in its
+// plated holes (~0.1), the shell's width (9.0 here; the finding re-measured
+// ~9.2 off the drawing, +0.1 per side) and FDM holes printing small (~0.1).
+// Worst case ~0.55, RSS ~0.3. The shell's corner shape isn't in the finding
+// or the footprint (rectangles only), so the hole is the Minkowski offset of
+// a SQUARE-cornered 9.0 x 3.2 box (USBC_SHELL_CORNER_R 0, ASSUMED): 0.5 clear
+// everywhere, the same box check_fit.py models. A USB-C shell is normally
+// obround; if this one is, the ring is wider at the four corners (up to
+// ~1.2mm on the diagonal for R 1.6 ends) and USBC_SHELL_CORNER_R can be set
+// from a measured part to close them.
+// Straight in, the 0.5mm ring round the shell is all that still shows the
+// cavity (~13 mm2, was ~68); more than atan(0.5 / 1.5) = 18 deg off axis
+// (31 deg looking past the top, whose hole face is drafted, see below) it
+// shows the collar's own wall.
+// The collar ends USBC_SHROUD_BZ1 (4.3) deep, 4.7mm above the PCB's back
+// surface (bz 9.0): it hugs only the top 1.8mm of the 6.5mm connector,
+// where the body is the plain shell. The ~9.0 x 5.3 back-side courtyard of
+// J401 is set by its pads and peg tabs at the PCB (USBC finding), well
+// clear. Other B.Cu parts under the block: check_fit.py's envelope check.
+//
+// Printing: the shell prints standing on its fins at LEAN_DEG (see "Faceted
+// rear face" for the n_y test). Every face of the shroud:
+//   - step face and the plug opening's walls, n = [0, 0, -1]: n_y =
+//     -sin(LEAN) = -0.5, 60 deg from horizontal: PRINTS (like the rear face).
+//   - collar's inner end face, n = [0, 0, +1]: faces up.
+//   - side faces (n = [+-1, 0, 0]) vertical; floors face up.
+//   - the plug opening's ceiling, the collar hole's ceiling and the block's
+//     underside: as plain faces (n = [0, -1, 0]) these face down at LEAN_DEG
+//     = 30 deg from horizontal, which needs support (README noted the old
+//     opening's 2mm ceiling as a supported overhang). So all three are
+//     drafted: tilted USBC_DRAFT = FACET_PRINT_MIN - LEAN_DEG (15 deg) in the
+//     local frame, rising going inward (n = [0, -cos d, sin d]: n_y =
+//     -cos(d + LEAN)), so they sit at exactly 45 deg, on the limit, like the
+//     bottom fill's chamfers. The opening's ceiling rises from the outer face
+//     (the outer opening keeps its size), the collar's from the step plane
+//     (the collar is tightest there, where it hides the cavity), the block's
+//     underside from WALL below the opening's floor at the step plane. The
+//     rounded corners' faces lean less than the flat ceiling (n_y peaks at
+//     the top), so the flat ceiling is the worst case. Nothing here needs
+//     support at LEAN 30; asserted below for any LEAN_DEG.
+USBC_SHROUD_PLUG_GAP = 0.3;    // step plane behind the receptacle's mating face, mm
+USBC_SHROUD_BZ0 = USBC_MATING_BZ + USBC_SHROUD_PLUG_GAP;   // 2.8: step plane
+USBC_SHROUD_BZ1 = USBC_SHROUD_BZ0 + USBC_SHROUD_DEPTH;     // 4.3: collar's inner end
+USBC_SHROUD_WALL = 1.2;        // block wall round the plug opening (3 perimeters at 0.4)
+USBC_SHELL_CORNER_R = 0;       // J401 shell outline corner radius: ASSUMED square, see above
+USBC_COLLAR_W = USBC_SHELL_W + 2 * USBC_SHROUD_CLEARANCE;  // 10.0
+USBC_COLLAR_H = USBC_SHELL_H + 2 * USBC_SHROUD_CLEARANCE;  // 4.2
+USBC_COLLAR_R = USBC_SHELL_CORNER_R + USBC_SHROUD_CLEARANCE; // 0.5: concentric with the shell's corners
+USBC_DRAFT = max(0, FACET_PRINT_MIN - LEAN_DEG);           // 15 deg
+USBC_DRAFT_T = tan(USBC_DRAFT);
+USBC_OPEN_Q0 = USBC_QFACE - USBC_CUTOUT_H / 2;             // 11.8: plug opening floor
+USBC_OPEN_Q1 = USBC_QFACE + USBC_CUTOUT_H / 2;             // 20.2: ...ceiling at the outer face
+USBC_COLLAR_Q0 = USBC_QFACE - USBC_COLLAR_H / 2;           // 13.9
+// Block: X and top flat, underside drafted (WALL below the opening's floor at the step plane).
+USBC_BLOCK_X0 = USBC_PFACE - USBC_CUTOUT_W / 2 - USBC_SHROUD_WALL;
+USBC_BLOCK_X1 = USBC_PFACE + USBC_CUTOUT_W / 2 + USBC_SHROUD_WALL;
+USBC_BLOCK_Q1 = USBC_OPEN_Q1 + USBC_SHROUD_BZ0 * USBC_DRAFT_T + USBC_SHROUD_WALL;  // 22.15
+function usbc_block_q0(bz) = USBC_OPEN_Q0 - USBC_SHROUD_WALL + (bz - USBC_SHROUD_BZ0) * USBC_DRAFT_T;
+// World-up component of the face normals (n_y, see "Faceted rear face").
+USBC_DRAFTED_NY = -cos(USBC_DRAFT) * cos(LEAN_DEG) + sin(USBC_DRAFT) * sin(LEAN_DEG);  // -0.71: ceilings, block underside
+USBC_STEP_NY = -sin(LEAN_DEG);                                                         // -0.5: step face, opening walls
+// Clearances, real geometry: collar to the shell's flat sides and, at the
+// corners, between the concentric corner arcs.
+USBC_COLLAR_CLR = min((USBC_COLLAR_W - USBC_SHELL_W) / 2, (USBC_COLLAR_H - USBC_SHELL_H) / 2,
+                      USBC_COLLAR_R - USBC_SHELL_CORNER_R);
+USBC_STEP_W = min((USBC_CUTOUT_W - USBC_COLLAR_W) / 2, (USBC_CUTOUT_H - USBC_COLLAR_H) / 2);  // 2.1: step round the collar
+USBC_PLUG_CLR = min((USBC_CUTOUT_W - USBC_PLUG_OVERMOULD_W) / 2, (USBC_CUTOUT_H - USBC_PLUG_OVERMOULD_H) / 2);  // 0.93
+USBC_COLLAR_TO_PCB = BACK_WALL_T + REAR_CLEARANCE - USBC_SHROUD_BZ1;    // 4.7
+// Least plan distance from the block to a boss.
+function rect_dist(p, x0, x1, q0, q1) = norm([max(x0 - p[0], 0, p[0] - x1), max(q0 - p[1], 0, p[1] - q1)]);
+USBC_BLOCK_BOSS_MARGIN = min([ for (i = [0 : len(PCB_MOUNT_HOLES_FACE) - 1])
+    rect_dist(PCB_MOUNT_HOLES_FACE[i], USBC_BLOCK_X0, USBC_BLOCK_X1, usbc_block_q0(BACK_WALL_T), USBC_BLOCK_Q1)
+    - ((i == 3) ? BOSS_OD_H4 : BOSS_OD) / 2 ]);
+// Area a straight-in view sees past the shell into the cavity.
+function rr_area(w, h, r) = w * h - (4 - PI) * r * r;
+USBC_VIEW_OPEN_W0 = rr_area(USBC_CUTOUT_W0, USBC_CUTOUT_H0, USBC_CUTOUT_R) - USBC_SHELL_W * USBC_SHELL_H;  // ~68 before pilink-ipr
+USBC_VIEW_OPEN = (USBC_SHROUD ? rr_area(USBC_COLLAR_W, USBC_COLLAR_H, USBC_COLLAR_R)
+                              : rr_area(USBC_CUTOUT_W, USBC_CUTOUT_H, USBC_CUTOUT_R)) - USBC_SHELL_W * USBC_SHELL_H;
+assert(USBC_PLUG_CLR >= 0.4, str("USB-C opening leaves a max-spec plug overmould only ", USBC_PLUG_CLR, "mm per side"));
+if (USBC_SHROUD) {
+    assert(USBC_COLLAR_CLR >= 0.3, str("USB-C shroud collar only ", USBC_COLLAR_CLR, "mm from J401's shell"));
+    assert(USBC_SHROUD_BZ0 - USBC_MATING_BZ >= 0.2, "USB-C shroud step not behind J401's mating face: it would stop the plug's overmould");
+    assert(USBC_SHROUD_BZ0 >= BACK_WALL_T, "USB-C shroud step inside the back wall");
+    assert(USBC_STEP_W >= 1.0, "USB-C collar barely smaller than the plug opening: it hides nothing");
+    assert(USBC_COLLAR_TO_PCB >= 2.0, "USB-C collar reaches down J401 to within 2mm of the PCB (pads / peg tabs)");
+    assert(USBC_BLOCK_X0 >= WALL_T + 1 && USBC_BLOCK_X1 <= FACE_W - WALL_T - 1 && usbc_block_q0(BACK_WALL_T) >= WALL_T + 1
+           && USBC_BLOCK_Q1 <= FACE_H - WALL_T - 1, "USB-C shroud block runs into a side / bottom / top wall");
+    assert(USBC_BLOCK_BOSS_MARGIN >= 1.0, str("USB-C shroud block within 1mm (", USBC_BLOCK_BOSS_MARGIN, ") of a boss"));
+    assert(facet_down_tilt(USBC_DRAFTED_NY) >= FACET_PRINT_MIN - 1e-6,
+           str("USB-C shroud ceilings / underside need support at LEAN_DEG ", LEAN_DEG));
+    assert(facet_down_tilt(USBC_STEP_NY) >= FACET_PRINT_MIN - 1e-6, str("USB-C shroud step face needs support at LEAN_DEG ", LEAN_DEG));
+}
+echo(USBC_SHROUD
+    ? str("[pilink-ipr] USB-C shroud: opening ", USBC_CUTOUT_W, " x ", USBC_CUTOUT_H, " (overmould clearance ", USBC_PLUG_CLR,
+          "/side) to the step at bz ", USBC_SHROUD_BZ0, " (mating face ", USBC_MATING_BZ, "), collar ", USBC_COLLAR_W, " x ",
+          USBC_COLLAR_H, " R", USBC_COLLAR_R, " to bz ", USBC_SHROUD_BZ1, " (shell clearance ", USBC_COLLAR_CLR, ", ",
+          USBC_COLLAR_TO_PCB, " above the PCB), block X ", USBC_BLOCK_X0, "..", USBC_BLOCK_X1, " Q ", usbc_block_q0(BACK_WALL_T),
+          "..", USBC_BLOCK_Q1, " (boss margin ", USBC_BLOCK_BOSS_MARGIN, "); straight-in view into the cavity ", USBC_VIEW_OPEN,
+          " mm2 (was ", USBC_VIEW_OPEN_W0, "), blocked beyond ", atan(USBC_SHROUD_CLEARANCE / USBC_SHROUD_DEPTH),
+          " deg off axis; print: draft ", USBC_DRAFT, " -> ceilings/underside ", facet_down_tilt(USBC_DRAFTED_NY),
+          " deg, step ", facet_down_tilt(USBC_STEP_NY), " deg from horizontal")
+    : str("[pilink-ipr] USB-C shroud OFF: opening ", USBC_CUTOUT_W, " x ", USBC_CUTOUT_H, " straight into the cavity; view into it ",
+          USBC_VIEW_OPEN, " mm2"));
+
+// A drafted prism, exact (no hull end slabs, so no undrafted sliver at an
+// end): from depth bz_a to bz_b, cross-section a rounded rect w wide (left
+// edge x0, corner radius r; r = 0 gives a plain rectangle) between q_lo(bz)
+// and q_hi(bz), each linear in bz between the given end values. As a
+// polyhedron of the two end rings joined face to face.
+function rr_ring(w, h, r, n = 12) = r <= 0 ? [[0, 0], [w, 0], [w, h], [0, h]] :
+    [ for (k = [0 : 3]) let(c = [[w - r, r], [w - r, h - r], [r, h - r], [r, r]][k])
+        for (i = [0 : n]) let(a = -90 + 90 * k + 90 * i / n) c + r * [cos(a), sin(a)] ];
+module drafted_prism(x0, w, r, bz_a, q_lo_a, q_hi_a, bz_b, q_lo_b, q_hi_b) {
+    ra = rr_ring(w, q_hi_a - q_lo_a, r);
+    rb = rr_ring(w, q_hi_b - q_lo_b, r);
+    n = len(ra);
+    pts = concat([ for (p = ra) [x0 + p[0], q_lo_a + p[1], bz_a] ],
+                 [ for (p = rb) [x0 + p[0], q_lo_b + p[1], bz_b] ]);
+    polyhedron(points = pts, faces = concat(
+        [[ for (i = [0 : n - 1]) i ]],                     // bz_a end (normal -bz)
+        [[ for (i = [n - 1 : -1 : 0]) n + i ]],            // bz_b end (normal +bz)
+        [ for (i = [0 : n - 1]) [i, n + i, n + (i + 1) % n, (i + 1) % n] ]), convexity = 2);
+}
+// Plug opening or collar hole centred on J401 in X, floor at q0, h tall at
+// bz_ref, its ceiling rising USBC_DRAFT_T per mm of bz.
+module usbc_drafted_hole(w, h, r, q0, bz_ref, bz_a, bz_b) {
+    drafted_prism(USBC_PFACE - w/2, w, r,
+                  bz_a, q0, q0 + h + (bz_a - bz_ref) * USBC_DRAFT_T,
+                  bz_b, q0, q0 + h + (bz_b - bz_ref) * USBC_DRAFT_T);
+}
+
+// The solid round the opening, on the back wall's inner face (buried 0.5
+// into the wall) down to the collar's inner end.
+module usbc_shroud_solid() {
+    if (USBC_SHROUD)
+        drafted_prism(USBC_BLOCK_X0, USBC_BLOCK_X1 - USBC_BLOCK_X0, 0,
+                      BACK_WALL_T - 0.5, usbc_block_q0(BACK_WALL_T - 0.5), USBC_BLOCK_Q1,
+                      USBC_SHROUD_BZ1, usbc_block_q0(USBC_SHROUD_BZ1), USBC_BLOCK_Q1);
+}
+
 // pilink-9i4: the J401 boss pad (and its cable-vs-table clamp) is gone; the
 // 7.0mm cavity holds the connector entirely inside the shell.
+// pilink-ipr: the plug opening (drafted ceiling, see "USB-C shroud") down to
+// the step plane, then the collar hole on into the cavity; without the shroud
+// the opening runs on into the cavity.
 module usbc_cutout() {
-    translate([USBC_PFACE - USBC_CUTOUT_W/2,
-               USBC_QFACE - USBC_CUTOUT_H/2,
-               -USBC_BOSS_RISE - 0.5])
-        linear_extrude(height = USBC_BOSS_RISE + BACK_SHELL_DEPTH + 1.0)
-            rounded_rect(USBC_CUTOUT_W, USBC_CUTOUT_H, USBC_CUTOUT_R);
+    usbc_drafted_hole(USBC_CUTOUT_W, USBC_CUTOUT_H, USBC_CUTOUT_R, USBC_OPEN_Q0, 0,
+                      -USBC_BOSS_RISE - 0.5, USBC_SHROUD ? USBC_SHROUD_BZ0 : BACK_WALL_T + 0.5);
+    if (USBC_SHROUD)
+        usbc_drafted_hole(USBC_COLLAR_W, USBC_COLLAR_H, USBC_COLLAR_R, USBC_COLLAR_Q0, USBC_SHROUD_BZ0,
+                          USBC_SHROUD_BZ0 - 0.5, USBC_SHROUD_BZ1 + 0.5);
 }
 
 // pilink-6lz: relief in the top wall so the Ø1.13 pigtail can cross the PCB
@@ -611,6 +792,7 @@ module back_shell_local() {
             back_shell_shell();
             pcb_mount_boss_solids();
             bottom_fill();   // pilink-8hx.11, see "Bottom fill" below
+            usbc_shroud_solid();   // pilink-ipr, see "USB-C shroud"
         }
         usbc_cutout();
         pigtail_notch_cutout();
@@ -1032,8 +1214,18 @@ module feet_display() {
 // front shell, knob, plungers and display 0.75 further forward: 27.88 / 10.65
 // at LEAN 30 (check_fit.py 2026-12-05), body 85 g; front tip margin 3.32mm
 // (was 3.78), 5.06mm with the fins.
-COG_Q  = 27.9;    // mm up the face
-COG_BZ = 10.65;   // mm forward of the back wall's outer face (pilink-crd; was 10.1)
+// pilink-ipr: FLOAT_GAP 8 grows the bottom fill (it reaches the bed, ~6 g
+// solid, much of it below and behind the rear-bottom edge) and the USB-C
+// shroud adds 0.33 g at Q 16.5 / bz 3.3: 26.10 / 9.88 at LEAN 30, FLOAT 8
+// (check_fit.sh 2026-12-08), body 88 g, fins 10.9 g. Front tip margin 3.09mm
+// (3.22 on master by the same model; the scad echo said 3.33 with the old
+// constants), 5.00 with the fins, but the CoG is 36.9mm above the table (was
+// 30.7), so it tips after 4.8 deg of forward tilt (was 6.0), and a button
+// press tips it back at 3.39 N (was 7.45: the press point is 8mm higher, its
+// arm about the rear feet 12.0mm, was 5.1). The shroud alone moves the CoG
+// 0.003mm. The fill's size follows FLOAT_GAP, so re-measure when changing it.
+COG_Q  = 26.1;    // mm up the face (pilink-ipr; was 27.9)
+COG_BZ = 9.88;    // mm forward of the back wall's outer face (pilink-ipr; was 10.65)
 COG_Y = w_y(COG_Q, COG_BZ);
 COG_Z = w_z(COG_Q, COG_BZ);
 TIP_MARGIN_FRONT = (FRONT_FOOT_Z + FOOT_DIA/2) - COG_Z;   // CoG to the front feet's front edge

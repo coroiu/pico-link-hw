@@ -615,7 +615,7 @@ Online configurators such as MakerWorld's Parametric Model Maker take one
 `dist/back_shell_customizer.scad` is a generated copy of `back_shell.scad`
 with `common.scad` pasted in where the `include` was. OpenSCAD's `include`
 is plain text substitution, so the copy evaluates exactly like the source.
-The Customizer parameters (Stand / Fins / Feet / Fasteners / Printing / Render) stay at the top,
+The Customizer parameters (Stand / Fins / Feet / Fasteners / Printing / Styling / USB-C opening / Render) stay at the top,
 and the pasted constants land after `/* [Hidden] */`. There is one
 deliberate difference: the copy's `PART` default is `back_shell` (the
 printable part, shell plus fins), not the source's `assembly`, so a
@@ -637,7 +637,7 @@ still in the dropdown. The override lives in `TARGETS` in
   dropdown's options.
 - **To upload it:** on MakerWorld, open Parametric Model Maker, create a
   model and upload `enclosure/dist/back_shell_customizer.scad` as the only
-  file (no `common.scad`). The parameter panel shows the six sections, and
+  file (no `common.scad`). The parameter panel shows the eight sections, and
   the default output is already the printable part, so no preset is needed.
 - **Where it runs:** the target is MakerWorld's Parametric Model Maker, or a
   local OpenSCAD 2019.05 or newer. **Thingiverse's Customizer can't render
@@ -648,6 +648,111 @@ still in the dropdown. The override lives in `TARGETS` in
   face lists). Only 2021.01 has been tested. Reports differ on which build
   MakerWorld runs (2021.01 or a recent development snapshot), and either
   should render it. Nobody has tried it on the live site yet.
+
+### Raised stance and USB-C shroud (`pilink-ipr`)
+
+Two changes the user asked for together (2026-12-08), both in
+`back_shell.scad`.
+
+**Raised stance: `FLOAT_GAP` 8 (was 0).** The user reported the USB-C
+cable interfering with the table and tipping the unit. `FLOAT_GAP` makes
+the fins reach further below the body, so the body, and J401 with it, sits
+8mm higher while the feet stay on the same table. (`FOOT_H` is display
+only and changes nothing printed.) What it changes:
+- A 6.3mm cable boot leaving J401 along its axis (30° below horizontal)
+  reaches the table **40.8mm** along the cable, up from 24.8mm (scad echo,
+  feet ignored, so the real figure is a little more).
+- The printed part is 61.7mm tall standing on its fins (was 53.7).
+- The bottom fill (`pilink-8hx.11`) reaches down to the bed and closes
+  the float under the body, as documented below. Its rear face now sticks
+  out 8mm behind the rear-bottom edge at the bed, and it weighs more:
+  body 88 g, was 85 (~6 g of fill, solid, was ~1.5), fins 10.9 g (was 9.0).
+- Static tip-over from the `check_fit.sh` mass model (CoG vs the feet,
+  the shroud's mass included), run 2026-12-08 on this branch and on master:
+
+  | | master (FLOAT 0) | FLOAT 8 + shroud |
+  |---|---|---|
+  | body CoG, local Q / bz | 27.73 / 10.67 | 26.10 / 9.88 |
+  | CoG above the table | 30.7mm | 36.9mm |
+  | front margin (no fins / with fins) | 3.22 / 5.01mm | 3.09 / 5.00mm |
+  | forward tilt before it tips | 6.0° | 4.8° |
+  | back margin, tilt | 41.84mm, 53.7° | 41.85mm, 48.6° |
+  | button press to tip it back | 7.45 N | **3.39 N** |
+  | knob roll, nominal / worst | 3.28x / 1.93x | 3.54x / 2.08x |
+
+  The front margin hardly moves, as the bead's investigation found (the
+  scad's own echo, 3.33, uses the stored `COG_Q`/`COG_BZ`, which were
+  now >0.5mm off and are updated to 26.1 / 9.88). But the CoG sits 6mm
+  higher, so the tilt it takes to tip forward drops from 6.0° to 4.8°.
+  The bigger change is backwards: a button press (along the face normal,
+  at the A/B/X/Y diamond) now acts 8mm higher above the rear feet, its
+  arm grows from 5.1 to 12.0mm, and the force to tip it back halves to
+  3.39 N. That's still above the ADR's ~2.5 N press estimate, but the
+  margin is much thinner. The shroud's 0.33 g (Q 16.5, bz 3.3) moves the
+  CoG by 0.003mm; all of the above is the raise.
+- **What that model doesn't cover:** it is static, gravity only. A cable
+  pulling sideways or backwards on J401 now acts 8mm higher above the
+  table, so the same pull has more leverage to tip the unit than before.
+  The raise trades the cable dragging on the table for that. Nobody has
+  measured either effect.
+- 8 is a starting point, not a target the user gave. It's the `FLOAT_GAP`
+  slider in the Customizer `[Stand]` section, so retune it after a real
+  test with a real cable.
+
+**USB-C shroud (`USBC_SHROUD`, Customizer `[USB-C opening]`).** From
+outside you could see past J401 into the cavity. The plug opening is sized
+for a max-spec plug overmould (12.35 x 6.5) and ran straight through the
+2mm back wall, but the connector's shell behind it is only 9.0 x 3.2. A
+straight-in view saw ~68 mm² of the PCB's back round the shell. Now a
+solid block sits on the back wall's inner face round the opening:
+- The plug opening (now **14.2 x 8.4**: +`USBC_OPENING_GROW` 0.5 per
+  side over the old 13.2 x 7.4, ~0.93 per side round a max-spec overmould,
+  because the plug now runs 0.8mm further down it) runs from the outer face
+  to a **step 2.8mm deep**: 0.3 behind the receptacle's mating face (2.5).
+  A mated plug's overmould can't pass the mating face, so it never reaches
+  the step. The 0.3 covers a receptacle sitting a little low.
+- From the step a **collar** 1.5mm deep (`USBC_SHROUD_DEPTH`) hugs the
+  shell: **10.0 x 4.2, R 0.5**, the 9.0 x 3.2 shell grown by
+  `USBC_SHROUD_CLEARANCE` **0.5** all round. The 0.5 covers the back
+  shell's float on the board (seam lip 0.15, board holes ~0.1), the
+  connector's float in its plated holes (~0.1), the shell's width (the
+  finding re-measured ~9.2 off the drawing) and FDM holes printing small:
+  worst case ~0.55, RSS ~0.3. The collar ends 4.7mm above the PCB, so it
+  only surrounds the plain shell at the connector's top, clear of the
+  pads and peg tabs at the board.
+- **Result:** straight in, only the 0.5mm ring round the shell still shows
+  the cavity: ~13 mm², was ~68. More than 18° off axis (atan 0.5/1.5; 31°
+  looking past the top) the ring shows the collar's wall instead.
+  `check_fit.sh` measures J401's envelope 0.50mm from the shell (was 2.16).
+- **Assumed:** the shell's corner shape. Neither the finding nor the
+  footprint gives it (rectangles only), so the collar is the offset of a
+  square-cornered 9.0 x 3.2 box, the same box `check_fit.py` models. USB-C
+  shells are normally obround. If this one is, the ring is wider at the
+  four corners (up to ~1.2mm on the diagonal for R 1.6 ends), and
+  `USBC_SHELL_CORNER_R` can be set from a measured part to close them.
+- **Printing** (upright on the fins, leaning 30°; same n_y test as the
+  faceted rear face): the step face and the opening's walls face down at
+  60° from horizontal and the collar's inner face points up: fine. As plain
+  faces, the opening's ceiling, the collar's ceiling and the block's
+  underside would face down at 30°, which needs support (the old opening's
+  2mm ceiling did). All three are drafted 15° (`45 - LEAN_DEG`), rising
+  going inward, so they sit at exactly 45°, like the bottom fill's chamfers.
+  The outer opening keeps its size, and the collar is tightest at the step,
+  where it hides the cavity. Asserted for any `LEAN_DEG`. Measured on the
+  printable STL, the downward faces round the opening are now all at 45° or
+  steeper (187 mm²). Before, 25 mm² there was at 30°.
+- Asserts: overmould clearance >= 0.4 per side, collar to shell >= 0.3,
+  step >= 0.2 behind the mating face, the collar >= 1.0 inside the opening,
+  >= 2mm above the PCB, the block clear of the walls and >= 1mm from every
+  boss (33mm), both print angles.
+- `USBC_SHROUD = false` gives the plain opening (still drafted, still
+  14.2 x 8.4) cut straight into the cavity.
+
+Not verified: a printed fit with a real cable (does every plug seat past
+the 14.2 x 8.4 opening and the step, and does the collar clear the real
+connector after assembly tolerances), the shell's real corner shape, how
+the 45° drafted faces print, and the tip-over behaviour of a real unit with
+a real cable at the taller stance.
 
 ### Rear fin stand (`pilink-s98`)
 
@@ -725,7 +830,7 @@ user decision 2026-12-02 after the printed sample tipped over too easily at
 the 2026-11-17 value of 25, `pilink-8hx.10`; slider 8..40, but with the
 default front pads the CoG is ahead of them below ~22.5 and the assert stops
 the render: raise `FRONT_FOOT_OFFSET` for a smaller lean),
-`FLOAT_GAP` (0 = fin bottoms flush with the body's lowest edge, which with
+`FLOAT_GAP` (8 since `pilink-ipr`, see above; 0 = fin bottoms flush with the body's lowest edge, which with
 the body leaning back is the back wall's bottom-outer edge; the float then
 comes from the feet alone), `FIN_T`, `FIN_OFFSET_X`, `FIN_TOP_Q`,
 `FIN_REACH`, `FOOT_DIA` (6.5, the user's feet), `FOOT_RECESS_DEPTH`,
@@ -862,6 +967,7 @@ FLOAT 0 the table sits `FOOT_H - FOOT_RECESS_DEPTH` (1.4mm with 2mm feet)
 below the body's lowest edge. At LEAN 30 the USB-C axis points 30° below
 horizontal and a 6.3mm boot meets the table ~24.8mm along it with the feet
 ignored (scad echo; ~30mm at the old LEAN 25; the table is lower with feet).
+At the `FLOAT_GAP` 8 default since `pilink-ipr` it is 40.8mm.
 
 **Printing.** One part, upright on the fin bottoms, as it stands on a desk
 (`export_enclosure.py` writes `stl/back_shell.stl` that way: fin bottoms on
@@ -930,8 +1036,10 @@ surface angle from horizontal), not from a slicer.
   lugs (2.6mm; removed since, `pilink-1vs`) are cylinders off the back wall pointing 30° above
   horizontal. Only a strip along each underside is past 45° (the boss
   undersides are 30° for 7mm; H4's boss joins the top wall's). The USB-C
-  opening's top face is a 30° ceiling 2mm deep and 13.2mm wide. A slicer
-  set to "everywhere" supports these too.
+  opening's top face was a 30° ceiling 2mm deep and 13.2mm wide (since
+  `pilink-ipr` it, the shroud's collar and the shroud's underside are
+  drafted to 45° and print without support, see above). A slicer
+  set to "everywhere" supports the boss strips too.
 - A brim is advisable: a ~55mm-tall part standing on two 3mm fins and four
   small pads.
 
