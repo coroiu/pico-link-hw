@@ -1,8 +1,8 @@
 // Pico Link enclosure -- back shell + rear fin stand (pilink-8hx.1, pilink-s98)
 //
 // Scope of THIS file: the back shell (PCB-mounting bosses, the clearance
-// cavity behind the PCB, the rear USB-C cutout, the pigtail spool and the
-// top-wall pigtail notch) plus the stand: two flat triangular fins off the
+// cavity behind the PCB, the rear USB-C cutout and the top-wall pigtail
+// notch) plus the stand: two flat triangular fins off the
 // back wall, each carrying two rubber-foot pads, printed in one piece with
 // the shell (pilink-s98, replaces the glued two-leg A-frame and the base
 // strip with feet). The front shell, knob, plungers and antenna mount are
@@ -113,6 +113,10 @@ PRINT_MAX_OVERHANG = 45; // [30:5:60]
 // Fill under the bottom wall (pilink-8hx.11): the shell prints upright on its fins, and the bottom wall's underside rises off the bed at LEAN_DEG (30 deg from horizontal), which needs support. The fill is a solid wedge from the bed up to that underside, ending in a chamfer at PRINT_MAX_OVERHANG that meets the rim's bottom edge, so it prints with no support. Off: the plain sloped underside (slicer support needed). With FLOAT_GAP > 0 it reaches down to the bed and closes the float under the body.
 BOTTOM_FILL = true;
 
+/* [Styling] */
+// pilink-4pk: faceted corners matching the front shell: 45-degree plan-view clips (common.scad FACET_CLIP, 2.0mm legs) on all four vertical corners instead of the CORNER_R rounds, a bevel along the rear face's top and side edges (not the bottom-rear edge, the print-bed datum) and corner facets at the two top rear corners (the bottom rear ones would need support). false = the plain rounds. Keep front_shell.scad's FACETED_CORNER_ENABLED the same, or the outline steps at the seam.
+FACETED_CORNER_ENABLED = true;
+
 /* [Render] */
 // What to render: the assembly view, or the printable back shell (with its fins) alone.
 PART = "assembly"; // [assembly, back_shell]
@@ -158,7 +162,6 @@ WALL_T      = WALL;    // = 2.0mm side/top/bottom wall, same as the back wall
 //                                it must drop ~2mm to the PCB plane over the
 //                                ~5mm run to the board edge: an R >= 4.5mm
 //                                arc (min bend, TE/Data Alliance) fits in 7.0
-//   pigtail spool stack          2.26  (2 cables on the wall) on a 2.6 post
 //   encoder/through-hole leads   <= 3.0 (original ADR need)
 // J401 sets the figure: 6.5 + 0.5 = 7.0. U201 + plug + bend then have 3.7mm
 // of headroom. +4.0mm on BODY_T (14.1 -> 18.1; 18.85 since pilink-crd added
@@ -178,6 +181,36 @@ BACK_RIM_BZ = BACK_SHELL_DEPTH - SEAM_GAP;  // 10.4
 
 CORNER_R = 3.0;  // style choice (AES: "deliberate but not aggressive
                   // corner radii"), not a dimensioned source figure.
+
+// pilink-4pk: faceted corners. The gem-cut look (clip + bevel + corner facet)
+// was approved on the front shell's top-left corner (2026-12-08; rationale in
+// front_shell.scad "Faceted corners"), then the user asked for all four
+// corners and every edge to match, the back corners included. Shared
+// dimensions and modules: common.scad "Faceted corners". This shell gets:
+//   - Clips: the same 45-degree FACET_CLIP (2.0) clips on all four vertical
+//     corners, from the same faceted_outline(), so each runs straight from the
+//     face to the back with no step at the seam (check_fit.py measures it).
+//     The seam rabbet's outer edge is inset from the same outline (offset by
+//     RABBET_RIM_T), so the rim stays RABBET_RIM_T (1.0) thick along each clip
+//     and the front lip keeps LIP_CLEARANCE to it (inset from the rounded
+//     outline instead, as the throwaway prototype had it, the rim drops to
+//     0.83 at the clip's middle, 0.03 over the 0.8 floor). Below the rabbet a
+//     clip is FACET_BACK_WALL (1.41) from the cavity's square corner
+//     (pilink-cix: 1.59 with the round), asserted >= 1.2.
+//   - Rear bevel and rear corner facets: see "Faceted rear face" below. This
+//     shell prints standing on its fins at LEAN_DEG, not face-down like the
+//     front shell, so each face's printability is re-derived for that
+//     orientation there; the bottom-rear edge (the print-bed datum) gets
+//     neither.
+
+// Outer silhouette (local X/Y = face X/Q), inset by i: the plain CORNER_R
+// rounded rectangle, or with FACETED_CORNER_ENABLED the clipped octagon.
+module body_outline(i = 0) {
+    if (FACETED_CORNER_ENABLED)
+        faceted_outline(i);
+    else
+        translate([i, i]) rounded_rect(FACE_W - 2*i, FACE_H - 2*i, CORNER_R - i);
+}
 
 // =====================================================================
 // PCB mounting bosses (pilink-8hx.7: counterbored screw bosses; the PCB is
@@ -310,50 +343,10 @@ U201_UFL_FACE = board_to_face(U201_UFL_BOARD_ASSUMED[0], U201_UFL_BOARD_ASSUMED[
 U201_HEADROOM = REAR_CLEARANCE - max(U201_MODULE_H, UFL_PLUG_TOP_H);  // 3.7mm
 assert(U201_HEADROOM >= 3.5, "rear cavity too shallow for U201 + plug + coax bend");
 
-// ---------------------------------------------------------------------
-// U.FL pigtail slack spool (pilink-phg)
-// ---------------------------------------------------------------------
-// The antenna part (Kinghelm KH-FPC2.4G-1.13IPEX-240, LCSC C4943394) has an
-// ~240mm pigtail (part number + datasheet table; the datasheet drawing says
-// 100+-2mm, pilink-bl2 -- unresolved, spool sized for the 240 worst case) against a
-// ~18-30mm run from U201's back-side U.FL to the top-wall mount, so ~210mm
-// of coax must be stowed. A shorter part was NOT swapped in: the Kinghelm
-// -100 variants on LCSC have unverified cable length / gain / size, and the
-// research finding's AIWF026 (100mm) sits 0.02dB over the cert-safe gain
-// ceiling -- see enclosure/README.md for the per-part facts. The
-// pigtail can't be trimmed (needs crimp tooling), so it is wound here.
-//
-// The board's B.Cu is nearly empty left of U201 (only J401 at board
-// (61.25,37), the 0402/0603 parts at x~87-89 beside the module; H4 is now
-// at (29,2.5)); the 3.0mm cavity behind the PCB there is free. A flat spiral is
-// wound on a printed post: coax Ø1.13, min bend radius 5mm (TE UMCC 5mm /
-// Data Alliance 4.5mm), so post Ø10 -> first turn centreline R 5.57mm.
-// Both cable ends are fixed (U.FL plug, antenna), so the inner end has to
-// cross back over the turns: the stack is 2 cables = 2.26mm (cable on the
-// wall bz 2.0..4.26), under the 2.6mm post/lug height and the 5.0mm PCB
-// surface. Capacity: 4 turns = 182mm gross, ~160mm after the
-// crossover/entry/exit; a 5th turn (245.8mm gross, outer centreline R
-// 10.1) is tight and not counted on, so ~50mm of the 210mm excess stays a
-// loose >=5mm-radius loop on the route. Three lugs at R 12 hold it in. Centre: board (73,18) =
-// face (75.5,35): board x 61..85 (4.7mm short of the relief's left edge,
-// 92.2 face X; the lugs reach board y 30, J401's shell starts at y 35.4).
-// UNVERIFIED: J401's real body extent (not read off the board outline);
-// whether the plug-to-relief-top-wall bend (cable centre bz <= ~2.9, see
-// pilink-phg comment) works with the real mated plug. Needs a real module.
-SPOOL_BOARD         = [73.0, 18.0];
-SPOOL_POST_D        = 10.0;
-SPOOL_POST_H        = 2.6;   // pilink-9i4: fixed (was REAR_CLEARANCE - 0.4); above the 2.26mm cable stack, well short of the PCB
-SPOOL_LUG_R         = 12.0;
-SPOOL_LUG_D         = 2.0;
-SPOOL_FACE          = board_to_face(SPOOL_BOARD[0], SPOOL_BOARD[1]);  // [75, 34]
-module pigtail_spool() {
-    translate([SPOOL_FACE[0], SPOOL_FACE[1], BACK_WALL_T]) {
-        cylinder(h = SPOOL_POST_H, d = SPOOL_POST_D, $fn = 48);
-        for (a = [90, 210, 330])
-            translate([SPOOL_LUG_R*cos(a), SPOOL_LUG_R*sin(a), 0])
-                cylinder(h = SPOOL_POST_H, d = SPOOL_LUG_D, $fn = 16);
-    }
-}
+// pilink-1vs (user request, 2026-12-08): the printed post-and-lugs that wound
+// the antenna's excess U.FL pigtail on the back wall (pilink-phg) is removed.
+// Where that excess cable goes now is an OPEN QUESTION for the owner, not
+// modelled here: see enclosure/README.md "Pigtail slack stowage".
 
 echo(str("U201 headroom behind PCB: ", U201_HEADROOM, "mm; REAR_CLEARANCE ", REAR_CLEARANCE, ", BODY_T ", BODY_T));
 
@@ -368,10 +361,6 @@ module rounded_rect(w, h, r) {
         translate([r, h - r]) circle(r = r, $fn = 48);
         translate([w - r, h - r]) circle(r = r, $fn = 48);
     }
-}
-
-module rounded_box(w, h, depth, r) {
-    linear_extrude(height = depth) rounded_rect(w, h, r);
 }
 
 // A plain boss cylinder (no hole of its own). The screw holes and
@@ -390,7 +379,9 @@ module back_shell_shell() {
     difference() {
         // pilink-8hx.7: up to the rim (BACK_RIM_BZ), SEAM_GAP short of the
         // front shell's rim at the PCB front (BACK_SHELL_DEPTH).
-        rounded_box(FACE_W, FACE_H, BACK_RIM_BZ, CORNER_R);
+        // pilink-4pk: body_outline() = the CORNER_R rounded rectangle, or the
+        // clipped octagon.
+        linear_extrude(height = BACK_RIM_BZ) body_outline();
         // Hollow it out: a through-cut from just above the back wall
         // (bz = WALL_T) out past the open front rim, inset by WALL_T on all
         // four sides. pilink-6lz: FACE_W/FACE_H are now BOARD_W/H plus
@@ -407,7 +398,13 @@ module back_shell_shell() {
         // (2.0, 2.0) is sqrt(1^2 + 1^2) = 1.41mm from that centre, so the wall
         // at the diagonal is 3.0 - 1.41 = 1.59mm: thinner than the 2.0mm walls
         // elsewhere, but still >= 3 perimeters of a 0.4mm nozzle.
-        back_shell_cavity();
+        // pilink-4pk: with FACETED_CORNER_ENABLED, minus the gussets behind
+        // the two rear corner facets ("Faceted rear face" below); the
+        // rear-face bevel and facets are cut in back_shell_local().
+        difference() {
+            back_shell_cavity();
+            if (FACETED_CORNER_ENABLED) rear_facet_gussets();
+        }
     }
 }
 
@@ -455,13 +452,131 @@ module seam_rabbet() {
     translate([0, 0, RABBET_BZ0])
         linear_extrude(height = BACK_SHELL_DEPTH + 1 - RABBET_BZ0)
             difference() {
-                translate([RABBET_RIM_T, RABBET_RIM_T])
-                    rounded_rect(FACE_W - 2*RABBET_RIM_T, FACE_H - 2*RABBET_RIM_T, CORNER_R - RABBET_RIM_T);
+                body_outline(RABBET_RIM_T);   // pilink-4pk: RABBET_RIM_T in from the clip too
                 translate([WALL_T + LIP_CLEARANCE, WALL_T + LIP_CLEARANCE])
                     square([FACE_W - 2*(WALL_T + LIP_CLEARANCE), FACE_H - 2*(WALL_T + LIP_CLEARANCE)]);
             }
 }
 assert(RABBET_RIM_T >= 0.8, "seam lip + clearance leave the back shell's rim too thin");
+// pilink-4pk: with the faceted corners the rim is RABBET_RIM_T along the
+// clips as well (the rabbet is inset from the clipped outline), so the assert
+// above covers it; below the rabbet each clip passes the cavity's square
+// corner at:
+FACET_BACK_WALL = (2 * WALL_T - FACET_CLIP) / sqrt(2);  // 1.41
+
+// =====================================================================
+// Faceted rear face (pilink-4pk)
+// =====================================================================
+// The user asked for the back corners and edges to match the front shell's
+// (corner facet + bevel, not only the clips running through). This shell
+// prints standing on its fins, leaning back LEAN_DEG (world = rotate([-LEAN,
+// 0, 0]) of local, build direction world +Y), not face-down like the front
+// shell, so the front's 45.6 / 50 deg figures do not carry over: each face is
+// re-checked here for that orientation. A face whose outward unit normal n
+// (local [X, Q, bz]) has world-up component
+//     n_y = n_q * cos(LEAN_DEG) + n_bz * sin(LEAN_DEG)
+// prints unsupported if it faces up (n_y >= 0) or, facing down, is tilted at
+// least FACET_PRINT_MIN = 90 - PRINT_MAX_OVERHANG (45) deg from horizontal:
+// acos(-n_y) >= FACET_PRINT_MIN. At LEAN 30 (and the shared 9 / 9 / 6.5,
+// 2.0 @ 50 dimensions):
+//   - top rear corner facets, n = [-+1/U, +1/V, -1/W]/|..|: n_y = +0.09, faces
+//     up (nearly vertical): PRINTS. Built, same 9 / 9 / 6.5 as the front.
+//   - bottom rear corner facets, n = [-+1/U, -1/V, -1/W]/|..|: n_y = -0.79,
+//     38 deg from horizontal: NEEDS SUPPORT. Not built: with 9mm legs on
+//     the face, the only support-free depths are W <= 2.9 (a shallow facet
+//     facing mostly backwards, which the back wall and 2mm side walls barely
+//     hold) or W >= 28 (deeper than the whole body, i.e. no facet). And any
+//     facet there would also cut the ends off the bottom-rear edge, the
+//     back shell's print-bed datum. Those two corners keep the clip only.
+//   - gusset faces behind the top facets (n reversed): n_y = -0.09, 85 deg.
+//   - rear bevel along the top edge, n = cos(b) [0,0,-1] + sin(b) [0,1,0]:
+//     n_y = +0.34, faces up. Along the side edges, n = cos(b) [0,0,-1] +
+//     sin(b) [+-1,0,0]: n_y = -0.32, 71 deg. Both PRINT. Along the
+//     bottom-rear edge it would be n_y = -0.98 and, more to the point, that
+//     edge is the print-bed datum (fin bottoms and the bottom fill's bed
+//     strip sit on the same plane), so it gets no bevel: the side bevels run
+//     full size down to REAR_BEVEL_END_Q + REAR_BEVEL_RUNOUT above the bottom
+//     and taper to nothing at REAR_BEVEL_END_Q (= FACET_CUT_V, 9mm: where a
+//     bottom corner facet would have ended), well clear of the bottom-rear
+//     edge and of the bottom fill.
+//   - clip faces at the two bottom corners, n = [-+1, -1, 0]/sqrt(2): n_y =
+//     -0.61, 52 deg: PRINT (better than the CORNER_R rounds, whose lowest
+//     strip was past the limit; see "Bottom fill").
+// Gussets: the back cavity's corners are square (pilink-cix), so without one
+// the top facets would open FACET_REAR_CAV_OPEN (1.13) into the cavity; it is
+// cut back FACET_MIN_WALL (1.6) behind each facet, up to FACET_REAR_GUSSET_BZ
+// (5.90, below the seam rabbet at 7.9) deep. Facets, gussets and bevels are
+// asserted clear of the bosses, counterbores and the pigtail notch.
+FACET_PRINT_MIN = 90 - PRINT_MAX_OVERHANG;                 // 45: least downward-facing tilt from horizontal, deg
+function facet_down_tilt(ny) = acos(min(1, max(0, -ny)));  // tilt from horizontal of a face whose normal has world-up ny (90 = faces up)
+FACET_REAR_NN = norm(FACET_N);
+FACET_REAR_TOP_NY = (cos(LEAN_DEG) * FACET_N[1] - sin(LEAN_DEG) * FACET_N[2]) / FACET_REAR_NN;   // +0.09: top rear corner facets
+FACET_REAR_BOT_NY = (-cos(LEAN_DEG) * FACET_N[1] - sin(LEAN_DEG) * FACET_N[2]) / FACET_REAR_NN;  // -0.79: bottom rear corner facets (not built)
+FACET_REAR_GUSSET_NY = -FACET_REAR_TOP_NY;                                                      // their gusset faces
+FACET_REAR_BEVEL_TOP_NY = sin(FACET_BEVEL_ANGLE) * cos(LEAN_DEG) - cos(FACET_BEVEL_ANGLE) * sin(LEAN_DEG); // +0.34
+FACET_REAR_BEVEL_SIDE_NY = -cos(FACET_BEVEL_ANGLE) * sin(LEAN_DEG);                             // -0.32
+FACET_CLIP_BOT_NY = -cos(LEAN_DEG) / sqrt(2);                                                   // -0.61: bottom clips
+REAR_BEVEL_END_Q = FACET_CUT_V;      // side bevels taper to nothing this far above the bottom edge, mm
+REAR_BEVEL_RUNOUT = 10.0;            // ...over this length
+FACET_REAR_CORNERS = [FACET_CORNERS[0], FACET_CORNERS[1]];   // top-left, top-right
+FACET_REAR_CAV_MIN = WALL_T * (FACET_N[0] + FACET_N[1]);    // facet plane term at the cavity's square corner
+FACET_REAR_CAV_OPEN = (1 - FACET_REAR_CAV_MIN - BACK_WALL_T * FACET_N[2]) / FACET_REAR_NN; // 1.13
+FACET_REAR_GUSSET_BZ = FACET_CUT_W * (FACET_GUSSET_C - FACET_REAR_CAV_MIN);               // 5.90
+FACET_REAR_GUSSET_PLAN_C = FACET_GUSSET_C - BACK_WALL_T * FACET_N[2];
+// Least plan clearance, top rear corners, of the bosses (gussets) and the
+// counterbores (facets, on the rear face), and of the pigtail notch.
+FACET_REAR_GUSSET_MARGIN = min(concat(
+    [ for (i = [0 : len(PCB_MOUNT_HOLES_FACE) - 1])
+        facet_min_dist([PCB_MOUNT_HOLES_FACE[i]], FACET_REAR_GUSSET_PLAN_C, FACET_REAR_CORNERS) - ((i == 3) ? BOSS_OD_H4 : BOSS_OD) / 2 ],
+    [ facet_min_dist([[PIGTAIL_NOTCH_X0, FACE_H - WALL_T], [PIGTAIL_NOTCH_X1, FACE_H - WALL_T]], FACET_REAR_GUSSET_PLAN_C, FACET_REAR_CORNERS) ]));
+FACET_REAR_CUT_MARGIN = min([ for (p = PCB_MOUNT_HOLES_FACE) facet_min_dist([p], 1, FACET_REAR_CORNERS) - CBORE_D / 2 ]);
+// Counterbores vs the rear bevel strip (FACET_BEVEL_INSET in from the top and side edges).
+FACET_REAR_BEVEL_MARGIN = min([ for (p = PCB_MOUNT_HOLES_FACE)
+    min(p[0], FACE_W - p[0], FACE_H - p[1]) - CBORE_D / 2 - FACET_BEVEL_INSET ]);
+if (FACETED_CORNER_ENABLED) {
+    assert(FACET_BACK_WALL >= 1.2, "faceted corner clip too close to the cavity's square corner");
+    assert(facet_down_tilt(FACET_REAR_TOP_NY) >= FACET_PRINT_MIN, str("top rear corner facets need support at LEAN_DEG ", LEAN_DEG));
+    assert(facet_down_tilt(FACET_REAR_GUSSET_NY) >= FACET_PRINT_MIN, "top rear facet gussets need support");
+    assert(facet_down_tilt(FACET_REAR_BEVEL_TOP_NY) >= FACET_PRINT_MIN && facet_down_tilt(FACET_REAR_BEVEL_SIDE_NY) >= FACET_PRINT_MIN,
+           str("rear bevel needs support at LEAN_DEG ", LEAN_DEG));
+    assert(facet_down_tilt(FACET_CLIP_BOT_NY) >= FACET_PRINT_MIN, str("bottom corner clips need support at LEAN_DEG ", LEAN_DEG));
+    assert(FACET_CUT_Z_AT_CLIP <= BACK_RIM_BZ - 1.0, "rear corner facet reaches the seam");
+    assert(FACET_REAR_GUSSET_BZ <= RABBET_BZ0 - 1.0, "rear facet gusset within 1mm of the seam rabbet");
+    assert(FACET_REAR_GUSSET_MARGIN >= 1.0, str("a rear facet gusset is within 1mm (", FACET_REAR_GUSSET_MARGIN, ") of a boss / the pigtail notch"));
+    assert(FACET_REAR_CUT_MARGIN >= 1.0, str("a rear corner facet is within 1mm (", FACET_REAR_CUT_MARGIN, ") of a counterbore"));
+    assert(FACET_REAR_BEVEL_MARGIN >= 1.0, str("the rear bevel is within 1mm (", FACET_REAR_BEVEL_MARGIN, ") of a counterbore"));
+    assert(REAR_BEVEL_END_Q + REAR_BEVEL_RUNOUT + FACET_CUT_V <= FACE_H, "rear side bevel runout longer than the side edge");
+    echo(str("[pilink-4pk] faceted corners: clips x4 (rabbet rim along them ", RABBET_RIM_T, ", wall to the cavity corner ",
+             FACET_BACK_WALL, "); rear facets ", FACET_CUT_U, "/", FACET_CUT_V, "/", FACET_CUT_W, " at the 2 top corners, ",
+             facet_down_tilt(FACET_REAR_TOP_NY), " deg (90 = faces up); bottom rear facets NOT built (would be ",
+             facet_down_tilt(FACET_REAR_BOT_NY), " deg < ", FACET_PRINT_MIN, ", and the bed datum); gussets: cavity past a facet ",
+             FACET_REAR_CAV_OPEN, ", gusset to bz ", FACET_REAR_GUSSET_BZ, " (faces ", facet_down_tilt(FACET_REAR_GUSSET_NY),
+             " deg), plan margin ", FACET_REAR_GUSSET_MARGIN, ", facet to counterbore ", FACET_REAR_CUT_MARGIN,
+             "; rear bevel top ", facet_down_tilt(FACET_REAR_BEVEL_TOP_NY), " / sides ", facet_down_tilt(FACET_REAR_BEVEL_SIDE_NY),
+             " deg, sides end ", REAR_BEVEL_END_Q, " above the bottom, counterbore margin ", FACET_REAR_BEVEL_MARGIN,
+             "; bottom clips ", facet_down_tilt(FACET_CLIP_BOT_NY), " deg"));
+} else {
+    echo("[pilink-4pk] faceted corners OFF: plain CORNER_R rounds");
+}
+
+// Gussets behind the two top rear facets (kept solid in the cavity).
+module rear_facet_gussets() {
+    for (c = FACET_REAR_CORNERS) facet_at(c) facet_corner_region(FACET_GUSSET_C);
+}
+
+// Rear-face bevel (top edge full length; side edges from the top corners down,
+// tapering out REAR_BEVEL_END_Q above the bottom; no bevel on the bottom-rear
+// edge) and the two top rear corner facets. In the local frame bz = 0 is the
+// rear face, so corner-local w = bz.
+module rear_facet_cuts() {
+    side = FACE_H - REAR_BEVEL_END_Q - REAR_BEVEL_RUNOUT;   // full-size length down each side
+    facet_at(FACET_CORNERS[0]) {
+        facet_bevel_cutter(FACE_W);                                          // top-rear edge
+        mirror([1, -1, 0]) facet_bevel_cutter(side, REAR_BEVEL_RUNOUT);      // left-rear edge
+    }
+    facet_at(FACET_CORNERS[1]) mirror([1, -1, 0]) facet_bevel_cutter(side, REAR_BEVEL_RUNOUT);  // right-rear edge
+    for (c = FACET_REAR_CORNERS) facet_at(c) facet_corner_region(1);
+}
 assert(RABBET_BZ0 > BACK_WALL_T + REAR_CLEARANCE - 1.5, "seam rabbet reaches too far down the walls");
 
 // pilink-9i4: the J401 boss pad (and its cable-vs-table clamp) is gone; the
@@ -494,7 +609,6 @@ module back_shell_local() {
     difference() {
         union() {
             back_shell_shell();
-            pigtail_spool();
             pcb_mount_boss_solids();
             bottom_fill();   // pilink-8hx.11, see "Bottom fill" below
         }
@@ -502,6 +616,8 @@ module back_shell_local() {
         pigtail_notch_cutout();
         pcb_mount_screw_holes();
         seam_rabbet();
+        if (FACETED_CORNER_ENABLED)
+            rear_facet_cuts();   // pilink-4pk: rear-face bevel + top rear corner facets
     }
 }
 
@@ -816,6 +932,12 @@ echo(str("[pilink-8hx.7] back: counterbore d", CBORE_D, " x ", CBORE_DEPTH, " (h
 // lowest strip still faces down past the 45 deg limit, out to
 // FILL_CORNER_OVERHANG_W from the fill's side face (1.73mm at LEAN 30), each
 // layer of it carried sideways by the fill beside it.
+// pilink-4pk: with FACETED_CORNER_ENABLED those rounds are 45-degree clips,
+// which print unsupported (52 deg from horizontal at LEAN 30, asserted in
+// "Faceted rear face"), and the fill runs out to where they start,
+// FILL_X0 = FACET_CLIP from each side, so nothing under the body is left
+// unsupported.
+FILL_X0 = FACETED_CORNER_ENABLED ? FACET_CLIP : CORNER_R;  // fill's side faces, from each side of the face
 FILL_ANGLE = 90 - PRINT_MAX_OVERHANG;                     // chamfer faces, deg from horizontal
 FILL_ON = BOTTOM_FILL && FILL_ANGLE > LEAN_DEG;           // nothing to fix at LEAN_DEG >= FILL_ANGLE
 FILL_EMBED = RABBET_RIM_T / 2;                            // 0.5: buried into the bottom wall
@@ -850,16 +972,17 @@ module bottom_fill() {
         big = 4 * (BODY_T + FILL_HEIGHT);
         intersection() {
             rotate([LEAN_DEG, 0, 0]) bottom_fill_world();
-            translate([CORNER_R, -big, -big])
-                cube([FACE_W - 2*CORNER_R, big + FILL_EMBED, big + BACK_RIM_BZ]);
+            translate([FILL_X0, -big, -big])
+                cube([FACE_W - 2*FILL_X0, big + FILL_EMBED, big + BACK_RIM_BZ]);
         }
     }
 }
 echo(FILL_ON
     ? str("[pilink-8hx.11] bottom fill on: chamfers at ", FILL_ANGLE, " deg from horizontal (underside ",
           LEAN_DEG, " deg), rim edge (Z, Y) ", FILL_RIM, ", bed contact Z ", FILL_REAR_Z, " .. ",
-          FILL_FRONT_Z, ", height ", FILL_HEIGHT, "; corner-round strip past the limit ",
-          FILL_CORNER_OVERHANG_W, " mm")
+          FILL_FRONT_Z, ", height ", FILL_HEIGHT,
+          FACETED_CORNER_ENABLED ? str("; X from ", FILL_X0, " (bottom corners clipped, pilink-4pk)")
+                                 : str("; corner-round strip past the limit ", FILL_CORNER_OVERHANG_W, " mm"))
     : str("[pilink-8hx.11] bottom fill off (BOTTOM_FILL ", BOTTOM_FILL, ", underside ", LEAN_DEG,
           " deg vs the ", FILL_ANGLE, " deg limit)"));
 

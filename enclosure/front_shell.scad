@@ -112,6 +112,10 @@ CLIP_BARB = 0.4; // [0.2:0.05:0.6]
 // Flex clips: beam thickness across the edge, mm (0.8 = two 0.4mm lines). Thicker = stiffer and more strain.
 CLIP_BEAM_T = 0.8; // [0.6:0.1:1.2]
 
+/* [Styling] */
+// pilink-4pk: "gem-cut" corners: a 45-degree plan-view clip on all four vertical corners (carried on through back_shell.scad), a bevel round the whole face perimeter and a facet across each face corner. Dimensions are shared with the back shell in common.scad ("Faceted corners"). false = the plain CORNER_RADIUS rounds. Keep back_shell.scad's FACETED_CORNER_ENABLED the same, or the outline steps at the seam.
+FACETED_CORNER_ENABLED = true;
+
 /* [Hidden] */
 $fn = 48;
 
@@ -161,7 +165,63 @@ assert(FRONT_SHELL_DEPTH == Z_PCB_FRONT, "front shell depth must match the share
 // no face feature (display window, encoder bore, button bores, SW101/102
 // pinholes, mounting bosses) loses any clearance. check_fit.py reads this
 // value for its rim-mismatch check.
+// pilink-4pk: the corners are faceted instead, unless
+// FACETED_CORNER_ENABLED is false (see "Faceted corners" below).
 CORNER_RADIUS = 3.0;
+
+/* ========================= Faceted corners (pilink-4pk) =========================
+   "Gem-cut" corners, explored on the top-left corner over several rounds of
+   throwaway prototypes and approved by the user (2026-12-08; prototype
+   "Variant A + tiltF45 + back-shell continuation"), then widened by the user
+   to all four corners and the whole face perimeter. Shared dimensions and the
+   modules: common.scad "Faceted corners". In corner-local coordinates u, v
+   (in from the corner along the top/bottom and the side edge) and w = Z:
+     1. Clip: 45 degrees in plan, FACET_CLIP (2.0) legs, on all four corners,
+        the full depth of this shell; back_shell.scad carries the same clips
+        to the back face. The outline, cavity and seam lip all come from
+        common.scad faceted_outline(), i.e. the clips are offset inward with
+        them: the skirt keeps WALL (2.0), the lip LIP_T (0.85) and the back
+        rabbet LIP_CLEARANCE (0.15) along each clip. Each cavity corner becomes
+        a chamfer at u + v = FACET_CLIP + WALL * sqrt(2) (4.83), whose clearance
+        to the board's square corner (u 2.5, v 3.0; the board is centred, so
+        the same at all four) is FACET_BOARD_CLEAR (0.47; 0.5 at the rounds),
+        asserted.
+     2. Bevel: FACET_BEVEL_W (2.0) wide at FACET_BEVEL_ANGLE (50 deg) from the
+        face plane, i.e. FACET_BEVEL_INSET (1.29) in on the face and
+        FACET_BEVEL_RISE (1.53) up the wall, round the whole face perimeter
+        (the bottom edge too: on this shell it is the FRONT-bottom edge, ~9mm
+        above the table at LEAN 30; the bed datum is the back shell's
+        bottom-REAR edge, not bevelled). The four edge bevels meet inside the
+        corner facets. 50 deg (40 from vertical) prints face-down with no
+        support -- a hard constraint, asserted.
+     3. Corner facet at each face corner: the plane u/FACET_CUT_U +
+        v/FACET_CUT_V + w/FACET_CUT_W = 1 (9 / 9 / 6.5), FACET_CUT_ANGLE =
+        45.6 deg from the bed: the most front-facing tilt that still prints
+        face-down unsupported ("tiltF45"; 9/9/4, 32 deg, needed support and
+        was rejected). It meets the clip at Z FACET_CUT_Z_AT_CLIP (5.06), well
+        in front of the seam (asserted).
+     4. Gusset: at the cavity's corner chamfer the facet plane reaches Z 3.0,
+        past the face plate (Z 2.0), so each cut would open 0.71mm into the
+        cavity. The cavity is cut back by a second plane parallel to the
+        facet, FACET_MIN_WALL (1.6) behind it: a small wedge in each cavity
+        corner, up to FACET_GUSSET_Z (5.30) deep and FACET_GUSSET_REACH (7.40)
+        along the walls from the corner (prototype: ~1.6 on its simplified
+        box; re-derived here on the real cavity). It faces up and in, so it
+        prints without support. Gussets and facets are asserted >= 1mm clear,
+        in plan, of every standoff, the panel pocket / ribbon relief / panel
+        retainers, the knob cap and encoder pocket, the button bores, the
+        SW101/SW102 pinholes, the pigtail notch and the antenna zone; the
+        gussets also end >= 1mm in front of the PCB. */
+FACET_MIN_PRINT_ANGLE = 45;  // least facet angle from the bed that prints face-down unsupported, deg
+FACET_CUT_ANGLE = acos(FACET_N[2] / norm(FACET_N));        // 45.6 deg from the bed
+FACET_CAV_UV = FACET_CLIP + WALL * sqrt(2);                // 4.83: cavity corner chamfer, u + v
+FACET_BOARD_CLEAR = (MARGIN_X + FACE_H - QTOP - FACET_CAV_UV) / sqrt(2); // 0.47: board corner to the cavity chamfer
+// least FACET_N . [u, v] on the cavity's corner chamfer (an end of it)
+FACET_CAV_MIN = min(WALL / FACET_CUT_U + (FACET_CAV_UV - WALL) / FACET_CUT_V, (FACET_CAV_UV - WALL) / FACET_CUT_U + WALL / FACET_CUT_V);
+FACET_CAV_OPEN = (1 - FACET_CAV_MIN - FACE_T / FACET_CUT_W) / norm(FACET_N); // 0.71: how far the cavity pokes past the facet (> 0: gusset needed)
+FACET_GUSSET_Z = FACET_CUT_W * (FACET_GUSSET_C - FACET_CAV_MIN);             // 5.30: gusset depth at the cavity corner
+FACET_GUSSET_REACH = max(FACET_CUT_U * (FACET_GUSSET_C - WALL / FACET_CUT_V - FACE_T / FACET_CUT_W), FACET_CUT_V * (FACET_GUSSET_C - WALL / FACET_CUT_U - FACE_T / FACET_CUT_W)); // 7.40: along the top / left wall from the corner
+FACET_BEVEL_WALL = (WALL / FACET_BEVEL_INSET + FACE_T / FACET_BEVEL_RISE - 1) / norm([1 / FACET_BEVEL_INSET, 1 / FACET_BEVEL_RISE]); // 1.83: wall left behind the bevel
 
 /* ===================== Face <-> board coordinate mapping =====================
    board_to_x() / board_to_q() are defined once in common.scad:
@@ -382,6 +442,54 @@ echo(str("[pilink-8hx.7] M2x", SCREW_LEN, ": head seat Z ", SCREW_SEAT_Z, ", tip
          ", insert Z ", FRONT_SHELL_DEPTH - INSERT_LEN, "..", FRONT_SHELL_DEPTH, ", engagement ", SCREW_ENGAGEMENT,
          ", tip to pocket floor ", SCREW_TIP_Z - INSERT_POCKET_FLOOR_Z));
 
+/* =================== Faceted corner checks (pilink-4pk) ===================
+   Constants and rationale: "Faceted corners" above. Only checked when the
+   corners are on; with FACETED_CORNER_ENABLED = false none of the geometry is
+   built. Plan clearances use common.scad facet_min_dist(): the footprint of a
+   facet is widest on the face (Z 0, c = 1), of a gusset on the inner face
+   (Z FACE_T). */
+FACET_GUSSET_PLAN_C = FACET_GUSSET_C - FACE_T / FACET_CUT_W;
+// Round features [centre, radius] in the cavity / plate, face frame.
+FACET_ROUND_FEATURES = concat(
+    [ for (p = STANDOFF_POSITIONS) [p, standoff_od(p) / 2] ],
+    [ for (b = BUTTON_POSITIONS) [b, BUTTON_BORE_DIA / 2 + BORE_CHAMFER] ],
+    [ for (x = PINHOLE_X) [[x, FACE_H - WALL], PINHOLE_DIA / 2] ],
+    [[[ENCODER_CX, ENCODER_CY], max(ENCODER_POCKET_DIA, KNOB_CAP_DIA) / 2]]);
+// Rectangular zones [X0, X1, Q0, Q1]: panel pocket + ribbon relief + retainers,
+// pigtail notch, antenna mount zone (front_shell's marker, 3mm deep).
+FACET_PANEL_ZONE_DQ = POCKET_CLEARANCE + CLIP_BEAM_T + CLIP_POST_OUT;
+FACET_RECT_FEATURES = [
+    [PANEL_X0 - POCKET_CLEARANCE - RIBBON_RELIEF_W, PANEL_X1 + POCKET_CLEARANCE + RETAINER_WALL,
+     PANEL_Q0 - FACET_PANEL_ZONE_DQ, PANEL_Q1 + FACET_PANEL_ZONE_DQ],
+    [PIGTAIL_NOTCH_X0, PIGTAIL_NOTCH_X1, FACE_H - WALL, FACE_H],
+    [ANT_ZONE_X0, ANT_ZONE_X1, FACE_H - WALL - 3, FACE_H]];
+// Least plan clearance of all the features above to the footprints at c.
+function facet_feature_margin(c) = min(concat(
+    [ for (f = FACET_ROUND_FEATURES) facet_min_dist([f[0]], c) - f[1] ],
+    [ for (r = FACET_RECT_FEATURES) facet_min_dist([[r[0], r[2]], [r[1], r[2]], [r[0], r[3]], [r[1], r[3]]], c) ]));
+FACET_GUSSET_MARGIN = facet_feature_margin(FACET_GUSSET_PLAN_C);
+FACET_CUT_MARGIN = facet_feature_margin(1);
+if (FACETED_CORNER_ENABLED) {
+    assert(FACET_BEVEL_ANGLE >= FACET_MIN_PRINT_ANGLE, "corner bevel too shallow to print face-down without support");
+    assert(FACET_CUT_ANGLE >= FACET_MIN_PRINT_ANGLE, str("corner facet at ", FACET_CUT_ANGLE, " deg from the bed: needs support face-down (deepen FACET_CUT_W)"));
+    assert(FACET_CUT_U > FACET_CLIP + FACET_BEVEL_INSET && FACET_CUT_V > FACET_CLIP + FACET_BEVEL_INSET, "corner facet smaller than the clip + bevel it truncates");
+    assert(FACET_CUT_Z_AT_CLIP <= FRONT_SHELL_DEPTH - 1.0, "corner facet reaches the seam: the clip must run through it at full size");
+    assert(FACET_BEVEL_RISE <= FRONT_SHELL_DEPTH - 1.0 && FACET_BEVEL_WALL >= 1.2, "corner bevel too deep: wall behind it < 1.2mm");
+    assert(FACET_BOARD_CLEAR >= 0.4, "cavity corner chamfer within 0.4mm of the board's corner (common.scad tolerance budget)");
+    assert(FACET_GUSSET_Z <= FRONT_SHELL_DEPTH - 1.0, "corner gusset within 1mm of the PCB front");
+    assert(FACET_GUSSET_MARGIN >= 1.0, str("a corner gusset is within 1mm (", FACET_GUSSET_MARGIN, ") of a standoff / bore / pinhole / the panel zone / notch"));
+    assert(FACET_CUT_MARGIN >= 1.0, str("a corner facet is within 1mm (", FACET_CUT_MARGIN, ") of the knob cap / a bore / a standoff / the panel zone"));
+    echo(str("[pilink-4pk] faceted corners (all 4): clip ", FACET_CLIP, ", perimeter bevel ", FACET_BEVEL_W, " @ ", FACET_BEVEL_ANGLE,
+             " deg (inset ", FACET_BEVEL_INSET, ", rise ", FACET_BEVEL_RISE, ", wall behind ", FACET_BEVEL_WALL,
+             "), facets ", FACET_CUT_U, "/", FACET_CUT_V, "/", FACET_CUT_W, " at ", FACET_CUT_ANGLE,
+             " deg from the bed, meet the clips at Z ", FACET_CUT_Z_AT_CLIP, "; cavity past a facet ", FACET_CAV_OPEN,
+             " -> gussets ", FACET_MIN_WALL, " thick, Z <= ", FACET_GUSSET_Z, ", reach ", FACET_GUSSET_REACH,
+             "; least plan clearance to a feature: gussets ", FACET_GUSSET_MARGIN, ", facets ", FACET_CUT_MARGIN,
+             "; board corner to cavity chamfer ", FACET_BOARD_CLEAR));
+} else {
+    echo("[pilink-4pk] faceted corners OFF: plain CORNER_RADIUS rounds");
+}
+
 /* ================================ Geometry ================================ */
 
 module rounded_rect(w, h, r) {
@@ -395,20 +503,63 @@ module rounded_rect(w, h, r) {
 
 // Solid outer shell: face plate + perimeter skirt, as one extruded
 // rounded-rect prism. Cavities/openings are cut out separately below.
+// pilink-4pk: with FACETED_CORNER_ENABLED the outline (and the cavity and
+// seam lip below, inset from it) has the four corner clips (common.scad
+// faceted_outline()); otherwise it is the plain rounded rectangle as before.
+// The faceted variant also carries the seam lip's outer prism (see seam_lip()
+// below): the one cavity cut then forms the skirt's inner wall and the lip's
+// inner face together, so the two never meet as separately built coincident
+// faces (which left a non-manifold edge in the exported STL).
 module shell_solid() {
-    linear_extrude(height = FRONT_SHELL_DEPTH)
-        translate([FACE_W / 2, FACE_H / 2])
-            rounded_rect(FACE_W, FACE_H, CORNER_RADIUS);
+    if (FACETED_CORNER_ENABLED) {
+        linear_extrude(height = FRONT_SHELL_DEPTH)
+            faceted_outline();
+        translate([0, 0, FRONT_SHELL_DEPTH - 0.01])
+            linear_extrude(height = LIP_H + 0.01)
+                faceted_outline(WALL - LIP_T);
+    } else
+        linear_extrude(height = FRONT_SHELL_DEPTH)
+            translate([FACE_W / 2, FACE_H / 2])
+                rounded_rect(FACE_W, FACE_H, CORNER_RADIUS);
 }
 
 // Interior hollow: inset by WALL on all 4 sides, from just behind the
-// front plate (Z = FACE_T) through the rear opening.
+// front plate (Z = FACE_T) through the rear opening. pilink-4pk: minus the
+// gussets behind the corner facets, and (faceted) on through the seam lip.
 module shell_cavity() {
-    translate([0, 0, FACE_T])
-        linear_extrude(height = FRONT_SHELL_DEPTH - FACE_T + 1)
-            translate([FACE_W / 2, FACE_H / 2])
-                rounded_rect(FACE_W - 2 * WALL, FACE_H - 2 * WALL,
-                             max(CORNER_RADIUS - WALL, 0.1));
+    difference() {
+        translate([0, 0, FACE_T])
+            linear_extrude(height = (FACETED_CORNER_ENABLED ? LIP_TOP_Z : FRONT_SHELL_DEPTH) - FACE_T + 1)
+                if (FACETED_CORNER_ENABLED)
+                    faceted_outline(WALL);
+                else
+                    translate([FACE_W / 2, FACE_H / 2])
+                        rounded_rect(FACE_W - 2 * WALL, FACE_H - 2 * WALL,
+                                     max(CORNER_RADIUS - WALL, 0.1));
+        if (FACETED_CORNER_ENABLED)
+            facet_gussets();
+    }
+}
+
+/* ---- Faceted corners (pilink-4pk): modules in common.scad ---- */
+
+// Gussets: the corner regions behind the four facets, kept solid.
+module facet_gussets() {
+    for (c = FACET_CORNERS) facet_at(c) facet_corner_region(FACET_GUSSET_C);
+}
+
+// Everything the faceted corners remove from the shell: the four perimeter
+// bevels (each from a corner along +u: top and bottom along X, the two sides
+// with u and v swapped) and the four corner facets. The bevels meet inside
+// the facets.
+module facet_cuts() {
+    facet_at(FACET_CORNERS[0]) {
+        facet_bevel_cutter(FACE_W);                          // top edge
+        mirror([1, -1, 0]) facet_bevel_cutter(FACE_H);       // left edge
+    }
+    facet_at(FACET_CORNERS[1]) mirror([1, -1, 0]) facet_bevel_cutter(FACE_H);  // right edge
+    facet_at(FACET_CORNERS[2]) facet_bevel_cutter(FACE_W);  // bottom edge
+    for (c = FACET_CORNERS) facet_at(c) facet_corner_region(1);
 }
 
 module z_box(w, h, z0, z1, cx, cy) {
@@ -474,7 +625,11 @@ module antenna_zone_marker() {
 // corner radius by 0.5mm.
 LIP_TOP_Z = FRONT_SHELL_DEPTH + LIP_H; // 10.0
 assert(LIP_TOP_Z >= Z_PCB_BACK + 0.5, "seam lip must cover the PCB edge over its whole thickness, plus a lead-in");
+// pilink-4pk: with FACETED_CORNER_ENABLED the lip is built by shell_solid()
+// (outer prism, faceted_outline() inset WALL - LIP_T) and shell_cavity()
+// (inner face, inset WALL), so it follows the clip, LIP_T thick along it.
 module seam_lip() {
+    if (!FACETED_CORNER_ENABLED)
     translate([0, 0, FRONT_SHELL_DEPTH - 0.01])
         linear_extrude(height = LIP_H + 0.01)
             translate([FACE_W / 2, FACE_H / 2])
@@ -505,6 +660,8 @@ module front_shell(beams = true) {
         pinhole_cutouts();
         pigtail_notch_cutout();
         insert_pockets();
+        if (FACETED_CORNER_ENABLED)
+            facet_cuts();                // pilink-4pk: perimeter bevel + corner facets
     }
     if (beams)
         display_clip_beams();            // pilink-crd: flex clips (barbs reach into the panel by CLIP_PRELOAD)
@@ -575,4 +732,9 @@ front_shell_printable();
       a printed fit check: display_fit_test.scad first (pocket, window, clip
       grip, swing-in under the lip, the H4 corner with an insert set), then
       the shell (ribbon fold).
+   9. pilink-4pk: first corner/edge styling item -- all four corners are
+      faceted (clips, perimeter bevel, corner facets + gussets, see "Faceted
+      corners"), FACETED_CORNER_ENABLED = false reverts it. Needs a
+      printed check that the 45.6-degree facet and 50-degree bevel really
+      print face-down without support on the user's printer, and a look.
 */

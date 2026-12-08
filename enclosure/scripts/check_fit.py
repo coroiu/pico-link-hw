@@ -309,7 +309,10 @@ def body_shadow(bv, lean, gap=0.0):
     sec = bottom_fill_section(bv, lean, gap)
     if sec is None:
         return shadow
-    x0, x1 = bv["CORNER_R"] - t, bv["FACE_W"] - bv["CORNER_R"] + t
+    # the fill's side faces: back_shell.scad FILL_X0 (FACET_CLIP with the
+    # faceted corners of pilink-4pk, CORNER_R without)
+    fx0 = bv["FACET_CLIP"] if bv.get("FACETED_CORNER_ENABLED") else bv["CORNER_R"]
+    x0, x1 = fx0 - t, bv["FACE_W"] - fx0 + t
     f = np.array([[x, y - (t if y <= -gap + 1e-9 else 0.0), z + t] for x in (x0, x1) for z, y in sec])
     fill = trimesh.convex.convex_hull(np.vstack([f, f - [0, 0, 300]]))
     return trimesh.boolean.union([shadow, fill], engine="manifold")
@@ -526,6 +529,64 @@ def ray_hit(mesh, origin, direction):
     d = (locs - origin) @ direction
     d = d[d > 1e-6]
     return float(d.min()) if len(d) else None
+
+
+def ray_far(mesh, origin, direction):
+    """(distance, point) of a ray's LAST hit on mesh (the outer skin, for a
+    ray cast from inside a shell's cavity outward), or (None, None)."""
+    origin, direction = np.asarray(origin, float), np.asarray(direction, float)
+    locs, _, _ = mesh.ray.intersects_location([origin], [direction], multiple_hits=True)
+    if len(locs) == 0:
+        return None, None
+    d = (locs - origin) @ direction
+    keep = d > 1e-6
+    if not keep.any():
+        return None, None
+    k = int(np.argmax(np.where(keep, d, -np.inf)))
+    return float(d[k]), locs[k]
+
+
+def seam_outline_step_check(rec, failed, fv, bv, front, back):
+    """pilink-4pk: the outer silhouettes of the two shells either side of the
+    seam must match at every corner (with the faceted corners, a clip on one
+    shell and a round on the other steps by ~0.17mm).
+    Horizontal rays from each corner's arc centre (inside both cavities) sweep
+    the corner; the last hit is the outer skin. Front sampled 0.3mm in front of
+    its rim, back 0.3mm behind its own rim (Z = BODY_T - BACK_RIM_BZ).
+    Rays whose back hit lies below the bottom face (Q < 0) land on the bottom
+    fill (pilink-8hx.11), which by design hangs under the bottom wall right up
+    to the rim; they are skipped and counted."""
+    r = bv["CORNER_R"]
+    W, H = bv["FACE_W"], bv["FACE_H"]
+    zf = fv["FRONT_SHELL_DEPTH"] - 0.3
+    zb = bv["BODY_T"] - bv["BACK_RIM_BZ"] + 0.3
+    corners = (("top-left", (r, H - r), 90), ("top-right", (W - r, H - r), 0),
+               ("bottom-left", (r, r), 180), ("bottom-right", (W - r, r), 270))
+    worst = 0.0
+    parts_ = []
+    skipped = 0
+    for name, (cx, cq), a0 in corners:
+        steps = []
+        for k in range(45):                      # 1, 3, .. 89 deg into the corner's 90
+            a = math.radians(a0 + 1.0 + k * 2.0)
+            d = [math.cos(a), math.sin(a), 0.0]
+            f, _ = ray_far(front, [cx, cq, zf], d)
+            b, pb = ray_far(back, [cx, cq, zb], d)
+            if f is None or b is None:
+                rec("seam outline step (front vs back silhouette)", "FAIL", "a ray missed at the %s corner" % name)
+                failed.append("seam outline step")
+                return
+            if pb[1] < -1e-3:
+                skipped += 1
+                continue
+            steps.append(f - b)
+        m = max(steps, key=abs)
+        worst = max(worst, abs(m))
+        parts_.append("%s %+.3f" % (name, m))
+    ok = worst <= 0.02
+    rec("seam outline step (front vs back silhouette, all 4 corners)", "OK" if ok else "WARN",
+        "max |front - back| per corner, mm (+ = front proud): %s (%d of 180 rays on the bottom fill, skipped); toggles front %s / back %s" % (
+            ", ".join(parts_), skipped, fv.get("FACETED_CORNER_ENABLED"), bv.get("FACETED_CORNER_ENABLED")))
 
 
 def printed_front_handedness_checks(rec, failed, fv, printed, pcb_path, ev):
@@ -1025,7 +1086,6 @@ def main():
     front_rigid = wrapper("front_rigid", "front_shell.scad", ["front_shell_printable"], "front_shell(beams = false);")
     clip_beams = wrapper("clip_beams", "front_shell.scad", ["front_shell_printable"], "display_clip_beams();")
     back = wrapper("back", "back_shell.scad", [], "translate([0,0,BODY_T]) mirror([0,0,1]) back_shell_local();", ['PART="none"'])
-    spool = wrapper("spool", "back_shell.scad", [], "translate([0,0,BODY_T]) mirror([0,0,1]) pigtail_spool();", ['PART="none"'])
     # pilink-s98: the fins (+ pads) alone, world frame -> face frame
     fins = wrapper("fins", "back_shell.scad", [], "translate([0,0,BODY_T]) mirror([0,0,1]) rotate([LEAN_DEG,0,0]) fins();", ['PART="none"'])
     if fins is not None and fins.volume < 0:
@@ -1037,7 +1097,7 @@ def main():
     # mirrored in Y), placed below by a rotation, not antenna_mount() itself.
     ant = wrapper("antenna", "antenna_mount.scad", ["demo_assembly", "antenna_mount_printable"],
                   "antenna_mount_printable();")
-    for nm, m in (("front (face frame)", front), ("back (face frame, mirrored in Z)", back), ("pigtail spool", spool), ("fins (face frame)", fins),
+    for nm, m in (("front (face frame)", front), ("back (face frame, mirrored in Z)", back), ("fins (face frame)", fins),
                   ("plunger", plunger), ("knob", knob), ("antenna mount", ant)):
         if m is not None:
             print("  %-34s vol=%8.1f bbox lo=%s hi=%s" % (nm, m.volume, m.bounds[0].round(2).tolist(), m.bounds[1].round(2).tolist()))
@@ -1160,10 +1220,6 @@ def main():
         if "J101.pin1" in parts:   # absent when J101 is DNP (pilink-cto)
             check("J101 header pins vs front shell", union([part("J101.pin%d" % k) for k in (1, 2, 3)]), front, dist=True,
                   note="(pin height ASSUMED, see envelope notes)")
-    # --- spool
-    if spool is not None:
-        env_back_all = union([env_back_side, pcb])
-        check("pigtail spool vs PCB back + B-side components", spool, env_back_all, dist=True)
     # --- plungers
     pl = {}
     if plunger is not None and front is not None:
@@ -1492,6 +1548,14 @@ def main():
     if front is not None and back is not None:
         rec("shell corner radii front vs back", "INFO" if fv.get("CORNER_RADIUS") == bv.get("CORNER_R") else "WARN",
             "front %.1f mm vs back %.1f mm (outer rim steps at the joint if different)" % (fv.get("CORNER_RADIUS", 0), bv.get("CORNER_R", 0)))
+        # pilink-4pk: the faceted top-left corner's plan-view clip runs through
+        # both shells; each file has its own toggle, and they must agree.
+        same = fv.get("FACETED_CORNER_ENABLED") == bv.get("FACETED_CORNER_ENABLED")
+        rec("faceted corner toggle front vs back", "INFO" if same else "WARN",
+            "front_shell FACETED_CORNER_ENABLED %s, back_shell %s, clip leg %s mm (common.scad FACET_CLIP)%s" % (
+                fv.get("FACETED_CORNER_ENABLED"), bv.get("FACETED_CORNER_ENABLED"), bv.get("FACET_CLIP"),
+                "" if same else ": the clip steps at the seam"))
+        seam_outline_step_check(rec, failed, fv, bv, front, back)
 
     # ---------------------------------------------------------------- summary
     print("\n=== Summary ===")
