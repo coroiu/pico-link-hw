@@ -60,8 +60,8 @@
 /* [Stand] */
 // Body lean back from vertical, degrees (30: user decision 2026-12-02, pilink-8hx.10, after a printed sample tipped forward too easily at 25, the 2026-11-17 value; the ADR started from ~15). Fins, pads and the tip-over estimate all follow it. A smaller lean moves the CoG forward: with the front pads flush behind the rear-bottom edge (FRONT_FOOT_OFFSET 0) the forward tip-over margin (body CoG, fins left out; check_fit.sh 2026-12-02) is ~3.8mm at 30 (with the bottom fill, pilink-8hx.11; ~4.0 without), ~1.2 at 25, and negative below ~22.6 (the assert stops the render; raise FRONT_FOOT_OFFSET to compensate: each +1 adds ~1mm).
 LEAN_DEG = 30; // [8:1:40]
-// How far the fin bottoms reach below the body's lowest (rear-bottom) edge, mm. 0 = flush: the float then comes from the rubber feet only. 8 (pilink-ipr, user request 2026-12-08: the cable interferes with the table and tips the unit, so the stance is raised; was 0): J401 sits 8mm higher, a 6.3mm cable boot reaches the table 40.8mm along the cable instead of 24.8, and the bottom fill grows down to the bed. A starting point, not a user-given target: retune after a real test. Static tip-over (check_fit.sh mass model, vs 0): front margin 3.09mm (3.22), but the CoG is 6mm higher, so it tips forward after 4.8 deg of tilt (6.0) and a button press tips it back at 3.39 N (7.45; the ADR's press estimate is ~2.5 N). The model does NOT cover a cable pulling sideways or back on J401, which has more leverage at the taller stance.
-FLOAT_GAP = 8; // [0:0.5:15]
+// How far the fin bottoms reach below the body's lowest (rear-bottom) edge, mm. 0 = flush: the float then comes from the rubber feet only. 6 (pilink-ipr, user request 2026-12-08: the cable interferes with the table and tips the unit, so the stance is raised; was 0, 8 in the first cut): J401 sits 6mm higher, a 6.3mm cable boot reaches the table 36.8mm along the cable instead of 24.8, and the bottom fill grows down to the bed. The owner's pick after seeing the tip-over trade-off at 8, to be paired with rear ballast later (pilink-19v); retune after a real test. Static tip-over (check_fit.sh mass model, vs 0): front margin 3.08mm (3.22), but the CoG is 4.7mm higher, so it tips forward after 5.0 deg of tilt (6.0) and a button press tips it back at 3.90 N (7.45; the ADR's press estimate is ~2.5 N). The model does NOT cover a cable pulling sideways or back on J401, which has more leverage at the taller stance.
+FLOAT_GAP = 6; // [0:0.5:15]
 
 /* [Fins] */
 // Fin thickness, mm (lateral). The fins stay this thin except at the foot pads.
@@ -124,8 +124,8 @@ USBC_SHROUD = true;
 USBC_SHROUD_CLEARANCE = 0.5; // [0.3:0.05:1.5]
 // Collar thickness along the connector axis, mm. Looking in more than atan(clearance / depth) off axis (18 deg at 0.5 / 1.5), the ring shows the collar's own wall, not the cavity.
 USBC_SHROUD_DEPTH = 1.5; // [0.8:0.1:3]
-// Extra per side on the plug opening over the 13.2 x 7.4 it had before pilink-ipr (a max-spec 12.35 x 6.5 overmould + ~0.85), mm: the plug now runs 0.8mm further down the opening before it meets the step, so a little more room makes insertion easier.
-USBC_OPENING_GROW = 0.5; // [0:0.1:1.5]
+// Extra per side on the plug opening over the 13.2 x 7.4 it had before pilink-ipr (a max-spec 12.35 x 6.5 overmould + ~0.85), mm. 1.25 -> 15.7 x 9.9, ~1.7 per side round a max-spec overmould: the plug now runs 0.8mm further down the opening before it meets the step, and the owner, looking at the first render (0.5 -> 14.2 x 8.4, 0.93 per side), wanted the plug to read as clearly clear of the shroud, not just clear by the numbers (pilink-ipr review, 2026-12-08). The collar round the shell does not change with it.
+USBC_OPENING_GROW = 1.25; // [0:0.05:2]
 
 /* [Render] */
 // What to render: the assembly view, or the printable back shell (with its fins) alone.
@@ -311,14 +311,14 @@ USBC_BOSS_RISE = 0.0;
 // USBC_MATING_BZ), so a full-size plug has to pass the opening to seat. USB-IF
 // Type-C spec (rev 1.2) max overmould is 12.35 x 6.5mm with 6.65mm of plug past
 // it; opening = overmould + ~0.85mm FDM clearance, corners radiused.
-// pilink-ipr: + USBC_OPENING_GROW per side (14.2 x 8.4 at the default), see
+// pilink-ipr: + USBC_OPENING_GROW per side (15.7 x 9.9 at the default), see
 // "USB-C shroud" below. This is the opening at the back wall's outer face.
 USBC_PLUG_OVERMOULD_W = 12.35;  // USB-IF Type-C rev 1.2 max overmould
 USBC_PLUG_OVERMOULD_H = 6.5;
 USBC_CUTOUT_W0  = 13.2;         // the opening before pilink-ipr
 USBC_CUTOUT_H0  = 7.4;
-USBC_CUTOUT_W   = USBC_CUTOUT_W0 + 2 * USBC_OPENING_GROW;   // 14.2
-USBC_CUTOUT_H   = USBC_CUTOUT_H0 + 2 * USBC_OPENING_GROW;   // 8.4
+USBC_CUTOUT_W   = USBC_CUTOUT_W0 + 2 * USBC_OPENING_GROW;   // 15.7
+USBC_CUTOUT_H   = USBC_CUTOUT_H0 + 2 * USBC_OPENING_GROW;   // 9.9
 USBC_CUTOUT_R   = 1.0;
 USBC_MATING_BZ  = BACK_WALL_T + REAR_CLEARANCE - USBC_HEIGHT_ABOVE_PCB; // 2.5: mating face depth below the outer face
 USBC_BOSS_PAD_W = 18.0;  // raised-boss footprint around the cutout
@@ -667,13 +667,13 @@ USBC_COLLAR_H = USBC_SHELL_H + 2 * USBC_SHROUD_CLEARANCE;  // 4.2
 USBC_COLLAR_R = USBC_SHELL_CORNER_R + USBC_SHROUD_CLEARANCE; // 0.5: concentric with the shell's corners
 USBC_DRAFT = max(0, FACET_PRINT_MIN - LEAN_DEG);           // 15 deg
 USBC_DRAFT_T = tan(USBC_DRAFT);
-USBC_OPEN_Q0 = USBC_QFACE - USBC_CUTOUT_H / 2;             // 11.8: plug opening floor
-USBC_OPEN_Q1 = USBC_QFACE + USBC_CUTOUT_H / 2;             // 20.2: ...ceiling at the outer face
+USBC_OPEN_Q0 = USBC_QFACE - USBC_CUTOUT_H / 2;             // 11.05: plug opening floor
+USBC_OPEN_Q1 = USBC_QFACE + USBC_CUTOUT_H / 2;             // 20.95: ...ceiling at the outer face
 USBC_COLLAR_Q0 = USBC_QFACE - USBC_COLLAR_H / 2;           // 13.9
 // Block: X and top flat, underside drafted (WALL below the opening's floor at the step plane).
 USBC_BLOCK_X0 = USBC_PFACE - USBC_CUTOUT_W / 2 - USBC_SHROUD_WALL;
 USBC_BLOCK_X1 = USBC_PFACE + USBC_CUTOUT_W / 2 + USBC_SHROUD_WALL;
-USBC_BLOCK_Q1 = USBC_OPEN_Q1 + USBC_SHROUD_BZ0 * USBC_DRAFT_T + USBC_SHROUD_WALL;  // 22.15
+USBC_BLOCK_Q1 = USBC_OPEN_Q1 + USBC_SHROUD_BZ0 * USBC_DRAFT_T + USBC_SHROUD_WALL;  // 22.90
 function usbc_block_q0(bz) = USBC_OPEN_Q0 - USBC_SHROUD_WALL + (bz - USBC_SHROUD_BZ0) * USBC_DRAFT_T;
 // World-up component of the face normals (n_y, see "Faceted rear face").
 USBC_DRAFTED_NY = -cos(USBC_DRAFT) * cos(LEAN_DEG) + sin(USBC_DRAFT) * sin(LEAN_DEG);  // -0.71: ceilings, block underside
@@ -682,8 +682,8 @@ USBC_STEP_NY = -sin(LEAN_DEG);                                                  
 // corners, between the concentric corner arcs.
 USBC_COLLAR_CLR = min((USBC_COLLAR_W - USBC_SHELL_W) / 2, (USBC_COLLAR_H - USBC_SHELL_H) / 2,
                       USBC_COLLAR_R - USBC_SHELL_CORNER_R);
-USBC_STEP_W = min((USBC_CUTOUT_W - USBC_COLLAR_W) / 2, (USBC_CUTOUT_H - USBC_COLLAR_H) / 2);  // 2.1: step round the collar
-USBC_PLUG_CLR = min((USBC_CUTOUT_W - USBC_PLUG_OVERMOULD_W) / 2, (USBC_CUTOUT_H - USBC_PLUG_OVERMOULD_H) / 2);  // 0.93
+USBC_STEP_W = min((USBC_CUTOUT_W - USBC_COLLAR_W) / 2, (USBC_CUTOUT_H - USBC_COLLAR_H) / 2);  // 2.85: step round the collar
+USBC_PLUG_CLR = min((USBC_CUTOUT_W - USBC_PLUG_OVERMOULD_W) / 2, (USBC_CUTOUT_H - USBC_PLUG_OVERMOULD_H) / 2);  // 1.675
 USBC_COLLAR_TO_PCB = BACK_WALL_T + REAR_CLEARANCE - USBC_SHROUD_BZ1;    // 4.7
 // Least plan distance from the block to a boss.
 function rect_dist(p, x0, x1, q0, q1) = norm([max(x0 - p[0], 0, p[0] - x1), max(q0 - p[1], 0, p[1] - q1)]);
@@ -1214,18 +1214,20 @@ module feet_display() {
 // front shell, knob, plungers and display 0.75 further forward: 27.88 / 10.65
 // at LEAN 30 (check_fit.py 2026-12-05), body 85 g; front tip margin 3.32mm
 // (was 3.78), 5.06mm with the fins.
-// pilink-ipr: FLOAT_GAP 8 grows the bottom fill (it reaches the bed, ~6 g
+// pilink-ipr: raising the stance grows the bottom fill (it reaches the bed,
 // solid, much of it below and behind the rear-bottom edge) and the USB-C
-// shroud adds 0.33 g at Q 16.5 / bz 3.3: 26.10 / 9.88 at LEAN 30, FLOAT 8
-// (check_fit.sh 2026-12-08), body 88 g, fins 10.9 g. Front tip margin 3.09mm
-// (3.22 on master by the same model; the scad echo said 3.33 with the old
-// constants), 5.00 with the fins, but the CoG is 36.9mm above the table (was
-// 30.7), so it tips after 4.8 deg of forward tilt (was 6.0), and a button
-// press tips it back at 3.39 N (was 7.45: the press point is 8mm higher, its
-// arm about the rear feet 12.0mm, was 5.1). The shroud alone moves the CoG
-// 0.003mm. The fill's size follows FLOAT_GAP, so re-measure when changing it.
-COG_Q  = 26.1;    // mm up the face (pilink-ipr; was 27.9)
-COG_BZ = 9.88;    // mm forward of the back wall's outer face (pilink-ipr; was 10.65)
+// shroud adds 0.33 g at Q 16.5 / bz 3.3 (it moves the CoG 0.003mm). Measured
+// (check_fit.sh 2026-12-08, LEAN 30), same model throughout:
+//   FLOAT 0 (master): Q 27.73 / bz 10.67, front margin 3.22mm, 6.0 deg to
+//     tip forward, button press tips it back at 7.45 N
+//   FLOAT 8 (first cut): 26.10 / 9.88, 3.09mm, 4.8 deg, 3.39 N
+//   FLOAT 6 (owner's pick): 26.50 / 10.12, body 87 g, fins 10.5 g, 3.08mm
+//     (4.96 with the fins), CoG 35.4mm above the table, 5.0 deg, 3.90 N
+//     (the press point is 6mm higher: arm about the rear feet 10.3mm, was 5.1)
+// The scad echo said 3.33 at every FLOAT_GAP while these constants were the
+// FLOAT 0 ones. The fill's size follows FLOAT_GAP: re-measure when changing it.
+COG_Q  = 26.5;    // mm up the face (pilink-ipr, FLOAT_GAP 6; was 27.9)
+COG_BZ = 10.12;   // mm forward of the back wall's outer face (pilink-ipr, FLOAT_GAP 6; was 10.65)
 COG_Y = w_y(COG_Q, COG_BZ);
 COG_Z = w_z(COG_Q, COG_BZ);
 TIP_MARGIN_FRONT = (FRONT_FOOT_Z + FOOT_DIA/2) - COG_Z;   // CoG to the front feet's front edge

@@ -654,50 +654,55 @@ still in the dropdown. The override lives in `TARGETS` in
 Two changes the user asked for together (2026-12-08), both in
 `back_shell.scad`.
 
-**Raised stance: `FLOAT_GAP` 8 (was 0).** The user reported the USB-C
+**Raised stance: `FLOAT_GAP` 6 (was 0).** The user reported the USB-C
 cable interfering with the table and tipping the unit. `FLOAT_GAP` makes
 the fins reach further below the body, so the body, and J401 with it, sits
-8mm higher while the feet stay on the same table. (`FOOT_H` is display
-only and changes nothing printed.) What it changes:
+higher while the feet stay on the same table. (`FOOT_H` is display only and
+changes nothing printed.) The first cut used 8. The owner then picked 6 as a
+middle ground after seeing the tip-over numbers below, and plans to add rear
+ballast later as separate work (`pilink-19v` tracks the remaining stability
+gap). What 6 changes:
 - A 6.3mm cable boot leaving J401 along its axis (30° below horizontal)
-  reaches the table **40.8mm** along the cable, up from 24.8mm (scad echo,
-  feet ignored, so the real figure is a little more).
-- The printed part is 61.7mm tall standing on its fins (was 53.7).
+  reaches the table **36.8mm** along the cable, up from 24.8mm (40.8 at 8;
+  scad echo, feet ignored, so the real figure is a little more).
+- The printed part is 59.7mm tall standing on its fins (was 53.7).
 - The bottom fill (`pilink-8hx.11`) reaches down to the bed and closes
   the float under the body, as documented below. Its rear face now sticks
-  out 8mm behind the rear-bottom edge at the bed, and it weighs more:
-  body 88 g, was 85 (~6 g of fill, solid, was ~1.5), fins 10.9 g (was 9.0).
+  out 6mm behind the rear-bottom edge at the bed, and it weighs more:
+  body 87 g, was 85; fins 10.5 g, was 9.0.
 - Static tip-over from the `check_fit.sh` mass model (CoG vs the feet,
-  the shroud's mass included), run 2026-12-08 on this branch and on master:
+  the shroud's mass included), run 2026-12-08 on master and on this branch:
 
-  | | master (FLOAT 0) | FLOAT 8 + shroud |
-  |---|---|---|
-  | body CoG, local Q / bz | 27.73 / 10.67 | 26.10 / 9.88 |
-  | CoG above the table | 30.7mm | 36.9mm |
-  | front margin (no fins / with fins) | 3.22 / 5.01mm | 3.09 / 5.00mm |
-  | forward tilt before it tips | 6.0° | 4.8° |
-  | back margin, tilt | 41.84mm, 53.7° | 41.85mm, 48.6° |
-  | button press to tip it back | 7.45 N | **3.39 N** |
-  | knob roll, nominal / worst | 3.28x / 1.93x | 3.54x / 2.08x |
+  | | master (FLOAT 0) | FLOAT 8 (first cut) | **FLOAT 6 (now)** |
+  |---|---|---|---|
+  | body CoG, local Q / bz | 27.73 / 10.67 | 26.10 / 9.88 | 26.50 / 10.12 |
+  | CoG above the table | 30.7mm | 36.9mm | 35.4mm |
+  | front margin (no fins / with fins) | 3.22 / 5.01mm | 3.09 / 5.00mm | 3.08 / 4.96mm |
+  | forward tilt before it tips | 6.0° | 4.8° | 5.0° |
+  | back margin, tilt | 41.84mm, 53.7° | 41.85mm, 48.6° | 41.89mm, 49.8° |
+  | button press to tip it back | 7.45 N | 3.39 N | **3.90 N** |
+  | knob roll, nominal / worst | 3.28x / 1.93x | 3.54x / 2.08x | 3.48x / 2.05x |
 
-  The front margin hardly moves, as the bead's investigation found (the
-  scad's own echo, 3.33, uses the stored `COG_Q`/`COG_BZ`, which were
-  now >0.5mm off and are updated to 26.1 / 9.88). But the CoG sits 6mm
-  higher, so the tilt it takes to tip forward drops from 6.0° to 4.8°.
-  The bigger change is backwards: a button press (along the face normal,
-  at the A/B/X/Y diamond) now acts 8mm higher above the rear feet, its
-  arm grows from 5.1 to 12.0mm, and the force to tip it back halves to
-  3.39 N. That's still above the ADR's ~2.5 N press estimate, but the
-  margin is much thinner. The shroud's 0.33 g (Q 16.5, bz 3.3) moves the
-  CoG by 0.003mm; all of the above is the raise.
+  The front margin hardly moves. The scad's own echo said 3.33 at every
+  `FLOAT_GAP` while `COG_Q`/`COG_BZ` still held the FLOAT 0 values; they
+  are re-measured at 6 (26.5 / 10.12). But the CoG sits higher, so the
+  tilt it takes to tip forward drops from 6.0° to 5.0°. The bigger change
+  is backwards: a button press (along the face normal, at the A/B/X/Y
+  diamond) now acts 6mm higher above the rear feet. Its arm grows from 5.1
+  to 10.3mm, and the force to tip it back drops from 7.45 N to 3.90 N.
+  That's still above the ADR's ~2.5 N press estimate, but the margin is
+  much thinner; the planned rear ballast is meant to win it back. The
+  shroud's 0.33 g (Q 16.5, bz 3.3) moves the CoG by 0.003mm, so all of the
+  above is the raise.
 - **What that model doesn't cover:** it is static, gravity only. A cable
-  pulling sideways or backwards on J401 now acts 8mm higher above the
+  pulling sideways or backwards on J401 now acts 6mm higher above the
   table, so the same pull has more leverage to tip the unit than before.
   The raise trades the cable dragging on the table for that. Nobody has
   measured either effect.
-- 8 is a starting point, not a target the user gave. It's the `FLOAT_GAP`
-  slider in the Customizer `[Stand]` section, so retune it after a real
-  test with a real cable.
+- It's the `FLOAT_GAP` slider in the Customizer `[Stand]` section, so
+  retune it after a real test with a real cable. Re-measure `COG_Q` /
+  `COG_BZ` (`check_fit.sh` WARNs past 0.5mm) when you do: the fill's size
+  follows `FLOAT_GAP`.
 
 **USB-C shroud (`USBC_SHROUD`, Customizer `[USB-C opening]`).** From
 outside you could see past J401 into the cavity. The plug opening is sized
@@ -705,12 +710,22 @@ for a max-spec plug overmould (12.35 x 6.5) and ran straight through the
 2mm back wall, but the connector's shell behind it is only 9.0 x 3.2. A
 straight-in view saw ~68 mm² of the PCB's back round the shell. Now a
 solid block sits on the back wall's inner face round the opening:
-- The plug opening (now **14.2 x 8.4**: +`USBC_OPENING_GROW` 0.5 per
-  side over the old 13.2 x 7.4, ~0.93 per side round a max-spec overmould,
-  because the plug now runs 0.8mm further down it) runs from the outer face
+- The plug opening (now **15.7 x 9.9**: +`USBC_OPENING_GROW` 1.25 per
+  side over the old 13.2 x 7.4, ~1.7 per side round a max-spec overmould)
+  runs from the outer face
   to a **step 2.8mm deep**: 0.3 behind the receptacle's mating face (2.5).
   A mated plug's overmould can't pass the mating face, so it never reaches
   the step. The 0.3 covers a receptacle sitting a little low.
+- Why 15.7 x 9.9: the first cut grew the opening 0.5 per side (14.2 x
+  8.4, 0.93 per side round the overmould), since the plug now runs 0.8mm
+  further down it before the step. Looking at that render, the owner
+  thought the cable looked like it might catch the shroud. It didn't by the
+  numbers, but a printed part should read as clearly clear, so it grew to
+  1.25 per side (pilink-ipr review, 2026-12-08). That's the middle of the
+  +0.5..1mm-more range the owner asked for, and in total 2.5mm wider and
+  taller than the old opening. The collar doesn't change; only
+  the step round it widens (2.85 per side, was 2.1), and the block grows
+  with the opening (wall 1.2 round it).
 - From the step a **collar** 1.5mm deep (`USBC_SHROUD_DEPTH`) hugs the
   shell: **10.0 x 4.2, R 0.5**, the 9.0 x 3.2 shell grown by
   `USBC_SHROUD_CLEARANCE` **0.5** all round. The 0.5 covers the back
@@ -740,16 +755,16 @@ solid block sits on the back wall's inner face round the opening:
   The outer opening keeps its size, and the collar is tightest at the step,
   where it hides the cavity. Asserted for any `LEAN_DEG`. Measured on the
   printable STL, the downward faces round the opening are now all at 45° or
-  steeper (187 mm²). Before, 25 mm² there was at 30°.
+  steeper (233 mm²). Before, 25 mm² there was at 30°.
 - Asserts: overmould clearance >= 0.4 per side, collar to shell >= 0.3,
   step >= 0.2 behind the mating face, the collar >= 1.0 inside the opening,
   >= 2mm above the PCB, the block clear of the walls and >= 1mm from every
-  boss (33mm), both print angles.
+  boss (32mm), both print angles.
 - `USBC_SHROUD = false` gives the plain opening (still drafted, still
-  14.2 x 8.4) cut straight into the cavity.
+  15.7 x 9.9) cut straight into the cavity.
 
 Not verified: a printed fit with a real cable (does every plug seat past
-the 14.2 x 8.4 opening and the step, and does the collar clear the real
+the 15.7 x 9.9 opening and the step, and does the collar clear the real
 connector after assembly tolerances), the shell's real corner shape, how
 the 45° drafted faces print, and the tip-over behaviour of a real unit with
 a real cable at the taller stance.
@@ -830,7 +845,7 @@ user decision 2026-12-02 after the printed sample tipped over too easily at
 the 2026-11-17 value of 25, `pilink-8hx.10`; slider 8..40, but with the
 default front pads the CoG is ahead of them below ~22.5 and the assert stops
 the render: raise `FRONT_FOOT_OFFSET` for a smaller lean),
-`FLOAT_GAP` (8 since `pilink-ipr`, see above; 0 = fin bottoms flush with the body's lowest edge, which with
+`FLOAT_GAP` (6 since `pilink-ipr`, see above; 0 = fin bottoms flush with the body's lowest edge, which with
 the body leaning back is the back wall's bottom-outer edge; the float then
 comes from the feet alone), `FIN_T`, `FIN_OFFSET_X`, `FIN_TOP_Q`,
 `FIN_REACH`, `FOOT_DIA` (6.5, the user's feet), `FOOT_RECESS_DEPTH`,
@@ -967,7 +982,7 @@ FLOAT 0 the table sits `FOOT_H - FOOT_RECESS_DEPTH` (1.4mm with 2mm feet)
 below the body's lowest edge. At LEAN 30 the USB-C axis points 30° below
 horizontal and a 6.3mm boot meets the table ~24.8mm along it with the feet
 ignored (scad echo; ~30mm at the old LEAN 25; the table is lower with feet).
-At the `FLOAT_GAP` 8 default since `pilink-ipr` it is 40.8mm.
+At the `FLOAT_GAP` 6 default since `pilink-ipr` it is 36.8mm.
 
 **Printing.** One part, upright on the fin bottoms, as it stands on a desk
 (`export_enclosure.py` writes `stl/back_shell.stl` that way: fin bottoms on
