@@ -196,6 +196,9 @@ and every derived number are in `front_shell.scad` ("Faceted corners") and
     there would sit 38° from horizontal, so it would need support. With 9mm
     legs, the only support-free depths are ≤ 2.9mm (a shallow, mostly
     backward-facing cut) or ≥ 28mm (deeper than the body, i.e. no facet).
+    (The "datum" held at FLOAT_GAP 0; at the FLOAT_GAP 6 default the edge is
+    6mm above the bed, and since `pilink-72x` it carries a 2.5mm flat
+    parallel to the bed as a support interface, see "Printing".)
   - *Bottom clips:* they print at 52° from horizontal, better than the old
     rounds, whose lowest strip was past the limit. The bottom fill now runs
     out to the clips (X 2 from each side, was 3).
@@ -745,7 +748,12 @@ gap). What 6 changes:
   scad echo, feet ignored, so the real figure is a little more).
 - The printed part is 59.7mm tall standing on its fins (was 53.7).
 - The bottom fill (`pilink-8hx.11`) reaches down to the bed and closes
-  the float under the body, as documented below. Its rear face now sticks
+  the float under the body, as documented below. (Since `pilink-72x` the
+  fill is off by default and the float is open again; see "Printing".
+  Without it, `check_fit.sh` 2026-12-08: body 82 g, CoG Q 28.28 / bz
+  10.79, 37.3mm above the table; front margin 3.40mm (5.35 with the
+  fins), 5.2° to tip forward; back 41.50mm; button press to tip back
+  3.65 N; knob roll 3.28x / 1.93x. The table below is with the fill.) Its rear face now sticks
   out 6mm behind the rear-bottom edge at the bed, and it weighs more:
   body 87 g, was 85; fins 10.5 g, was 9.0.
 - Static tip-over from the `check_fit.sh` mass model (CoG vs the feet,
@@ -916,7 +924,7 @@ minimum stable stance (a rectangle of four feet). **Confirmed by the user
 **Parameters.** All user-tunables are at the top of `back_shell.scad`,
 before `include <common.scad>`, with OpenSCAD Customizer annotations
 (`/* [Stand] */`, `/* [Fins] */`, `/* [Feet] */`, `/* [Fasteners] */`,
-`/* [Printing] */` (`PRINT_MAX_OVERHANG`, `BOTTOM_FILL`, `pilink-8hx.11`), `/* [Render] */`,
+`/* [Printing] */` (`PRINT_MAX_OVERHANG`, `BOTTOM_FILL` (off since `pilink-72x`), `pilink-8hx.11`; `REAR_EDGE_FLAT_W`, `pilink-72x`), `/* [Render] */`,
 `// [min:step:max]` ranges, a description line above each; derived values
 live under `/* [Hidden] */`): `LEAN_DEG` (30, the single lean variable,
 user decision 2026-12-02 after the printed sample tipped over too easily at
@@ -1070,12 +1078,55 @@ vertical sides, hypotenuse facing up, its rounded edges and heel arc; the
 filled front wedge only meets the back plate from below), the runners' ogee
 section (every layer inside the one below), the recesses (a Ø6.9 bridge
 0.6mm above the bed) and the back wall's outer face (30° from vertical)
-need no support. The bottom wall used to; since `pilink-8hx.11` the bottom
-fill (below) carries it. The rest of the list is the interior. Numbers are
+need no support. The bottom wall does again since `pilink-72x` (below):
+the bottom fill that carried it from `pilink-8hx.11` is off by default.
+The rest of the list is the interior. Numbers are
 at LEAN 30, from the rendered STL (downward-facing triangles grouped by
 surface angle from horizontal), not from a slicer.
 
-- **Bottom wall (outside): bottom fill, no support (`pilink-8hx.11`).**
+- **Bottom wall (outside): slicer support, onto a bed-parallel flat
+  (`pilink-72x`, default since 2026-12-08). Print-tested by the owner
+  (reported 2026-12-09): it worked.** The user turned the bottom fill off: at `FLOAT_GAP` 6
+  it is an 11.2mm-tall, 123.5mm-wide 45° ramp under the body, and the
+  restyling options (pleats, an arcade, hip ends) weren't wanted. So the
+  underside needs slicer support again, which is the configuration that
+  printed badly on 2026-12-02 (then at FLOAT_GAP 0). As an attempt to fix
+  that, the knife-sharp bottom-rear edge, where that support used to start,
+  is cut back to a flat parallel to the bed (`REAR_EDGE_FLAT_W` 2.5mm
+  front to back, Customizer `[Printing]`; world Y 1.08, Z -0.63 .. 1.88),
+  so the support's top interface lands on a flat face. 2.5mm is a little
+  more than one support line spacing (~2-2.5mm in common slicer defaults),
+  and it can't grow much: 1.65mm is left between the flat and the cavity's
+  inner corner (asserted >= 1.2). Only applied with `BOTTOM_FILL` off.
+  - **What the slicer now has to support** (printable STL, `PART =
+    "back_shell"`, downward faces below the rim edge, the four foot-recess
+    ceilings left out): **1316 mm²** = the 299 mm² flat (0°, Y 1.08, X
+    0.8..126.8, interrupted by the two fins) + 1017 mm² of the 30°
+    underside (Y 1.08..5.2). Supports run from the bed (Y -6) up 7.1mm
+    (to the flat) to 11.2mm (the rim edge), across the full width between
+    the fins and outside them. For comparison: `BOTTOM_FILL` on: 0 mm²
+    (its chamfers sit at exactly 45°); fill off without the flat: 1275
+    mm², all at 30°, starting at the sharp edge (Y 0). Everything else
+    under the body prints: the bottom corner clips (52°), the back wall
+    (60°). The interior list below is unchanged.
+  - **Test print (owner, reported 2026-12-09):** printed with slicer
+    support under the bottom wall (fill off, flat in place), it worked, and
+    the owner decided to drop the bottom fill. That is one print on one
+    printer/slicer setup; nobody compared the flat against the plain sharp
+    edge, so how much of the improvement over 2026-12-02 is the flat is not
+    known. The flat is itself a 0° face, so it needs support; the change is
+    only in what the support grips.
+  - **Fin fronts:** with the fill gone, the runner's front end (an upright
+    rounded nose at Z 0, 3.95mm tall) stands free under the body. At
+    FLOAT_GAP 0 it was inside the body's corner, and at FLOAT_GAP 6 with
+    the fill it was swallowed by the fill's rear face. Above it the fin's
+    front edge leans forward ~14° up to the body (hull from the bottom disc
+    to the embedded wall corner), so at the rail's top it is ~1.0mm ahead of
+    the nose. That is a small visible mismatch, not an overlap, gap or
+    non-manifold edge; both faces print (the leaning edge faces down at
+    76°).
+- **Bottom wall (outside), with `BOTTOM_FILL` on: bottom fill, no support
+  (`pilink-8hx.11`; off by default since `pilink-72x`).**
   The wall's underside rises off the bed at `LEAN_DEG` from horizontal
   (30°, i.e. a 60° overhang) from the rear-bottom edge to the rim's bottom
   edge, w_y(0, `BACK_RIM_BZ` 10.4) = 5.2mm up and 9.0mm forward. Printed
@@ -1084,7 +1135,7 @@ surface angle from horizontal), not from a slicer.
   the rim edge is 9.0mm forward of the bed contact but only 5.2mm up, out
   of reach of any 45° face from the rear-bottom edge. The material has to
   come up from the bed. `BOTTOM_FILL` (Customizer `[Printing]`, on by
-  default) adds a solid prism under the wall's flat width (X 3 .. 124.5,
+  default until `pilink-72x`) adds a solid prism under the wall's flat width (X 3 .. 124.5,
   where the R3 corner rounds start), buried 0.5mm into the wall. It sits
   flat on the bed from Z 0 to 3.81 and ends in a chamfer that rises at
   `90 - PRINT_MAX_OVERHANG` = 45° to the rim's bottom edge. Behind it, a
@@ -1137,7 +1188,9 @@ surface angle from horizontal), not from a slicer.
   small pads.
 
 Not verified: real feet, a printed fit, how the bottom fill's 45° chamfer
-and the corner-round strips actually print (needs a test print), print
+and the corner-round strips print when it is switched on (the default,
+fill off with slicer support onto the `pilink-72x` flat, was test-printed
+by the owner, reported working 2026-12-09), print
 quality of the supported interior, and the mass model (estimated densities,
 not a weighed part).
 

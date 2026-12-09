@@ -60,7 +60,7 @@
 /* [Stand] */
 // Body lean back from vertical, degrees (30: user decision 2026-12-02, pilink-8hx.10, after a printed sample tipped forward too easily at 25, the 2026-11-17 value; the ADR started from ~15). Fins, pads and the tip-over estimate all follow it. A smaller lean moves the CoG forward: with the front pads flush behind the rear-bottom edge (FRONT_FOOT_OFFSET 0) the forward tip-over margin (body CoG, fins left out; check_fit.sh 2026-12-02) is ~3.8mm at 30 (with the bottom fill, pilink-8hx.11; ~4.0 without), ~1.2 at 25, and negative below ~22.6 (the assert stops the render; raise FRONT_FOOT_OFFSET to compensate: each +1 adds ~1mm).
 LEAN_DEG = 30; // [8:1:40]
-// How far the fin bottoms reach below the body's lowest (rear-bottom) edge, mm. 0 = flush: the float then comes from the rubber feet only. 6 (pilink-ipr, user request 2026-12-08: the cable interferes with the table and tips the unit, so the stance is raised; was 0, 8 in the first cut): J401 sits 6mm higher, a 6.3mm cable boot reaches the table 36.8mm along the cable instead of 24.8, and the bottom fill grows down to the bed. The owner's pick after seeing the tip-over trade-off at 8, to be paired with rear ballast later (pilink-19v); retune after a real test. Static tip-over (check_fit.sh mass model, vs 0): front margin 3.08mm (3.22), but the CoG is 4.7mm higher, so it tips forward after 5.0 deg of tilt (6.0) and a button press tips it back at 3.90 N (7.45; the ADR's press estimate is ~2.5 N). The model does NOT cover a cable pulling sideways or back on J401, which has more leverage at the taller stance.
+// How far the fin bottoms reach below the body's lowest (rear-bottom) edge, mm. 0 = flush: the float then comes from the rubber feet only. 6 (pilink-ipr, user request 2026-12-08: the cable interferes with the table and tips the unit, so the stance is raised; was 0, 8 in the first cut): J401 sits 6mm higher, a 6.3mm cable boot reaches the table 36.8mm along the cable instead of 24.8, and the bottom fill (off by default since pilink-72x) grows down to the bed. The owner's pick after seeing the tip-over trade-off at 8, to be paired with rear ballast later (pilink-19v); retune after a real test. Static tip-over (check_fit.sh mass model, vs 0): front margin 3.08mm (3.22), but the CoG is 4.7mm higher, so it tips forward after 5.0 deg of tilt (6.0) and a button press tips it back at 3.90 N (7.45; the ADR's press estimate is ~2.5 N). Those are with the bottom fill; with it off (pilink-72x default): 3.40mm, 5.2 deg, 3.65 N. The model does NOT cover a cable pulling sideways or back on J401, which has more leverage at the taller stance.
 FLOAT_GAP = 6; // [0:0.5:15]
 
 /* [Fins] */
@@ -110,8 +110,10 @@ SEAM_GAP = 0.2; // [0:0.05:0.4]
 /* [Printing] */
 // Steepest overhang the printer handles without support, degrees from vertical (45 = the usual FDM rule). Sets the angle of the bottom fill's chamfer faces.
 PRINT_MAX_OVERHANG = 45; // [30:5:60]
-// Fill under the bottom wall (pilink-8hx.11): the shell prints upright on its fins, and the bottom wall's underside rises off the bed at LEAN_DEG (30 deg from horizontal), which needs support. The fill is a solid wedge from the bed up to that underside, ending in a chamfer at PRINT_MAX_OVERHANG that meets the rim's bottom edge, so it prints with no support. Off: the plain sloped underside (slicer support needed). With FLOAT_GAP > 0 it reaches down to the bed and closes the float under the body.
-BOTTOM_FILL = true;
+// Fill under the bottom wall (pilink-8hx.11): the shell prints upright on its fins, and the bottom wall's underside rises off the bed at LEAN_DEG (30 deg from horizontal), which needs support. The fill is a solid wedge from the bed up to that underside, ending in a chamfer at PRINT_MAX_OVERHANG that meets the rim's bottom edge, so it prints with no support. With FLOAT_GAP > 0 it reaches down to the bed and closes the float under the body. OFF BY DEFAULT since pilink-72x (user decision 2026-12-08: at FLOAT_GAP 6 the wedge is an 11.2mm-tall full-width ramp): the underside then needs slicer support, with REAR_EDGE_FLAT_W's flat as the support interface. Support under this underside printed badly once (2026-12-02, before the fill and before the flat); the owner's test print of the fill-off configuration with the flat and slicer support worked (reported 2026-12-09).
+BOTTOM_FILL = false;
+// pilink-72x (owner test print with slicer support worked, 2026-12-09): width (front to back) of a flat facet, parallel to the print bed, that replaces the sharp bottom-rear edge, mm, so slicer support under the bottom wall has a flat face to start on instead of a knife edge. Only applied with BOTTOM_FILL off. 0 = the sharp edge. Max ~3.5 at LEAN 30: wider leaves under 1.2mm over the cavity corner (asserted).
+REAR_EDGE_FLAT_W = 2.5; // [0:0.1:3.5]
 
 /* [Styling] */
 // pilink-4pk: faceted corners matching the front shell: 45-degree plan-view clips (common.scad FACET_CLIP, 2.0mm legs) on all four vertical corners instead of the CORNER_R rounds, a bevel along the rear face's top and side edges (not the bottom-rear edge, the print-bed datum) and corner facets at the two top rear corners (the bottom rear ones would need support). false = the plain rounds. Keep front_shell.scad's FACETED_CORNER_ENABLED the same, or the outline steps at the seam.
@@ -529,8 +531,10 @@ FACET_BACK_WALL = (2 * WALL_T - FACET_CLIP) / sqrt(2);  // 1.41
 //     n_y = +0.34, faces up. Along the side edges, n = cos(b) [0,0,-1] +
 //     sin(b) [+-1,0,0]: n_y = -0.32, 71 deg. Both PRINT. Along the
 //     bottom-rear edge it would be n_y = -0.98 and, more to the point, that
-//     edge is the print-bed datum (fin bottoms and the bottom fill's bed
-//     strip sit on the same plane), so it gets no bevel: the side bevels run
+//     edge was the print-bed datum at FLOAT_GAP 0 (fin bottoms and the bottom
+//     fill's bed strip on the same plane), so it gets no bevel (pilink-72x
+//     later gives it a bed-parallel flat instead, see "Bottom-rear edge
+//     flat"): the side bevels run
 //     full size down to REAR_BEVEL_END_Q + REAR_BEVEL_RUNOUT above the bottom
 //     and taper to nothing at REAR_BEVEL_END_Q (= FACET_CUT_V, 9mm: where a
 //     bottom corner facet would have ended), well clear of the bottom-rear
@@ -820,6 +824,8 @@ module back_shell_local() {
         seam_rabbet();
         if (FACETED_CORNER_ENABLED)
             rear_facet_cuts();   // pilink-4pk: rear-face bevel + top rear corner facets
+        if (REAR_FLAT_ON)
+            rear_edge_flat_cut();   // pilink-72x: bed-parallel flat on the bottom-rear edge
     }
 }
 
@@ -1096,6 +1102,12 @@ echo(str("[pilink-8hx.7] back: counterbore d", CBORE_D, " x ", CBORE_DEPTH, " (h
 // =====================================================================
 // Bottom fill: print the bottom wall without support (pilink-8hx.11)
 // =====================================================================
+// OFF BY DEFAULT since pilink-72x (BOTTOM_FILL false, user decision
+// 2026-12-08): at FLOAT_GAP 6 the fill is an 11.2mm-tall, 123.5mm-wide 45 deg
+// ramp under the body, and the user chose slicer support plus the
+// bed-parallel flat below ("Bottom-rear edge flat") over restyling it. The
+// fill stays selectable; the description below is how it works when on.
+//
 // The part prints upright on the fin bottoms, as it stands. The bottom wall's
 // underside (local Qface = 0) then rises off the bed from the rear-bottom edge
 // at LEAN_DEG from horizontal (30 deg: a 60 deg overhang, past the ~45 deg FDM
@@ -1188,6 +1200,63 @@ echo(FILL_ON
     : str("[pilink-8hx.11] bottom fill off (BOTTOM_FILL ", BOTTOM_FILL, ", underside ", LEAN_DEG,
           " deg vs the ", FILL_ANGLE, " deg limit)"));
 
+// =====================================================================
+// Bottom-rear edge flat (pilink-72x) -- print-tested by the owner 2026-12-09
+// =====================================================================
+// With BOTTOM_FILL off (the default since pilink-72x) the bottom wall's
+// underside is a 30 deg overhang (LEAN_DEG from horizontal, see "Bottom
+// fill") and the slicer has to support it: from the bed, FLOAT_GAP below the
+// rear-bottom edge, up to the rim's bottom edge FLOAT_GAP + 5.2mm up. That
+// is the configuration that printed badly on 2026-12-02 (then at FLOAT_GAP 0,
+// support under a 0..5.2mm wedge). The support then had to start at the
+// rear-bottom edge, a knife edge where the underside and the back wall meet
+// at 90 deg in the part's own frame, i.e. a line in print orientation.
+//
+// User idea (2026-12-08): replace that edge with a facet PARALLEL TO THE
+// BED, so the support's top interface lands on a flat face instead of
+// creeping up a slope from a line. The flat is the horizontal plane (world
+// Y = REAR_FLAT_H) through the corner, cut off the shell only; it runs the
+// full width and the fins fill it back in over their FIN_T where they meet
+// the walls. Its width front to back is REAR_EDGE_FLAT_W:
+//     REAR_FLAT_H = W * sin(LEAN) * cos(LEAN)     (1.08 at W 2.5, LEAN 30)
+// from world Z -REAR_FLAT_H * tan(LEAN) (-0.63, on the back wall) to
+// REAR_FLAT_H / tan(LEAN) (+1.88, on the underside).
+// Why 2.5: slicer support is laid as lines ~2-2.5mm apart (common defaults)
+// under a 0.1-0.2mm interface; a flat narrower than one support spacing may
+// catch no support line at all, so the flat is a little over one spacing.
+// It can't grow much: it eats into the corner of the two 2mm walls, and what
+// is left between the flat and the cavity's inner corner, REAR_FLAT_WALL =
+// WALL_T cos(LEAN) + BACK_WALL_T sin(LEAN) - REAR_FLAT_H, is 1.65mm at 2.5
+// (assert >= 1.2, the same floor as the faceted corners' FACET_BACK_WALL).
+//
+// PRINT-TESTED (owner, reported 2026-12-09): a test print of this
+// configuration (BOTTOM_FILL off, slicer support under the bottom wall)
+// worked, and the owner chose to drop the fill for good. That is one print
+// on one printer/slicer setup, not a measured comparison of the flat against
+// the sharp edge. The flat itself is a 0 deg (horizontal) face, so it needs
+// support by definition; the change is only in what the support grips. Also
+// not changed: the 30 deg underside forward of the flat still needs support
+// (overhang areas: enclosure/README.md, "Printing").
+// pilink-4pk's comment that the bottom-rear edge is the print-bed datum held
+// at FLOAT_GAP 0 only; at FLOAT_GAP > 0 the fin bottoms are the datum and the
+// edge is FLOAT_GAP above the bed, free to be cut.
+REAR_FLAT_ON = !FILL_ON && REAR_EDGE_FLAT_W > 0;
+REAR_FLAT_H = REAR_EDGE_FLAT_W * sin(LEAN_DEG) * cos(LEAN_DEG);
+REAR_FLAT_WALL = WALL_T * cos(LEAN_DEG) + BACK_WALL_T * sin(LEAN_DEG) - REAR_FLAT_H;
+assert(!REAR_FLAT_ON || REAR_FLAT_WALL >= 1.2,
+       str("bottom-rear flat leaves ", REAR_FLAT_WALL, " mm over the cavity's inner corner (< 1.2)"));
+// Local frame: the world half-space Y < REAR_FLAT_H, rotated back.
+module rear_edge_flat_cut() {
+    big = 4 * (BODY_T + FACE_H);
+    rotate([LEAN_DEG, 0, 0])
+        translate([-1, -big, -big]) cube([FACE_W + 2, big + REAR_FLAT_H, 2 * big]);
+}
+echo(REAR_FLAT_ON
+    ? str("[pilink-72x] bottom-rear flat: world Y ", REAR_FLAT_H, ", Z ",
+          -REAR_FLAT_H * tan(LEAN_DEG), " .. ", REAR_FLAT_H / tan(LEAN_DEG), " (", REAR_EDGE_FLAT_W,
+          " wide), ", REAR_FLAT_WALL, " mm left over the cavity corner")
+    : "[pilink-72x] bottom-rear flat off");
+
 // The printed part: shell + fins. The foot recesses are cut from the shell
 // too: at the defaults the front recess (Z -8.1..-1.2) is wholly behind the
 // rear-bottom edge and misses it, but with FRONT_FOOT_OFFSET > ~1.2 at
@@ -1246,8 +1315,15 @@ module feet_display() {
 //     (the press point is 6mm higher: arm about the rear feet 10.3mm, was 5.1)
 // The scad echo said 3.33 at every FLOAT_GAP while these constants were the
 // FLOAT 0 ones. The fill's size follows FLOAT_GAP: re-measure when changing it.
-COG_Q  = 26.5;    // mm up the face (pilink-ipr, FLOAT_GAP 6; was 27.9)
-COG_BZ = 10.12;   // mm forward of the back wall's outer face (pilink-ipr, FLOAT_GAP 6; was 10.65)
+// pilink-72x: BOTTOM_FILL off by default. The fill (~5 g at FLOAT 6, solid,
+// mostly below and behind the rear-bottom edge) is gone: body 82 g, CoG
+// 28.28 / 10.79 (check_fit.sh 2026-12-08, LEAN 30, FLOAT 6), world Z -4.80,
+// 37.3mm above the table. Front margin 3.40mm (5.35 with the fins), 5.2 deg
+// to tip forward; back 41.50mm; a button press tips it back at 3.65 N (3.90
+// with the fill). With BOTTOM_FILL switched back on, the pilink-ipr FLOAT 6
+// figures above apply (26.50 / 10.12) and this echo is ~0.3mm optimistic.
+COG_Q  = 28.28;   // mm up the face (pilink-72x, fill off, FLOAT_GAP 6; 26.5 with the fill)
+COG_BZ = 10.79;   // mm forward of the back wall's outer face (pilink-72x, fill off; 10.12 with the fill)
 COG_Y = w_y(COG_Q, COG_BZ);
 COG_Z = w_z(COG_Q, COG_BZ);
 TIP_MARGIN_FRONT = (FRONT_FOOT_Z + FOOT_DIA/2) - COG_Z;   // CoG to the front feet's front edge
