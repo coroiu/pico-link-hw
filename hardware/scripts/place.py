@@ -528,6 +528,18 @@ P = {
     # anchor instead of down -- lets it clear both the board's bottom edge
     # and the encoder's courtyard above it in the same ~12mm-tall pocket.
     "J101": (20.0, 46.0, 180),
+    # --- GPIO expansion header (pilink-ogk), 2x6 2.54mm, DNP like J101 ----
+    # Anchor = pin 1 (+3V3), pins run down the board: GPIO12/13 on row 2 to
+    # GPIO18/19 on row 5, +3V3/GND on rows 1 and 6. In the strip between the
+    # encoder and the display panel, opposite U101's west edge where
+    # GPIO12-19 come out. x: KiCad's courtyard is pin 1 - 1.8, so 24.7 keeps
+    # 0.1mm off SW303's courtyard (x <= 22.8); the right column (27.24, pad
+    # edge 28.09) stays outside the panel shadow (x >= 29.38). y: as low as
+    # the locked 0.8mm +5V diagonal allows (preroute.py, (31, 39.7) ->
+    # (10.8, 19.5); bottom pads 0.31mm clear of it), so the GPIO rows
+    # (21.0..28.7) sit as level as they can with U101's west-edge exits
+    # (board y 24.2..27.4) and the escapes stay short.
+    "J102": (24.7, 18.5, 0),
 }
 # boost cluster, unturned since pilink-d3o (see BOOST_DXY)
 for _ref, (_dx, _dy, _rot) in BOOST_DXY.items():

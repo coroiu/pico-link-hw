@@ -557,6 +557,16 @@ def main():
             if pad.GetNetname() == "GND" and pad.GetNumber() == "2":
                 pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
 
+    # pilink-ogk: J102's GND pins (2, 12) sit between the header's +3V3 pins
+    # and the GPIO / encoder tracks round it, so their thermal spokes reach
+    # into slivers the gate then sees as via-less fragments; connect solid
+    # (a hand-soldered header pin to the plane is fine on 1.6mm / 1oz).
+    j102 = board.FindFootprintByReference("J102")
+    if j102 is not None:
+        for pad in j102.Pads():
+            if pad.GetNetname() == "GND":
+                pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_FULL)
+
     split_at_t_joins(board)
     prune_dangling_locked(board)
     check_antenna_strip(board)

@@ -416,10 +416,11 @@ def build_envelope(pcb_path, ev):
                 parts[ref + ".leads"] = (box(fx(x0), fx(x1), fq(y1), fq(y0), ZB, ZB + lead_out), "B",
                                          "EC11 THT leads, %.1f protrusion (Alps drawing 3.5 terminal length - %.1f board)" % (lead_out, thick))
             continue
-        if ref == "J101" and f.IsDNP():
+        if ref in ("J101", "J102") and f.IsDNP():
             # pilink-cto: J101 is DNP (pads only; the 8.5mm-tall header would
             # pierce the 2mm face plate). Nothing is populated, so nothing to
             # check; the header is hand-fitted for bring-up with the shell open.
+            # pilink-ogk: the J102 GPIO expansion header, same treatment.
             continue
         if ref == "J101":
             add_box(ref + ".plastic", bx0, bx1, by0, by1, 2.5, side, "2.54 header plastic 2.5")
@@ -792,6 +793,9 @@ def orientation_checks(rec, failed, pcb_path, fv, bv, board_rev):
     f = fps.get("J101")
     if f is not None and f.IsDNP():
         rec("J101 SWD header", "INFO", "DNP (pilink-cto): pads only, hand-fitted with the shell open; nothing to check")
+    f = fps.get("J102")
+    if f is not None and f.IsDNP():
+        rec("J102 GPIO header", "INFO", "DNP (pilink-ogk): pads only, hand-fitted with the shell open; nothing to check")
 
 
 # ------------------------------------------------- shell fasteners (8hx.7)

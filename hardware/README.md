@@ -134,7 +134,9 @@ it up later without hierarchical sheet pins. GPIO47 is withheld from this
 pool (committed to the PSRAM's chip-select here), and so are 8 more GPIOs
 (GPIO0/1/4/5/6/7/20/21) whose `GPIOn` label was replaced, in place, by the
 matching `ESP32_*` name — see the "ESP32 BT coprocessor subsystem" section
-below for that assignment (`pilink-kt4`).
+below for that assignment (`pilink-kt4`). Rev B breaks GPIO12-GPIO19 out to
+the J102 expansion header; see "GPIO expansion header J102 (`pilink-ogk`)"
+at the end of this file for which spare GPIOs are left and why.
 
 `kicad-cli sch erc --severity-all` on this sheet **alone** (KiCad
 10.0.8) reports 2 errors (`power_pin_not_driven` for `+3V3`/`GND`,
@@ -974,7 +976,7 @@ The board is generated, not hand-drawn. From `hardware/`, in this order:
 | 1 | `scripts/place.py` | Outline, 4 M2 mounting holes, design-rule minimums, net classes, every footprint position |
 | 1b | `scripts/antenna_reroute.py` | (library) antenna-strip track/via keepout for `route.py`, and `check_strip()` which `zones.py` runs: exits non-zero if any track/via is under the antenna element other than the documented +3V3 B.Cu run (`pilink-kiw`; it replaced the old position-matching GPIO25/HCI_TXD reroute that silently no-oped after a re-route) |
 | 1c | `scripts/sw_keepout.py` | (library, not run directly) Alps SKRTLAE010 no-copper rule areas; called by `route.py` and `zones.py` |
-| 1d | `scripts/preroute.py` | Locked hand pre-route of USB D+/D- (J401 -> U401 ESD -> R106/R107 27R -> U101, since the 2026-11-17 audit fixes), the crystal, the backlight feedback pair, the SW101/SW102 BOOTSEL/RESET + GND escapes (`pilink-a8i`: the SKRTLAE010 keepout boxes those pads in, so Freerouting leaves them unconnected), the QSPI/VREG cluster (`pilink-2wq`), U201's decoupling/EN links and the 0.8mm +3V3 trunk U1 -> U201 (`pilink-fvz`/`yt5`), the 0.8mm +5V F401 -> U1 run round the bottom of J501 (`pilink-jro`), the VREG block to RP2350 DS 6.3.8.1 (`pilink-2x7`) and, last, a GND via beside every SMD GND pad (`gnd_fanout.py`, `pilink-r1h`). Run after `place.py`, before `route.py`; idempotent, also on a routed board: it removes and re-adds only its own *locked* items on its nets, never the router's unlocked copper |
+| 1d | `scripts/preroute.py` | Locked hand pre-route of USB D+/D- (J401 -> U401 ESD -> R106/R107 27R -> U101, since the 2026-11-17 audit fixes), the crystal, the backlight feedback pair, the SW101/SW102 BOOTSEL/RESET + GND escapes (`pilink-a8i`: the SKRTLAE010 keepout boxes those pads in, so Freerouting leaves them unconnected), the QSPI/VREG cluster (`pilink-2wq`), U201's decoupling/EN links and the 0.8mm +3V3 trunk U1 -> U201 (`pilink-fvz`/`yt5`), the 0.8mm +5V F401 -> U1 run round the bottom of J501 (`pilink-jro`), the VREG block to RP2350 DS 6.3.8.1 (`pilink-2x7`), the GPIO12-14 escape and +3V3 feed of J102, U101 pin 5 -> 76 and the ESP32 UART / R105 escapes from U101's north-west corner (`pilink-ogk`) and, last, a GND via beside every SMD GND pad (`gnd_fanout.py`, `pilink-r1h`). Run after `place.py`, before `route.py`; idempotent, also on a routed board: it removes and re-adds only its own *locked* items on its nets, never the router's unlocked copper |
 | 2 | `scripts/route.py` | Freerouting autoroute of every net except GND and the pre-routed ones (Specctra DSN/SES round-trip); exports the SW101/102 no-copper areas, the antenna strip (board x 54..106, y 0..3), the locked GND copper and the B.Cu plane areas (`plane_keepout.py`) as keepouts. Runs several net-order seeds at once (`--jobs`) and keeps the first routing with no unconnected signal and no GND island a trial pour cannot join; prints the seed (`--seed N --tries 1` reproduces it) |
 | 3 | `scripts/widen.py` | Widens +3V3/VBUS_RAW (0.8 -> 0.6 -> 0.4 -> 0.3mm tiers) and +1V1/VREG_LX (0.4 -> 0.3mm) wherever DRC allows (`+5V` is pre-routed at 0.8mm since `pilink-jro`); then a trial pour, and any GND island next to widened segments gets them set back to their routed width (`pilink-jro`) |
 | 4 | `scripts/zones.py` | GND pours on both layers, +3V3 heat spreader and stitching vias at U1 (grid points nudged to stay legal), USB stub cleanup; splits locked segments at router T-joins and prunes redundant locked tails; GND via beside C502 and GND stitching vias in every non-main GND polygon, along the fast nets and on a 4mm grid; joins any GND island left to the main ground with a track (`gnd_repair.py`); then a per-polygon GND report and the ground-plane gate (exits non-zero if any GND copper is not one connected ground, a GND fragment has no via, or a capacitor GND pad has no via within 1mm) (`pilink-r1h`), and the GND path gate (`gnd_paths.py`: exits non-zero if the regulator's ground or a gated U101 decoupler reaches the exposed pad only by a copper path over its limit, `pilink-93a`/`pilink-xy5`) |
@@ -2319,3 +2321,180 @@ strip check passes.
 Still needs a human: a KiCad GUI look at the raised USB group, the boost
 cluster and the LED_A run up its east side; a printed Rev B shell and a
 Rev B board.
+
+### GPIO expansion header J102 (`pilink-ogk`, Rev B only)
+
+The Rev A board leaves 24 RP2350B GPIOs on single-pad nets (the
+`isolated_pin_label` ERC warnings above), so nothing can be added to it by
+hand. Rev B breaks **8** of them out to **J102**, a 2x6 2.54mm header
+footprint, for custom extensions. Like J101 it is **DNP**: pads only,
+nothing ordered or placed by JLCPCB (`--exclude-dnp`, see `BOM.md`).
+
+| Pin | Net | Pin | Net |
+|---|---|---|---|
+| 1 | +3V3 | 2 | GND |
+| 3 | GPIO12 | 4 | GPIO13 |
+| 5 | GPIO14 | 6 | GPIO15 |
+| 7 | GPIO16 | 8 | GPIO17 |
+| 9 | GPIO18 | 10 | GPIO19 |
+| 11 | +3V3 | 12 | GND |
+
+Pin 1 is the square pad, at the top (toward the board's top edge). Each
+GPIO row is an even/odd pair, so every I2C pair (SDA even, SCL odd) sits on
+one row.
+
+**Why GPIO12-GPIO19.** They are a contiguous block of spare GPIOs on U101's
+west edge (pads 11-19), facing the free strip where J102 sits, and together
+they carry every peripheral the spare pins can offer that the board isn't
+already using (table below). Each one is safe to hand over:
+
+- *Not used elsewhere.* Before this change each was a single-pad net (one
+  `GPIOn` global label on U101, nothing else); `firmware/src/board_pins.h`
+  assigns none of them.
+- *Not a boot strap.* The RP2350 bootrom samples only QSPI_SS (BOOTSEL)
+  and QSPI_SD1 (UART/USB boot select) at power-on
+  (`pico-bootrom-rp2350`, `varm_boot_path.c`), no Bank 0 GPIO. Bank 0 pads
+  come out of reset isolated, input buffer off, pull-down on, 4mA drive
+  (`pads_bank0.h` reset values), and the bootrom does not drive GPIO12-19
+  with unprogrammed OTP.
+- *Special-function caveat, GPIO19.* It can carry XIP_CS1 (the second QSPI
+  chip select; so can GPIO0, GPIO8 and GPIO47). The bootrom only routes CS1
+  to a GPIO named in OTP `FLASH_DEVINFO` (`varm_generic_flash.c`), and this
+  board puts the PSRAM's CS1 on GPIO47, so GPIO19 stays free unless someone
+  programs that OTP field (don't).
+- *No overlap with the companion beads.* The pins kept back below are where
+  `pilink-0q3` (board-revision strap) and `pilink-q4q` (status LED) should
+  go.
+
+**Deliberately left unrouted (16):**
+
+| GPIO | Why |
+|---|---|
+| GPIO8-11 | Same west edge, but boxed in. Their exits sit between the C106/C116 decouplers, with the QSPI_SS/QSPI_SD2 pre-route right behind them on both layers (F.Cu diagonal and via at (34.3, 22.9), B.Cu runs at y 22.9/23.5 under the pins), so their only way out to J102 is through the same narrow channel as GPIO12-19. With all twelve on a 2x8 header, 0 of 15 finished Freerouting attempts routed (GPIO10/12/13/14 and the ESP32 UART nets were left over). They add no peripheral GPIO12-19 lack: their SPI1 and UART1 are taken (display, ESP32 HCI), and their I2C0/I2C1 pairs repeat 12-19's |
+| GPIO42-46 (ADC2-ADC6) | The only spare ADC-capable pins. `pilink-0q3` needs one if it uses a resistor divider (any of them also works as a digital strap). They come out on U101's east edge, facing J501, so reaching J102 means crossing the VREG/QSPI corner or the panel connector's lane |
+| GPIO35-39 | East edge too (same routing cost). `pilink-q4q`'s rear-visible status LED needs one, and its position is not designed yet |
+| GPIO2, GPIO3 | North-west corner, inside the QSPI flash escapes; only another I2C1 pair |
+
+**Usage caveats** (functions from pico-sdk 2.2.0's
+`rp2350/hardware_regs/io_bank0.h`, which lists them per pin):
+
+| Function | J102 GPIOs | Caveat |
+|---|---|---|
+| I2C0 / I2C1 | 12/13, 16/17 (I2C0); 14/15, 18/19 (I2C1) | Both controllers free. No pull-ups on the board: fit them on the extension |
+| SPI0 | 16 RX, 17 CSn, 18 SCK, 19 TX | Free |
+| SPI1 | 12-15 | **Taken**: the display uses spi1 (GPIO29-31) |
+| UART0 | 12-19 | **Taken**: uart0 is the ESP32 ROM/flashing UART (GPIO0/1); uart1 (ESP32 HCI, GPIO4-7) has no pins here. Use a PIO UART |
+| PIO0/1/2 | all 8 | Any PIO block, any pin |
+| PWM | slices 6-7 on 12-15, slices 0-1 on 16-19 | No clash with the backlight CTRL pin (GPIO34 is slice 9A) |
+| HSTX | 12-19 (HSTX0-7) | All eight HSTX outputs, but over a 2.54mm header and flying leads, not for high bit rates |
+| Clocks | 12/14 GPIN0/1, 13/15 GPOUT0/1 | |
+
+- *3.3V logic.* IOVDD is the +3V3 rail. Raspberry Pi calls RP2350 GPIOs
+  5V tolerant only while IOVDD is powered (A4 stepping announcement,
+  2025-07), and which stepping the LCSC RP2350B (`C42415655`) ships is
+  not recorded here, so treat these pins as 3.3V only.
+- *Erratum RP2350-E9 (A2 stepping).* With the input buffer on, leakage of
+  up to ~120uA can hold a high-impedance input high, so the internal
+  pull-down can't pull it low. On an A2 part use an external pull-down of
+  8.2k or less instead of the internal one. Fixed in the A4 stepping.
+- *Drive and protection.* Drive strength is 2/4/8/12mA per pad (4mA at
+  reset), set by firmware. The header pins connect straight to U101 with
+  no series resistor, no pull and no ESD part: add series resistors on the
+  extension side for long or off-board wires, and never drive a load (LED
+  strip, motor) directly.
+- *+3V3 budget.* Pins 1 and 11 hang off the same AP2114H (U1) rail as
+  the RP2350B, ESP32 and display; see U1's thermal note at the top of this
+  file. Keep an extension's draw to tens of mA (budget 100mA at most), not
+  a rail for power-hungry add-ons. There is no +5V pin on purpose.
+
+**Placement: inside the enclosure, bench-only.** J102 is at board
+(24.7, 18.5) (pin 1, `place.py`), pins running down the board, in the strip
+between the encoder (SW303 courtyard x <= 22.8) and the display panel
+(x >= 29.38), so the pads are outside the panel shadow. It sits as low as
+the locked 0.8mm +5V diagonal allows (bottom pads 0.31mm clear of it), so
+the GPIO rows line up with U101's exits. Like J101 a fitted header doesn't
+fit the closed case (front cavity 6.25mm, rear 3.0mm), so the intended uses
+are: wires soldered into the pads with tails trimmed, or a header fitted
+for bench work with the shell open. If you fit a header with the board in
+the front shell, trim the front-side tails flush: the right-hand column
+(x 27.24) is ~1mm in plan from the display ribbon's J-fold relief (front
+shell, x 27.18..29.38).
+
+**No enclosure change is implied.** J102 is not reachable with the case
+closed and isn't meant to be. A case opening (or a cable exit for wires
+soldered to J102) would be a separate product decision and enclosure bead.
+
+**Script changes.** The west side of U101 is the board's tightest corner
+(decoupler column C106/C116/C107/C108 1.35mm off the pins, the QSPI
+pre-route behind it on both layers, the ESP32 UART escapes across the
+north-west corner), and J102's eight lanes made Freerouting lose something
+there on almost every attempt. Each item below fixed one failure mode
+seen in the rejected runs:
+
+- `place.py`: J102 at (24.7, 18.5).
+- `gnd_fanout.py`: C116's GND pad sat over the QSPI_SS/QSPI_SD2 B.Cu runs,
+  so its only via spots were in the gap GPIO12-14 need. It now joins C106's
+  GND pad with a 0.4mm F.Cu link up the (now empty) gap between C106 and
+  C116 and shares C106's via, which `PREFER` moves to (35.65, 22.33) so it
+  stays within `zones.py`'s 1.0mm of both pads.
+- `preroute.py`, all locked and in `PREROUTE_NETS`:
+  - GPIO12-14 from pins 11-13 straight west through the C116/C107 gap
+    in three lanes 0.4mm apart, each ending in a staggered via west of the
+    caps (Freerouting otherwise ran GPIO15/17 through that gap first);
+  - J102's +3V3: pin 11 from R304.1 under pin 12, pin 1 from pin 11 up the
+    header's west side, and pin 1 up into the 0.8mm +3V3 trunk (now with
+    a vertex at J102's x, so the stub ends on a track end);
+  - U101 pin 5 (+3V3, C106) to pin 76 inside the pin ring, since its old
+    feed ran through the corridor the GPIO12-14 vias now use;
+  - the ESP32 UART escapes (HCI RXD/TXD/RTS/CTS, ROM TXD0/RXD0) and the
+    R105 -> PSRAM_CS link from U101's north-west corner up past U102, on
+    the exact geometry master's accepted routing (`pilink-d3o`, seed 209)
+    gave them; without them the router fed +3V3 across that corner and
+    lost one of these nets.
+- `zones.py`: J102's GND pins connect solid (their thermal spokes reached
+  into via-less slivers the ground gate flags).
+- `gnd_repair.py`: reuses an existing GND via instead of dropping a second
+  one on the same spot when a later island join changes layer there (DRC
+  `holes_co_located` on the first accepted run).
+- `../enclosure/scripts/check_fit.py`: J102 DNP skipped like J101 (INFO).
+
+**Measured** (copper of the committed board; `net_resistance.py` is tracks
+and vias only, pours ignored):
+
+| | |
+|---|---|
+| GPIO12 / 13 / 14 / 15 | 16.0 / 13.6 / 15.6 / 14.5 mm, 1 / 0 / 1 / 1 via |
+| GPIO16 / 17 / 18 / 19 | 15.6 / 14.0 / 18.2 / 12.4 mm, 1 / 1 / 2 / 1 via |
+| +3V3 U1.2 -> J102.1 / J102.11 | 26.7 / 49.4 mOhm (100mA: 2.7 / 4.9mV) |
+| +3V3 U1.2 -> U101.64 / U201.2 / U501.6 | 93.5 / 62.3 / 47.5 mOhm (master 103.0 / 62.3 / 47.8) |
+| +5V F401.1 -> U1.3, VBUS_RAW | 57.8, 4.9 / 23.6 mOhm (unchanged) |
+| Track segments / vias (GND) / B.Cu signal track | 1047 / 447 (322) / 1578 mm (master 965 / 429 (312) / 1426) |
+| `gnd_paths.py` west column (reported, not gated) C106.2 / C107.2 / C108.2 / C116.2 | 11.4 / 10.0 / 8.0 / 12.4 mm, 1 via each |
+
+**Verification, committed run.** place -> preroute -> route -> widen ->
+zones (preroute, widen and zones re-run once on the routed board after the
+C106 via `PREFER`, which moved only that locked via). Freerouting: 169
+finished or abandoned attempts over 11 script iterations (12 GPIOs on a 2x8
+first: 0 of 15); the accepted routing is seed 1301 (`--seed 1300 --passes
+40`), the first attempt on the final scripts, every `route.py` gate
+passing, no hand finishing. The session is `routing/accepted.ses`.
+
+- `kicad-cli pcb drc --severity-all --schematic-parity --refill-zones`:
+  **72 violations, 0 errors, 0 unconnected, 0 parity**, all silkscreen
+  warnings (38 `silk_over_copper`, 32 `silk_overlap`, 2
+  `silk_edge_clearance`), the same counts as master.
+- `kicad-cli sch erc --severity-all`: **0 errors, 16 warnings** (was 24),
+  all `isolated_pin_label` on the 16 GPIOs still unrouted.
+- `netlist_check.py`: **371 pins, 0 mismatches, 0 polarity failures**; 16
+  single-pad nets (the unrouted GPIOs).
+- `zones.py` ground-plane gate and `gnd_paths.py` gate pass; the antenna
+  strip check passes.
+- `check_fit.sh --board-rev B --orientation-only`: 15 OK, 0 FAIL, 0 WARN,
+  2 INFO, 2 KNOWN. Full `check_fit.sh --board-rev B`: **146 OK, 0 FAIL, 0
+  WARN, 11 INFO, 3 KNOWN** (the new INFO is J102, DNP).
+
+Still needs a human: a KiCad GUI look at J102 and the re-routed west side
+of U101 (the schematic sheet too: no rasterised check was possible here);
+the J102 silkscreen (pin 1 marker, no pin labels on the board); a printed
+check that wires soldered into J102 clear the closed case, and a Rev B
+board.

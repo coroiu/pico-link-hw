@@ -244,6 +244,13 @@ def _lay(board, path):
             length += ((c1 - c0) ** 2 + (r1 - r0) ** 2) ** 0.5 / S
         if k + 1 < len(runs):
             _, r, c = run[-1]
+            # pilink-ogk: a later join can change layer exactly where an
+            # earlier join's via already is (DRC holes_co_located); reuse it
+            at = _pt(c, r)
+            if any(t.Type() == pcbnew.PCB_VIA_T and t.GetNetname() == "GND"
+                   and (t.GetPosition() - at).EuclideanNorm() < 1000
+                   for t in board.GetTracks()):
+                continue
             v = pcbnew.PCB_VIA(board)
             v.SetPosition(_pt(c, r))
             v.SetWidth(F, pcbnew.FromMM(VIA_D))

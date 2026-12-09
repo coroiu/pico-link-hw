@@ -38,11 +38,12 @@ guarantee than this BOM's first draft claimed.
 ## Assembly-method flags (read this before ordering)
 
 0. **JLCPCB BOM/position exports MUST use `--exclude-dnp`.** J101 is DNP
-   (`pilink-cto`), but `kicad-cli` only drops DNP parts when told to, so
-   JLCPCB would otherwise place it. Verified against `--help` for this
+   (`pilink-cto`), and so is J102 (`pilink-ogk`, Rev B GPIO expansion
+   header), but `kicad-cli` only drops DNP parts when told to, so
+   JLCPCB would otherwise place them. Verified against `--help` for this
    KiCad install: `kicad-cli sch export bom --exclude-dnp ...` and
    `kicad-cli pcb export pos --exclude-dnp ...` (both flags exist).
-   Check that J101 is absent from both generated files before upload.
+   Check that J101 and J102 are absent from both generated files before upload.
    See `hardware/README.md` fab-output notes.
 
 1. **RM2 vs ESP32-WROOM-32UE — this design does NOT use RM2.** The
@@ -152,6 +153,7 @@ guarantee than this BOM's first draft claimed.
 | R106, R107 | 2 | 27R 1%, USB D-/D+ series termination (`pilink-8rz`), **B.Cu** | 0402 | C25100 | 0402WGF270JTCE (UNI-ROYAL) | Extended (JLCPCB API, 2026-11-17; no Basic 27R exists, the nearest Basic value is 22R C25092, which the RP2350 datasheet does not allow) | 640,581 (JLCPCB API, 2026-11-17) |
 | TP101, TP102 | 2 | Test pads, +1V1 and GND (`pilink-brf`) | 1.0mm round SMD pad, B.Cu | — (bare copper, no part) | — | — | — |
 | J101 | 1 | **DNP (pilink-cto: do not assemble; footprint/pads only)** SWD debug header, 3-pin, 2.54mm pitch (`pilink-2ar` — SWCLK/GND/SWDIO; pitch corrected in PR #43 review — 1.27mm doesn't match any cable Raspberry Pi's Debug Probe actually ships with) | THT vertical, 1x3P | C32713269 | Hanxia HX PZ2.54-1x3P ZZ | Extended | 59,160 (single snapshot: `jlcpcb-search` MCP, 2026-11-16; earlier 60,450 / 59,380 figures superseded; not re-checked against the rest of this BOM's 2026-11-15 13:12 snapshot) |
+| J102 | 1 | **DNP (pilink-ogk, Rev B: do not assemble; footprint/pads only)** GPIO expansion header, 2x6, 2.54mm pitch: +3V3 (1, 11), GND (2, 12), GPIO12-GPIO19 (3-10); see `hardware/README.md`, "GPIO expansion header J102" | THT vertical, 2x6P | — (DNP, nothing ordered; any 2x6 2.54mm male header or bare wires, hand-fitted) | — | — | — |
 
 ## ESP32 BT coprocessor (`esp32_bt.kicad_sch`, refs 200-299)
 
@@ -290,6 +292,13 @@ GND at U401's VBUS pin, as ST's USBLC6-2 datasheet (DocID 11265 Rev 5,
 Figure 18) draws it. It sits on F.Cu right over U401, on the VBUS via that
 drops from pin 5. **85 schematic symbols with footprints, 73 assembled**;
 84 PCB footprints with a schematic path.
+
+**Update (`pilink-ogk`, Rev B, 2026-12-09):** one new **DNP** part, J102
+(2x6 2.54mm GPIO expansion header, `Connector_PinHeader_2.54mm:PinHeader_2x06_P2.54mm_Vertical`),
+footprint/pads only like J101, so nothing is ordered or placed for it.
+**86 schematic symbols with footprints, 73 assembled** (J101 and J102 DNP,
+11 test pads not in the BOM), counted from a fresh `kicad-cli sch export
+netlist`.
 
 ## Not verified by this bead
 
