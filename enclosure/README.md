@@ -615,7 +615,7 @@ Online configurators such as MakerWorld's Parametric Model Maker take one
 `dist/back_shell_customizer.scad` is a generated copy of `back_shell.scad`
 with `common.scad` pasted in where the `include` was. OpenSCAD's `include`
 is plain text substitution, so the copy evaluates exactly like the source.
-The Customizer parameters (Stand / Fins / Feet / Fasteners / Printing / Styling / USB-C opening / Render) stay at the top,
+The Customizer parameters (Stand / Fins / Feet / Fasteners / Printing / Styling / USB-C opening / Board / Render) stay at the top,
 and the pasted constants land after `/* [Hidden] */`. There is one
 deliberate difference: the copy's `PART` default is `back_shell` (the
 printable part, shell plus fins), not the source's `assembly`, so a
@@ -648,6 +648,24 @@ still in the dropdown. The override lives in `TARGETS` in
   face lists). Only 2021.01 has been tested. Reports differ on which build
   MakerWorld runs (2021.01 or a recent development snapshot), and either
   should render it. Nobody has tried it on the live site yet.
+
+### Board revision toggle (`BOARD_REV`, `pilink-u01`)
+
+`back_shell.scad` has a Customizer `[Board]` dropdown, `BOARD_REV`, `"A"`
+(default) or `"B"`. Rev A is the board as fabricated and assembled (git tag
+`rev-a`) and stays the default while Rev A boards are being printed and
+fitted. Rev B is the unbuilt layout after `pilink-jro`, which moved J401
+(USB-C) from board (61.25, 37) to (71.25, 37), i.e. face X 63.75 -> 73.75,
+and J501 under the panel. The toggle only moves the USB-C opening and its
+`pilink-ipr` shroud sideways (`J401_BOARD_REV_A` / `_B`): Q, the depth
+stack, the plug clearance and the cable-vs-table numbers don't change. Rev A
+renders exactly as before the toggle existed (identical CSG tree). Rev B's
+opening edge is 7.5mm from the right fin's pad (27.5mm from the left one),
+inside the 5mm assert; the shroud block (X 64.7..82.8) stays 32.7mm from
+the nearest boss. J501's move needs no shell change: the ribbon fold and
+relief are the same and nothing in the front shell sits in the tail's run,
+which `check_fit.sh --board-rev B` models and checks (below). A Rev B shell
+is untested and only worth printing once a Rev B board exists.
 
 ### Raised stance and USB-C shroud (`pilink-ipr`)
 
@@ -968,7 +986,7 @@ over too easily (2026-12-02).
 margins for whatever LEAN/feet are chosen; `check_fit.sh` WARNs if those
 constants drift >0.5mm from the mass model.
 
-**Clearances.** USB-C (J401 exits the rear at face X 63.75, Q 16): a
+**Clearances.** USB-C (J401 exits the rear at face X 63.75, Q 16 on Rev A; X 73.75 on Rev B, see `BOARD_REV`): a
 max-spec 12.35 x 6.5 plug overmould run 60mm straight back clears the fins
 by ~19.2mm; a 12.35mm-wide cable corridor from the exit down to the table
 and 100mm back clears them by ~19.2mm (opening edge to fin plate 21.9mm,
@@ -1699,10 +1717,28 @@ entry. Diode/LED pad-1 and L101 polarity checks are PCB-only and live in
 `hardware/scripts/netlist_check.py`. The audit behind these checks is
 `.research/findings/2026-12-08-revb-orientation-audit.md`.
 
+**Board revision (`pilink-u01`).** `--board-rev A` (the default, matching
+the `.scad` default) renders every part with `BOARD_REV="A"` and checks it
+against the Rev A board, read from the `rev-a` tag with `git show`
+(`$FITCHECK_REV_A_REF` overrides the ref; the tag has to be fetched).
+`--board-rev B` uses `BOARD_REV="B"` and the working tree's
+`hardware/pico-link-hw.kicad_pcb`. A section 3b check compares J401 on the
+board with the shell's `J401_BOARD_REV_<rev>`, so a shell checked against
+the wrong board fails and says which revision the board is. On Rev A the
+three J501/panel-outline orientation checks `pilink-jro` fixed for Rev B
+report `KNOWN` (`ORIENT_KNOWN_REV`). On Rev B the display tail's run from
+the fold to J501 (flat on the panel's back, then an assumed 4mm S-bend down
+to the slot) is an envelope checked against the front shell and the other
+F-side parts. Against the parts it overlaps the 0402s next to J501's entry
+(C111/C112/C118) and U101's courtyard edge; whether the real tail clears them
+depends on J501's slot height, so it reports `KNOWN` (`TAIL_KNOWN`,
+`pilink-1gi`), a PCB question, not a shell one.
+
 It exits non-zero on any FAIL.
 
 ```bash
-enclosure/scripts/check_fit.sh                 # full run (~5 min via docker)
+enclosure/scripts/check_fit.sh                 # full run, Rev A (~5 min via docker)
+enclosure/scripts/check_fit.sh --board-rev B   # full run against the Rev B layout
 enclosure/scripts/check_fit.sh --json out.json # also dump results
 enclosure/scripts/check_fit.sh --orientation-only  # direction checks only: seconds, host pcbnew, no OpenSCAD
 ```

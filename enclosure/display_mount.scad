@@ -130,7 +130,9 @@ echo(str("[pilink-crd] window ", WINDOW_W, " x ", WINDOW_H, " at the screen plan
 
 /* ============================ Ribbon relief ============================
    The ribbon leaves the knob-side edge at the COG ledge and folds back behind
-   the panel into the FPC extension. Photo of the real panel (2026-12-05, read
+   the panel: into the bench FPC extension on Rev A, straight into J501 under
+   the panel on Rev B (pilink-jro, ~24mm in; the fold and this relief are the
+   same for both, so no BOARD_REV here, pilink-u01). Photo of the real panel (2026-12-05, read
    by eye, +/-0.5): a ~3mm flexible neck next to the frame, then a stiffened
    section ~3..13mm out from the frame spanning 3.5..39mm from the panel's
    BOTTOM edge, then the 20.5mm tail (3.5..24mm from the bottom). The fold has
