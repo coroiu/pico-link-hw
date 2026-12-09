@@ -719,13 +719,17 @@ still in the dropdown. The override lives in `TARGETS` in
 `rev-a`) and stays the default while Rev A boards are being printed and
 fitted. Rev B is the unbuilt layout after `pilink-jro`, which moved J401
 (USB-C) from board (61.25, 37) to (71.25, 37), i.e. face X 63.75 -> 73.75,
-and J501 under the panel. The toggle only moves the USB-C opening and its
-`pilink-ipr` shroud sideways (`J401_BOARD_REV_A` / `_B`): Q, the depth
-stack, the plug clearance and the cable-vs-table numbers don't change. Rev A
-renders exactly as before the toggle existed (identical CSG tree). Rev B's
-opening edge is 7.5mm from the right fin's pad (27.5mm from the left one),
-inside the 5mm assert; the shroud block (X 64.7..82.8) stays 32.7mm from
-the nearest boss. J501's move needs no shell change: the ribbon fold and
+and J501 under the panel, and `pilink-d3o`, which raised J401 7.5mm up the
+back to board (71.25, 29.5), face Q 16 -> 23.5. The toggle only moves the
+USB-C opening and its `pilink-ipr` shroud (`J401_BOARD_REV_A` / `_B`): the
+depth stack and the plug clearance don't change. Rev A renders exactly as
+before the toggle existed (identical CSG tree). Rev B's opening edge is
+7.5mm from the right fin's pad (27.5mm from the left one), inside the 5mm
+assert; the shroud block (X 64.7..82.8, Q 17.1..30.4) stays 33.6mm from the
+nearest boss. Rev B's higher plug moves the cable's table contact (6.3mm
+boot, `FLOAT_GAP` 6, feet ignored, scad echo) from 36.8mm to **49.7mm**
+along the cable, with no change to the stance or the tip-over margins
+(J401's position is not in the mass model; the 0.33 g shroud moves 7.5mm). J501's move needs no shell change: the ribbon fold and
 relief are the same and nothing in the front shell sits in the tail's run,
 which `check_fit.sh --board-rev B` models and checks (below). A Rev B shell
 is untested and only worth printing once a Rev B board exists.
@@ -1123,7 +1127,7 @@ over too easily (2026-12-02).
 margins for whatever LEAN/feet are chosen; `check_fit.sh` WARNs if those
 constants drift >0.5mm from the mass model.
 
-**Clearances.** USB-C (J401 exits the rear at face X 63.75, Q 16 on Rev A; X 73.75 on Rev B, see `BOARD_REV`): a
+**Clearances.** USB-C (J401 exits the rear at face X 63.75, Q 16 on Rev A; X 73.75, Q 23.5 on Rev B, see `BOARD_REV`): a
 max-spec 12.35 x 6.5 plug overmould run 60mm straight back clears the fins
 by ~19.2mm; a 12.35mm-wide cable corridor from the exit down to the table
 and 100mm back clears them by ~19.2mm (opening edge to fin plate 21.9mm,
@@ -1137,7 +1141,7 @@ FLOAT 0 the table sits `FOOT_H - FOOT_RECESS_DEPTH` (1.4mm with 2mm feet)
 below the body's lowest edge. At LEAN 30 the USB-C axis points 30° below
 horizontal and a 6.3mm boot meets the table ~24.8mm along it with the feet
 ignored (scad echo; ~30mm at the old LEAN 25; the table is lower with feet).
-At the `FLOAT_GAP` 6 default since `pilink-ipr` it is 36.8mm.
+At the `FLOAT_GAP` 6 default since `pilink-ipr` it is 36.8mm (Rev A; 49.7mm on Rev B, whose J401 sits at Q 23.5 since `pilink-d3o`).
 
 **Printing.** One part, upright on the fin bottoms, as it stands on a desk
 (`export_enclosure.py` writes `stl/back_shell.stl` that way: fin bottoms on
