@@ -730,6 +730,63 @@ relief are the same and nothing in the front shell sits in the tail's run,
 which `check_fit.sh --board-rev B` models and checks (below). A Rev B shell
 is untested and only worth printing once a Rev B board exists.
 
+### Front pads forward: `FRONT_FOOT_OFFSET` 6 (`pilink-dfr`)
+
+**`FRONT_FOOT_OFFSET` 6 (was 0), user decision 2026-12-09**, after side-view
+renders at 0 / 3 / 6 / 9 against the current stance (`FLOAT_GAP` 6, bottom
+fill off). Each front pad's front edge moves from flush behind the body's
+rear-bottom edge to 6mm ahead of it, under the bottom wall, so the front
+rubber feet's front edges (the forward tipping edge) move from world Z
+-1.40 to 4.60. Nothing else about the stance moves: the body's CoG is the
+same (the fins are left out of it), the rear feet stay at `FIN_REACH` 45.
+
+`check_fit.sh` mass model, LEAN 30, FLOAT 6, fill off (offset 0: the
+`pilink-72x` run, 2026-12-08; offset 6: 2026-12-09, this branch):
+
+| | offset 0 (before) | **offset 6 (now)** |
+|---|---|---|
+| front margin, no fins / with fins | 3.40 / 5.35mm | **9.40 / 11.29mm** |
+| forward tilt before it tips | 5.2° | **14.1°** |
+| back margin, tilt | 41.50mm, ~48° | 41.56mm, 48.1° |
+| button press to tip it back | 3.65 N | 3.68 N |
+| knob roll, nominal / worst | 3.28x / 1.93x | 3.30x / 1.94x |
+| fins | 10.5 g | 11.0 g |
+
+Body 82 g, CoG 37.3mm above the table, `COG_Q`/`COG_BZ` unchanged (model
+28.28 / 10.79, no drift). The forward tilt-to-tip almost triples; the
+backward side doesn't change (the press force and the knob margin move only
+by the fins' extra 0.5 g). The scad's assert (CoG ahead of the front feet)
+now trips below LEAN ~12 instead of ~22.6 (scad echo).
+
+**The fin's front end follows the pad.** The fin's toe used to end at the
+front foot's centre. At offset 0 that didn't show: a hull point on the fin
+bottom at Z 0 carried the fin's front edge from the pad's front edge up
+into the walls' corner. With the pad pushed forward, the rail stuck out
+`FOOT_PAD_D/2 - FIN_T/2` (3.15mm) ahead of the fin's upright front end,
+which left a notch between the rail's top, that end and the bottom wall
+(visible at offset 3, clear at 6). The toe's two hull points (bottom, and
+top inside the bottom wall) now sit at `FIN_TOE_Z` = `FRONT_FOOT_OFFSET -
+FIN_T/2 - FOOT_HIDE`, so for any offset >= 0 the fin's front is one upright
+face rising flush from the rail's front edge into the bottom wall. The 0.05mm
+(`FOOT_HIDE`) set-back keeps that face from lying tangent to the rail's own
+upright front, which would give CGAL coincident surfaces; it leaves a
+0.05mm step at the rail's top. For offsets <= 0 the toe's points fall inside
+the hull of the others, so the shape doesn't change: offset 0 renders
+facet-for-facet the same STL as before this change. Below 0 the fin's
+bottom still reaches Z 0 ahead of the pad, as before; following the pad
+back would make the front edge overhang past 45° (at -10).
+
+Checked: `PART=back_shell` renders (0 warnings, simple solid) at offsets
+-3, 0, 3, 6, 9, 12, 15 (LEAN 30), -6 (LEAN 40) and 15 (LEAN 15, FLOAT 0),
+and side renders at 0 / 3 / 6 / 15 / -6 were looked at. -10 needs LEAN > 40
+to pass the tip-over assert, so it wasn't rendered. At LEAN 30 past offset
+~8.8 the toe's top reaches under the front shell and `front_shell_zone()`
+cuts it back to 0.4mm below it, as it already did for the pad past ~11.
+
+**Not print-tested.** Like `pilink-ipr`'s stance, the 14.1° is a mass-model
+estimate (assumed densities, not a weighed part); whether it fixes the
+forward tipping is for a real print to show.
+
 ### Raised stance and USB-C shroud (`pilink-ipr`)
 
 Two changes the user asked for together (2026-12-08), both in
@@ -885,7 +942,9 @@ edge flush with that edge, and the fin runs **solid** from the pad up to the
 back plate: two extra hull points (one on the fin bottom whose disc reaches
 Z 0, one at the walls' embedded corner) fill the wedge between the front
 end and the back plate leaning away above it, which an earlier cut left as
-a notch.
+a notch. (Since `pilink-dfr` the default pad sits 6mm forward of that edge
+and the fin's front end follows the pad's front edge; see "Front pads
+forward" above.)
 
 **Foot form: the runner (user decision 2026-11-18, variant A).** The
 previous cut's pads (a Ø9.3 x 1.6 disc with a concave fillet up to a Ø3
@@ -908,14 +967,14 @@ the corner instead of ending in a rim in front of it. Thinnest material
 over a recess: 1.75mm (assert >= 0.8). `boss` and `flare` stay selectable
 in the Customizer (same section code, no extra parts); only `runner` is
 covered by `check_fit.sh`'s sweep. With `FRONT_FOOT_OFFSET` > 0 the
-toe instead runs forward under the bottom wall (embedded in it) to the front
-foot's centre. The fins' edges against the walls are embedded ~1.6mm
+toe instead runs forward under the bottom wall (embedded in it) to the pad's
+front edge (to the front foot's centre before `pilink-dfr`). The fins' edges against the walls are embedded ~1.6mm
 (enough that the rounding stays inside the wall; outside it they are the
 full 3mm), and everything is clipped against the cavity, the USB-C opening
 and the insert pockets, so nothing reaches inside whatever the parameters.
 They are also kept `FRONT_SHELL_CLEARANCE` (0.4mm) clear of the front shell,
 which matters only for a front pad pushed far forward (`FRONT_FOOT_OFFSET`
->~ 11).
+>~ 11; for the fin's toe, >~ 8.8 at LEAN 30).
 
 **Two pads per fin, not one.** The brief said "a foot pad per fin". One pad
 per fin is two contact points, i.e. a line: the body would rock front to
@@ -931,8 +990,9 @@ before `include <common.scad>`, with OpenSCAD Customizer annotations
 live under `/* [Hidden] */`): `LEAN_DEG` (30, the single lean variable,
 user decision 2026-12-02 after the printed sample tipped over too easily at
 the 2026-11-17 value of 25, `pilink-8hx.10`; slider 8..40, but with the
-default front pads the CoG is ahead of them below ~22.5 and the assert stops
-the render: raise `FRONT_FOOT_OFFSET` for a smaller lean),
+default front pads the CoG is ahead of them below ~12 (scad echo; ~22.5
+with the pre-`pilink-dfr` offset 0) and the assert stops the render: raise
+`FRONT_FOOT_OFFSET` for a smaller lean),
 `FLOAT_GAP` (6 since `pilink-ipr`, see above; 0 = fin bottoms flush with the body's lowest edge, which with
 the body leaning back is the back wall's bottom-outer edge; the float then
 comes from the feet alone), `FIN_T`, `FIN_OFFSET_X`, `FIN_TOP_Q`,
@@ -941,9 +1001,9 @@ comes from the feet alone), `FIN_T`, `FIN_OFFSET_X`, `FIN_TOP_Q`,
 `FOOT_PAD_T`, `FOOT_PAD_ROUND`, `FOOT_FLARE_LEN` (flare only),
 `FRONT_FOOT_OFFSET`
 (the front pad's front edge relative to the rear-bottom edge, + =
-forward under the body; 0 by default = flush behind it, derived from the pad
-diameter so it holds for any `FOOT_DIA`/rim/clearance and any lean; slider
--10..15), `FIN_TIP_R` (6, the rear tip's round-over),
+forward under the body; 6 by default since `pilink-dfr`, was 0 = flush
+behind it; derived from the pad diameter so it holds for any
+`FOOT_DIA`/rim/clearance and any lean; slider -10..15), `FIN_TIP_R` (6, the rear tip's round-over),
 `FOOT_H` (display only: the assembly view's rubber feet; no printed geometry
 uses it), `SHOW_FEET`, `PART`. Asserts stop a render that would put a fin
 above or beside the body in the front view, crowd the USB-C opening (< 5mm),
@@ -954,8 +1014,9 @@ Maker), `common.scad` has to be inlined first (`pilink-c6z`).
 
 **Regenerates from LEAN_DEG / FLOAT_GAP.** `check_fit.sh` renders the
 printable part at LEAN 25 / 30 x FLOAT 0 / 5 and LEAN 40 x FLOAT 0 with the
-default front pads, and at LEAN 15 x FLOAT 0 / 5 (`FRONT_FOOT_OFFSET` 6)
-and LEAN 20 x FLOAT 0 (offset 3), where the default pads would tip forward:
+default front pads (`FRONT_FOOT_OFFSET` 6 since `pilink-dfr`, 0 before), and
+at LEAN 15 x FLOAT 0 / 5 (offset 6) and LEAN 20 x FLOAT 0 (offset 3), which
+the offset-0 pads couldn't stand at:
 all eight are watertight, the fin bottoms land at Y = -FLOAT_GAP and the rear
 end at Z = -49.65 in every case (side- and front-view PNGs were also looked
 at).
@@ -967,16 +1028,22 @@ pad's upright side is counted as hidden by it):
 
 | LEAN (front offset) | FLOAT 0 | FLOAT 5 |
 |---|---|---|
-| 15 (6) | front pads only, up to 1.58mm above the fin bottom | fin bottoms + pads below the body, up to 5.74mm above the fin bottom |
+| 15 (6) | front pads only, up to 1.58mm above the fin bottom | fin bottoms + pads below the body, up to 6.57mm above the fin bottom |
 | 20 (3) | front pads only, up to 1.07mm | not rendered |
-| 25 (0) | nothing | up to 5.85mm |
-| **30 (0, default since `pilink-8hx.10`)** | **nothing** | up to 5.98mm |
-| 40 (0) | nothing | not rendered |
+| 25 (6) | front pads and toes, up to 2.77mm | up to 7.75mm |
+| **30 (6, default since `pilink-dfr`)** | front pads and toes, up to 3.44mm | up to 8.41mm |
+| 40 (6) | front pads and toes, up to 4.97mm | not rendered |
 
-At the default the front pads are wholly behind the rear-bottom edge (pad Z
--9.3..0), so nothing printed shows in a dead-level front view; below the
-body's outline hang only the rubber feet, `FOOT_H - FOOT_RECESS_DEPTH`
-(1.4mm with 2mm feet, 2.4mm with 3mm feet). Seen from above the face normal
+(`check_fit.sh` 2026-12-09, `pilink-dfr`. Before it, with the pads at offset
+0: nothing visible at FLOAT 0 for LEAN 25/30/40, and up to 5.85 / 5.98mm at
+FLOAT 5; LEAN 15 FLOAT 5 was 5.74mm while the toe stopped at the foot's
+centre.) With the offset-0 pads wholly behind the rear-bottom edge (pad Z
+-9.3..0) nothing printed showed in a dead-level front view at FLOAT 0. At
+offset 6 the pads and the fins' toes sit under the bottom wall, which rises
+towards the front, so a level view sees them below it. At the FLOAT 6
+default the fins show below the body anyway; the toe only carries each fin's
+3mm-wide column about 2mm further up against the bottom wall's underside (to
+world Y ~3.4, side-by-side front renders). Seen from above the face normal
 (a seated user looking down) all of it is behind the body.
 
 **Front pads wholly behind the body: why LEAN 25, then 30.** The first review asked
