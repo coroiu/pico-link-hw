@@ -65,7 +65,7 @@
 //   AES   = .planning/decisions/2026-11-15-enclosure-aesthetic-direction.md
 
 /* [Stand] */
-// Body lean back from vertical, degrees (30: user decision 2026-12-02, pilink-8hx.10, after a printed sample tipped forward too easily at 25, the 2026-11-17 value; the ADR started from ~15). Fins, pads and the tip-over estimate all follow it. A smaller lean moves the CoG forward: with the front pads flush behind the rear-bottom edge (FRONT_FOOT_OFFSET 0) the forward tip-over margin (body CoG, fins left out; check_fit.sh 2026-12-02) is ~3.8mm at 30 (with the bottom fill, pilink-8hx.11; ~4.0 without), ~1.2 at 25, and negative below ~22.6 (the assert stops the render; raise FRONT_FOOT_OFFSET to compensate: each +1 adds ~1mm).
+// Body lean back from vertical, degrees (30: user decision 2026-12-02, pilink-8hx.10, after a printed sample tipped forward too easily at 25, the 2026-11-17 value; the ADR started from ~15). Fins, pads and the tip-over estimate all follow it. A smaller lean moves the CoG forward: with the front pads flush behind the rear-bottom edge (FRONT_FOOT_OFFSET 0) the forward tip-over margin (body CoG, fins left out; check_fit.sh 2026-12-02) is ~3.8mm at 30 (with the bottom fill, pilink-8hx.11; ~4.0 without), ~1.2 at 25, and negative below ~22.6 (the assert stops the render; raise FRONT_FOOT_OFFSET to compensate: each +1 adds ~1mm). At the FRONT_FOOT_OFFSET 6 default (pilink-dfr) the scad echo gives 9.40 at 30, 6.77 at 25, and the assert trips below ~12.1.
 LEAN_DEG = 30; // [8:1:40]
 // How far the fin bottoms reach below the body's lowest (rear-bottom) edge, mm. 0 = flush: the float then comes from the rubber feet only. 6 (pilink-ipr, user request 2026-12-08: the cable interferes with the table and tips the unit, so the stance is raised; was 0, 8 in the first cut): J401 sits 6mm higher, a 6.3mm cable boot reaches the table 36.8mm along the cable instead of 24.8, and the bottom fill (off by default since pilink-72x) grows down to the bed. The owner's pick after seeing the tip-over trade-off at 8, to be paired with rear ballast later (pilink-19v); retune after a real test. Static tip-over (check_fit.sh mass model, vs 0): front margin 3.08mm (3.22), but the CoG is 4.7mm higher, so it tips forward after 5.0 deg of tilt (6.0) and a button press tips it back at 3.90 N (7.45; the ADR's press estimate is ~2.5 N). Those are with the bottom fill; with it off (pilink-72x default): 3.40mm, 5.2 deg, 3.65 N. The model does NOT cover a cable pulling sideways or back on J401, which has more leverage at the taller stance.
 FLOAT_GAP = 6; // [0:0.5:15]
@@ -99,8 +99,8 @@ FOOT_PAD_T = 0.8; // [0.4:0.1:3]
 FOOT_PAD_ROUND = 1.6; // [0.5:0.1:3]
 // flare: how far along the fin the flare runs from each foot centre, mm.
 FOOT_FLARE_LEN = 14; // [6:0.5:30]
-// Front foot pad: position of the pad disc's FRONT edge relative to the body's rear-bottom edge, mm (+ = forward, under the body). 0 = flush behind that edge, the whole pad under the fin (user decision 2026-11-17), at any LEAN_DEG / FOOT_DIA. Each +1 adds ~1mm of forward tip-over margin.
-FRONT_FOOT_OFFSET = 0; // [-10:0.5:15]
+// Front foot pad: position of the pad disc's FRONT edge relative to the body's rear-bottom edge, mm (+ = forward, under the body). 0 = flush behind that edge, the whole pad under the fin (user decision 2026-11-17), at any LEAN_DEG / FOOT_DIA. 6 (pilink-dfr, user decision 2026-12-09): the pad's front 6mm under the body, forward tip-over margin 9.40mm / 14.1 deg of tilt (3.40mm / 5.2 deg at 0; check_fit.sh, fill off). Each +1 adds ~1mm of margin. The fin's front edge follows the pad's front edge up into the bottom wall at any value >= 0.
+FRONT_FOOT_OFFSET = 6; // [-10:0.5:15]
 // Rubber foot height, mm -- DISPLAY ONLY (assembly view); no printed geometry uses it.
 FOOT_H = 2.0; // [0.5:0.1:8]
 // Show the rubber feet in the assembly view.
@@ -1171,7 +1171,8 @@ module back_shell_local() {
 //   - Rear: the fin rises from the pad as a short upright heel (HEEL_H, the
 //     pad height), then rolls over an arc of radius FIN_TIP_R into
 //     the hypotenuse (no acute tip, no step at the pad's edge).
-//   - Front (user decision 2026-11-17, LEAN 25): the front pads sit wholly
+//   - Front (user decision 2026-11-17, LEAN 25; superseded by pilink-dfr,
+//     2026-12-09, FRONT_FOOT_OFFSET 6, see below): the front pads sat wholly
 //     behind the body's rear-bottom edge, under the fins, their discs' front
 //     edges flush with that edge (FRONT_FOOT_OFFSET 0). At LEAN 25 the CoG was
 //     ~2.7mm behind the edge, so the rubber feet's front edges (Z -1.4) were
@@ -1183,7 +1184,23 @@ module back_shell_local() {
 //     fins). At LEAN <= ~22.5 the same pads tip
 //     forward and the assert below stops the render; FRONT_FOOT_OFFSET > 0
 //     then pushes them forward, the fin's toe running on under the bottom
-//     wall (embedded in it) to the front foot's centre.
+//     wall (embedded in it) to the pad's front edge.
+//   - pilink-dfr (user decision 2026-12-09): FRONT_FOOT_OFFSET 6, the pad's
+//     front edge 6mm ahead of the rear-bottom edge, for ~3x the forward
+//     tip-over margin. The toe used to stop at the front foot's centre, so
+//     with the pad pushed forward the rail stuck out FOOT_PAD_D/2 - FIN_T/2
+//     ahead of the fin's upright front end, leaving a notch between the
+//     rail's top, that end and the bottom wall. The toe vertices now sit at
+//     FIN_TOE_Z, their discs' front edges FOOT_HIDE behind the pad's front
+//     edge: the fin's front is one upright face from the rail's front up
+//     into the bottom wall. FOOT_HIDE (not 0) keeps that face from lying
+//     tangent to the rail's upright front, which would leave coincident
+//     surfaces for CGAL; the 0.05mm step it leaves at the rail's top is
+//     below a print's resolution. For FRONT_FOOT_OFFSET <= 0 the toe
+//     vertices are inside the hull of the others and change nothing: the
+//     fin's bottom still reaches Z 0 (next point) and the front edge leans
+//     forward from there into the walls' corner, not back to the pad, which
+//     would overhang beyond 45 deg at -10.
 //   - The fin's front edge runs SOLID from the front pad's neck up into the
 //     body (user review 2026-11-17: no notch between the neck, the fin and
 //     the back plate). Two extra hull vertices do it: one on the fin bottom
@@ -1200,7 +1217,9 @@ FOOT_PAD_D  = FOOT_RECESS_D + 2*FOOT_PAD_RIM;              // pad disc diameter
 FOOT_PAD_E  = (FOOT_PAD_D - FIN_T) / 2;                    // pad overhang beyond each fin face
 FOOT_FILLET_R = FOOT_PAD_E - FOOT_PAD_ROUND;               // concave fillet radius, convex round -> fin face
 HEEL_H      = FOOT_PAD_T + FOOT_PAD_E;                     // pad height where its fillet meets the fin
+FOOT_HIDE   = 0.05;                                        // how far the pad's top ring / the fin's toe sit inside each other (see foot_section(), FIN_TOE_Z)
 FRONT_FOOT_Z = FRONT_FOOT_OFFSET - FOOT_PAD_D/2;           // front foot centre, world Z (datum = rear-bottom edge; 0 offset = pad flush behind it)
+FIN_TOE_Z   = FRONT_FOOT_OFFSET - FIN_T/2 - FOOT_HIDE;     // toe vertices: disc front edge FOOT_HIDE behind the pad's front edge (pilink-dfr)
 REAR_FOOT_Z  = -FIN_REACH;                                 // rear foot centre, world Z
 FIN_BOTTOM_Y = -FLOAT_GAP;                                 // fin bottom / pad underside, world Y
 FIN_X = [FACE_W/2 - FIN_OFFSET_X, FACE_W/2 + FIN_OFFSET_X]; // fin mid-planes, world X
@@ -1213,14 +1232,14 @@ FIN_TOP_Y = w_y(FIN_TOP_Q, FIN_EMBED);   // top corner (hull vertex, inside the 
 FIN_TOP_Z = w_z(FIN_TOP_Q, FIN_EMBED);
 BODY_TOP_Y = w_y(FACE_H, 0);             // back-top edge: lowest point of the top of the silhouette
 
-// Toe top: where the vertical front end (at the front foot's axis) meets the
-// embed line in the bottom wall -- or in the back wall, for a front foot
-// behind the corner (small/negative FRONT_FOOT_OFFSET).
+// Toe top: where the vertical front end (at FIN_TOE_Z, flush with the pad's
+// front edge) meets the embed line in the bottom wall -- or in the back wall,
+// for a pad behind the corner (small/negative FRONT_FOOT_OFFSET).
 FIN_CORNER_Z = w_z(FIN_EMBED, FIN_EMBED);
 FIN_CORNER_Y = w_y(FIN_EMBED, FIN_EMBED);
-FIN_TOE_TOP = FRONT_FOOT_Z >= FIN_CORNER_Z
-    ? [FRONT_FOOT_Z, w_y(FIN_EMBED, (FRONT_FOOT_Z + FIN_EMBED*sin(LEAN_DEG)) / cos(LEAN_DEG))]
-    : [FRONT_FOOT_Z, w_y((FIN_EMBED*cos(LEAN_DEG) - FRONT_FOOT_Z) / sin(LEAN_DEG), FIN_EMBED)];
+FIN_TOE_TOP = FIN_TOE_Z >= FIN_CORNER_Z
+    ? [FIN_TOE_Z, w_y(FIN_EMBED, (FIN_TOE_Z + FIN_EMBED*sin(LEAN_DEG)) / cos(LEAN_DEG))]
+    : [FIN_TOE_Z, w_y((FIN_EMBED*cos(LEAN_DEG) - FIN_TOE_Z) / sin(LEAN_DEG), FIN_EMBED)];
 
 // Rear tip: arc centre, then the tangent from the top corner onto the arc.
 HEEL_C = [REAR_FOOT_Z + FIN_TIP_R, FIN_BOTTOM_Y + HEEL_H];   // [Z, Y]
@@ -1246,9 +1265,9 @@ assert(REAR_FOOT_Z + FOOT_PAD_D/2 < FRONT_FOOT_Z - FOOT_PAD_D/2, "front and rear
 // Side-view hull vertices as [Z, Y].
 function fin_vertices() = concat(
     [[FIN_TOP_Z, FIN_TOP_Y],              // top corner, inside the back wall
-     FIN_TOE_TOP,                         // toe top, inside the bottom wall above the front foot
+     FIN_TOE_TOP,                         // toe top, inside the bottom wall above the pad's front edge
      [FIN_CORNER_Z, FIN_CORNER_Y],        // the walls' embedded corner: fills up to the back plate
-     [FRONT_FOOT_Z, FIN_BOTTOM_Y],        // toe bottom, on the front foot's axis
+     [FIN_TOE_Z,    FIN_BOTTOM_Y],        // toe bottom, disc front edge at the pad's front edge (less FOOT_HIDE)
      [-FIN_T/2,     FIN_BOTTOM_Y],        // bottom, disc front edge at the rear-bottom edge (Z 0)
      [REAR_FOOT_Z,  FIN_BOTTOM_Y]],       // heel bottom, on the rear foot's axis
     [ for (i = [0 : HEEL_ARC_N]) let(a = 180 - i * (180 - HEEL_TANGENT_A) / HEEL_ARC_N)
@@ -1284,7 +1303,6 @@ module fin_plate(x) {
 // Every ring is inside the one below (the overhang only shrinks going up), so
 // it prints upright on the fin bottoms without support. The top ring sits
 // FOOT_HIDE inside the fin faces and so is buried in the fin plate.
-FOOT_HIDE = 0.05;
 FOOT_RING_N = 48;   // = the fin discs' $fn
 // Section samples [overhang beyond the fin face, height above the fin bottom].
 function foot_section() = concat(
@@ -1357,6 +1375,9 @@ module foot_recesses() {
 // plane. A front pad pushed far forward (FRONT_FOOT_OFFSET >~ 11 at LEAN 15)
 // puts its fillet under the front shell; this keeps a gap between the pad and
 // the front shell instead of a near-touch or an edge contact at the joint.
+// Since pilink-dfr the fin's toe runs to the pad's front edge, so at LEAN 30
+// past FRONT_FOOT_OFFSET ~8.8 the toe's top also reaches under the front
+// shell and is cut back here to 0.4mm below it.
 // Only fin/pad material is removed: the shell itself is unioned separately.
 FRONT_SHELL_CLEARANCE = 0.4;
 module front_shell_zone() {
@@ -1567,8 +1588,8 @@ echo(REAR_FLAT_ON
     : "[pilink-72x] bottom-rear flat off");
 
 // The printed part: shell + fins. The foot recesses are cut from the shell
-// too: at the defaults the front recess (Z -8.1..-1.2) is wholly behind the
-// rear-bottom edge and misses it, but with FRONT_FOOT_OFFSET > ~1.2 at
+// too: at the defaults (FLOAT_GAP 6) the front recess (Z -2.1..4.8, Y -6..-5.4)
+// is 6mm below the body and misses it, but with FRONT_FOOT_OFFSET > ~1.2 at
 // FLOAT_GAP 0 it runs under the body's corner and takes up to
 // FOOT_RECESS_DEPTH (0.6mm) off the 2mm bottom wall, as the old feet pockets
 // did (pilink-9i4).
@@ -1631,6 +1652,11 @@ module feet_display() {
 // to tip forward; back 41.50mm; a button press tips it back at 3.65 N (3.90
 // with the fill). With BOTTOM_FILL switched back on, the pilink-ipr FLOAT 6
 // figures above apply (26.50 / 10.12) and this echo is ~0.3mm optimistic.
+// pilink-dfr: FRONT_FOOT_OFFSET 6 (was 0). Body CoG unchanged (the fins are
+// left out); the front feet's front edge moves from Z -1.40 to 4.60: front
+// margin 9.40mm (11.29 with the fins, which grow to 11.0 g), 14.1 deg to tip
+// forward (was 3.40mm / 5.2 deg); back 41.56mm, 48.1 deg; button press 3.68 N
+// (check_fit.sh 2026-12-09, LEAN 30, FLOAT 6, fill off).
 COG_Q  = 28.28;   // mm up the face (pilink-72x, fill off, FLOAT_GAP 6; 26.5 with the fill)
 COG_BZ = 10.79;   // mm forward of the back wall's outer face (pilink-72x, fill off; 10.12 with the fill)
 COG_Y = w_y(COG_Q, COG_BZ);

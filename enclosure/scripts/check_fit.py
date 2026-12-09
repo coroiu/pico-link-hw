@@ -235,10 +235,11 @@ HEADER_TAIL_LEN = 3.0
 TOUCH_TOL = 0.02  # mm
 
 # pilink-s98: (LEAN_DEG, FLOAT_GAP, FRONT_FOOT_OFFSET) combinations the fin
-# stand is re-rendered at; None = the file's default offset (front pads flush
-# behind the rear-bottom edge). Below LEAN ~23 those pads would tip forward
-# (back_shell.scad asserts), so the lower leans move them forward, which also
-# exercises the fin toe running on under the bottom wall.
+# stand is re-rendered at; None = the file's default offset (6 since
+# pilink-dfr, pads 6mm under the body; 0 = flush behind the rear-bottom edge
+# before). Offset-0 pads would tip forward below LEAN ~23, so the lower leans
+# give an explicit offset; every entry exercises the fin toe running on under
+# the bottom wall.
 FIN_SWEEP = [(15, 0, 6), (15, 5, 6), (20, 0, 3), (25, 0, None), (25, 5, None),
              (30, 0, None), (30, 5, None), (40, 0, None)]
 
