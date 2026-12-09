@@ -1032,7 +1032,7 @@ not re-derived here.
 | Rule (ADR / proposal 6c) | Applied as |
 |---|---|
 | Outline 122.5 x 50mm, parallel to the face (`pilink-4qc`: widened from 118) | `BOARD_W, BOARD_H = 122.5, 50.0` |
-| **`pilink-d3o` (2026-12-09, user request, Rev B only) -- supersedes the J401 / USB group and boost cluster y coordinates in the `pilink-jro` row below.** J401 raised 7.5mm up the back for cable-to-table clearance | See "J401 raised 7.5mm up the back (`pilink-d3o`)" below. **J401 (71.25, 29.5)** (`J401_RAISE`), U401 (71.25, 24.7), C401 (71.05, 21.4), F401 (65.0, 29.5), D401 (64.06, 33.1). Boost cluster moved up the same 7.5mm as a rigid block: C501 (75.0, 16.85), L501 (76.5, 12.85), D501 (70.0, 15.85), U501 (70.0, 12.85), C502 (65.0, 15.85), R501 (70.0, 9.85) |
+| **`pilink-d3o` (2026-12-09, user request, Rev B only) -- supersedes the J401 / USB group and boost cluster coordinates in the `pilink-jro` row below.** J401 raised 7.5mm up the back for cable-to-table clearance | See "J401 raised 7.5mm up the back (`pilink-d3o`)" below. **J401 (71.25, 29.5)** (`J401_RAISE`), U401 (71.25, 24.7), C401 (71.05, 21.4), F401 (65.0, 29.5), D401 (64.06, 33.1). Boost cluster above the USB group, unturned (R501 at the bottom, by J501 pin 39): C501 (65.0, 13.15) rot 0, L501 (63.5, 16.5) rot 180, D501 (70.0, 14.15) rot 180, U501 (70.0, 17.15) rot 0, C502 (75.0, 14.15) rot 180, R501 (70.0, 20.15) rot 180 |
 | **`pilink-jro` (2026-12-08, user decision) -- supersedes the J501, J401 / USB group, boost cluster and panel coordinates in every row below.** J501 lands where the flipped panel's ribbon reaches (no FPC extension) | See "J501 into the panel tail band, J401 moved (`pilink-jro`)" below. Panel (`PANEL`) **x:[29.38, 88.38] y:[4.85, 46.85]**, the flipped panel as `enclosure/common.scad` mounts it. **J501 (56.40, 33.10) rot 270**, F.Cu (rotation and pad-to-net order unchanged). **J401 (71.25, 37.00) rot 0**, B.Cu, with U401 (71.25, 32.2), C401 (71.05, 28.9), F401 (65.0, 37.0), D401 (64.06, 40.6) moved with it (+10.0 in x). Boost cluster turned 180 degrees and moved beside J501's top pins: C501 (75.0, 24.35), L501 (76.5, 20.35), D501 (70.0, 23.35), U501 (70.0, 20.35), C502 (65.0, 23.35), R501 (70.0, 17.35). R401-R404 did not move |
 | **`pilink-4qc` (2026-11-16, user decision) -- supersedes every pre-4qc x/y coordinate for the items below in the rows that follow (those rows are kept as history).** Visible ACTIVE AREA, knob and diamond centred on the face | Board widened 118 -> **122.5**, board centre x = **61.25**. Panel outline (59x42) placed so the active area (insets L 2.65 / R 7.39 / T,B 2.64 -> centre 27.13 from the panel's left edge, 21 from its top) is centred at **(61.25, 25)**: panel **x:[34.12, 93.12] y:[4, 46]** (was x:[28,87] y:[5,47]). Knob shaft **(14.25, 25)** (anchor SW303 **(6.75, 22.5)**), diamond centre **(108.25, 25)**: both exactly 47.0 from the active-area centre. Diamond keeps the 8mm pitch: Y (108.25,17), X (100.25,25), B (116.25,25), A (108.25,33). X-flange vs front-shell ledge: ledge outer edge = panel right + 2.0 = 95.12, X flange (R4.5) left edge 95.75 -> **0.63mm nominal, 0.43mm worst case** after the 0.2mm radial bore play (requirement >=0.5 nominal / >=0.3 worst). Width chosen so SW306 and the knob courtyard keep >=1.0mm to the board edge. J501 moved with the panel (+6.12, -1): anchor **(65.52, 18)** rot 270, insertion face still 24mm in from the panel's right edge, centre still 7.0mm above the panel's centreline. J401 re-centred in x: **(61.25, 37)**, B.Cu. Mounting holes **(10,44), (116.5,6), (116.5,44), (29,2.5)**: the panel top is now y=4, so H4's 4.0mm head at (59,2.5) (reaching y=4.5) would overlap the 3.3mm panel stack and there is no room to go higher, so H4 moved left of the panel (head reaches x=31, 3.1mm clear of x=34.12). Backlight boost cluster (C501/L501/D501/U501/C502/R501) moved with J501 (+6.12, -1) and F401/R401-404 +6.12 in x (keeps the `backlight_sw_vs_fb` FB geometry; `preroute.py` hand-routes `Net-(J501-LED_K)` and `Net-(D501-K)` because Freerouting alone failed that rule). U201 + its B.Cu passives, R305-308, SW101/102 and the RP2350B cluster did not move; parts newly under the panel (x 87-93: C201/C202/R201/C203 on B.Cu, R305-308 0402) are low |
 | Knob (SW303) centred near the board's true vertical middle (`pilink-2yw`, 2026-11-16 -- supersedes the original "lower third, ~19mm up the face" rule below, which was only a consequence of sharing a column with U201, not a deliberate target) | Shaft/knob centre at **(16, 25)** -- exactly board-vertical-centre (50/2), no compromise needed once U201 left this column. Footprint anchor is pad A, not the shaft (local offset (7.5, 2.5) from anchor), so the placed anchor is **(8.5, 22.5)**. Re the README's own board-to-face mapping caveat below, with the two conventions kept straight (a code-review correction to this cell, `pilink-2yw`, 2026-11-16 -- the arithmetic below previously had them swapped): under the README's stated (unverified) **bottom-aligned** default (board's bottom edge flush with the face's bottom edge), the face's own vertical centre (28mm up the ~56mm face) falls at **board y=22**, so this placement (board y=25) sits **3mm below** the face's centre under that convention -- not exactly centred on it. If instead the face is **centred on the board** (6mm of slack split evenly top/bottom), the face's visual centre reads as **board y=25**, exactly matching this placement -- "exactly centred" is only true under that second convention. Which of the two is real is still open, per the caveat below, for `pilink-8hx.1`/`.2` to confirm against the actual boss geometry. Either reading is a real improvement over the old placement (board y=31), which was **9mm** below face-centre under the bottom-aligned convention or **6mm** under the centred one -- there was never a single "~12mm-ish" figure. **Unchanged by `pilink-hdl`** (2026-11-16): the knob was already exactly on y=25; this bead's job was getting the diamond (below) onto y=25 too, at the same time, without re-opening the knob's own placement |
@@ -2224,7 +2224,7 @@ Still needs a human:
 - The enclosure follow-up `pilink-u01` (USB-C opening, shroud, ribbon
   path) before the full `check_fit.sh` is meaningful again.
 
-### J401 raised 7.5mm up the back (`pilink-d3o`, Rev B only) -- ROUTING NOT DONE
+### J401 raised 7.5mm up the back (`pilink-d3o`, Rev B only)
 
 User request (2026-12-09): raise J401 so the USB-C cable meets the desk
 further from the case, without the tip-over cost of a taller stance
@@ -2236,54 +2236,84 @@ feet ignored). The Rev A boards and `J401_BOARD_REV_A` are unchanged.
 | Part | `pilink-jro` | Now |
 |---|---|---|
 | J401 / U401 / C401 / F401 / D401 | y 37 / 32.2 / 28.9 / 37 / 40.6 | **y 29.5 / 24.7 / 21.4 / 29.5 / 33.1** (rigid group; U401/C401 now derived from `J401_Y`) |
-| Boost cluster C501 / L501 / D501 / U501 / C502 / R501 | y 24.35 / 20.35 / 23.35 / 20.35 / 23.35 / 17.35 | **y 16.85 / 12.85 / 15.85 / 12.85 / 15.85 / 9.85** (rigid block, `BOOST_Y = 24.35 - J401_RAISE`) |
+| C501 / L501 / D501 | (75.0, 24.35) r180 / (76.5, 20.35) r0 / (70.0, 23.35) r0 | **(65.0, 13.15) r0 / (63.5, 16.5) r180 / (70.0, 14.15) r180** |
+| U501 / C502 / R501 | (70.0, 20.35) r180 / (65.0, 23.35) r180 / (70.0, 17.35) r180 | **(70.0, 17.15) r0 / (75.0, 14.15) r180 / (70.0, 20.15) r180** |
 
-Why the boost cluster moves: with only the USB group raised, two
+**Why the boost cluster moved.** With only the USB group raised, two
 courtyards collide, **C401 x U501 (1.65 mm^2)** and **D501 x U401 (5.13
 mm^2)**, measured as courtyard polygon intersections projected through the
 board (F and B courtyards both count). U401's VBUS via would also land on
 D501's anode pad. (The feasibility note on the bead expected J401 x L501
-and U401 x L501 instead; L501 is clear in both layouts.) Moving the cluster
-up the same 7.5mm keeps every cluster-to-USB-group distance the
-`pilink-jro` routing worked with, and the cluster's own geometry
-(`backlight_sw_vs_fb`, `preroute.py`'s internal links). Result: **0
-courtyard overlaps** among the 11 moved parts and every other footprint
-(913 pairs). R501's courtyard top (y 9.33) stays below the +3V3 trunk
-(y 4.0) and inside the panel shadow.
+and U401 x L501 instead; L501 is clear in both layouts.) The cluster now
+sits above the USB group (x 61..77, y 12.1..20.7), **unturned**
+(`BOOST_DXY` as is, no 180-degree turn). R501, the feedback resistor, is at
+its bottom, 0.23mm (courtyards) above C401 and ~4mm from J501 pin 39.
+U501 at rot 0 has FB at its south-west corner beside R501 and SW at its
+north-west corner toward L501, so the switching node is still on the far
+side from LED_K. L501 is nudged up 0.65mm (`L501_DY`) to keep LED_K
+>= 1.2mm from it (`backlight_sw_vs_fb`). R501 and C502 are turned so their
+LED_K / LED_A pad faces west, toward their links. Result: **0 courtyard
+overlaps** among the 11 moved parts and every other footprint (913 pairs).
+
+A first cut moved the turned cluster up 7.5mm unchanged. R501 then sat at
+the top (y 9.85), and LED_K / LED_A climbed a wall of F.Cu up to it (26.3 /
+20.5mm pre-routed). The cluster also sat on the B.Cu lanes the ESP32 nets
+take east. 30 Freerouting attempts on that layout gave no accepted
+routing; 48 more were void because of the USB short below.
 
 `preroute.py`:
 
-- LED_K / LED_A climb to the raised cluster: LED_K over pin 40, 45 degrees
-  to a column 0.85mm west of C502, up it, then 45 degrees into R501's row;
-  LED_A east from pin 40, 45 degrees parallel to LED_K, then straight up
-  into C502 pad 2.
+- LED_K: the `pilink-jro` shape again: over pin 40, 45 degrees up, then
+  level into R501 pad 2 under L501. 14.3mm pre-routed (16.8mm with the
+  router's U501.3 -> R501 link; master 18.2).
+- LED_A: east from pin 40 under R501 and C401's north side, up the cluster's
+  east side, then 45 degrees into C502 pad 2. D501 pad 1 links straight
+  across to C502 pad 2, and the U501 OV -> D501 link is turned with the
+  cluster. 29.7mm (master 15.0).
+- +3V3 boost branch: 0.8mm straight down from the trunk into L501 pad 2
+  (now the cluster's west pad), with a 0.6mm tee east over C501's GND pad
+  into C501 pad 2.
 - USB D+/D-: the lanes (y 20.9 / 21.7) now sit level with the PSRAM_CS /
   GPIO41 B.Cu hops east of R106/R107. A first version ran them straight in
   and shorted both nets. Freerouting kept the locked copper, and route.py
   accepted the run, because its gate checks unconnected items and GND
-  islands, not shorts. The 4 `shorting_items` only showed up in the
-  post-route DRC. The pair now drops in a 45-degree V under the hops'
-  east end and comes back up the old final diagonals. USB_DP / USB_DM
-  37.30 / 33.76mm (master 37.42 / 33.85). A DRC of the pre-route alone
-  (unlocked copper and pours removed, as `route.py` strips them) gives 0
-  errors.
+  islands, not shorts (`pilink-9kj`). The 4 `shorting_items` only showed
+  up in the post-route DRC. The pair now drops in a 45-degree V under the
+  hops' east end and comes back up the old final diagonals. USB_DP /
+  USB_DM 37.30 / 33.76mm (master 37.42 / 33.85). A DRC of the pre-route
+  alone (unlocked copper and pours removed, as `route.py` strips them)
+  gives 0 errors.
 
-**Status: the board in this branch is the placed + pre-routed board, NOT
-routed** (`kicad-cli pcb drc`: 0 errors, 183 unconnected, 0 parity;
-`routing/accepted.ses` is still master's). Freerouting attempts on the
-final pre-route: **30 (seeds 100-129), none accepted**. 5 routed every
-signal but left a GND island the trial pour could not join (the
-U103/C114/C121 pocket, or C120 / C115 / C121 on their own). The rest left
-1-3 nets unconnected, most often RUN, ESP32_HCI_TXD/RTS, GPIO34, GPIO40 and
-the button GPIOs. A further 48 attempts on the first pre-route are void
-because of the USB short. Likely cause: with the cluster up, the F.Cu
-between J501's top and the cluster is closed by the LED_K/LED_A runs up to
-y ~9.9, and the B.Cu under the cluster carries its GND fan-out vias, so
-the traffic between U101 and the right half of the board squeezes into
-fewer lanes.
+**Measured** (`net_resistance.py`: tracks and vias only, pours ignored):
++5V F401.1 -> U1.3 57.8 mOhm (master 53.2; D401's +5V run down to the bottom
+strip is longer), +3V3 U1 -> U501.6 47.8 (65.7), U1 -> U101.64 103.0 (115.1),
+U1 -> U201.2 62.3 and VBUS_RAW J401.B9/A9 -> F401 4.9/23.6 (same). C114.2's
+GND path to the EP 31.2mm, 3 vias (master 43.3). 965 track segments, 429
+vias (312 GND), 1426mm of B.Cu signal track (master 905 / 457 / 342 / 1358).
 
-Checked on this placement: `check_fit.sh --board-rev B` **146 OK, 0 FAIL**
-(tip-over unchanged, front margin 3.08mm; USB-C corridor 9.19mm from the
-fins), `--board-rev A` **141 OK, 0 FAIL**, `--orientation-only` Rev B 15 OK,
-0 FAIL; `netlist_check.py` 0 mismatches of 359 pins; `kicad-cli sch erc`
-0 errors, 24 warnings (the usual `isolated_pin_label`; no schematic change).
+**Verification, committed run.** place -> preroute -> route -> widen ->
+zones. On the final layout Freerouting gave an accepted routing in the
+10th finished attempt of a 30-seed batch: seed 209 (`--seed 200`),
+accepted with every `route.py` gate passing, no hand finishing. The session
+is `routing/accepted.ses`. `zones.py` joined the U103/C114/C121 GND pocket
+with one via, as before. Ground-plane and GND-path gates pass; the antenna
+strip check passes.
+
+- `kicad-cli pcb drc --severity-all --schematic-parity --refill-zones`:
+  **76 violations, 0 errors, 0 unconnected, 0 parity**, all silkscreen
+  warnings (40 `silk_over_copper`, 34 `silk_overlap`, 2
+  `silk_edge_clearance`; master 38/34/2). `backlight_sw_vs_fb` and the J401
+  rules pass.
+- `kicad-cli sch erc --severity-all`: 0 errors, 24 warnings (the usual
+  `isolated_pin_label`; no schematic change).
+- `netlist_check.py`: 359 pins, 0 mismatches, 0 polarity failures.
+- `check_fit.py --orientation-only` (Rev B): 15 OK, 0 FAIL, 0 WARN, 1 INFO,
+  2 KNOWN.
+- `check_fit.sh --board-rev B` (this board): **146 OK, 0 FAIL**, 0 WARN, 10
+  INFO, 3 KNOWN. Tip-over front margin 3.07mm (Rev A 3.08); the USB-C cable
+  corridor clears the fins by 9.19mm. `--board-rev A` (tag rev-a board, same
+  enclosure): **141 OK, 0 FAIL**, 0 WARN, 10 INFO, 5 KNOWN.
+
+Still needs a human: a KiCad GUI look at the raised USB group, the boost
+cluster and the LED_A run up its east side; a printed Rev B shell and a
+Rev B board.

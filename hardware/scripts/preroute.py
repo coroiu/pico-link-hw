@@ -303,61 +303,43 @@ def main():
     path(XOUT, F, [xout, (xout[0], r_xout[1] - 0.96),
                    (xout[0] + 0.93, r_xout[1] - 0.03), r_xout])
 
-    # ---- backlight feedback (pilink-4qc, pilink-jro) ----------------------
+    # ---- backlight feedback (pilink-4qc, pilink-jro, pilink-d3o) ----------
     # J501 pin 39 (LED_K) -> R501 pad 2 (the FB divider) and pin 40 (LED_A)
-    # -> C502 / D501 pad 1. Since pilink-jro the boost cluster sits right of
-    # J501's top pins, turned so its feedback side (R501, C502, D501 K)
-    # faces J501 and its switching node (L501, D501 A, U501 SW) faces away
-    # (place.py BOOST_DXY). Freerouting, left alone, looped LED_K through
-    # B.Cu and failed backlight_sw_vs_fb (>=1.2mm from Net-(D501-A)), so
-    # both nets are laid here.
+    # -> C502 / D501 pad 1 / U501 pin 5. Freerouting, left alone, looped
+    # LED_K through B.Cu and failed backlight_sw_vs_fb (>=1.2mm from
+    # Net-(D501-A)), so both nets are laid here. Since pilink-d3o the cluster
+    # sits above the raised USB group, unturned (place.py BOOST_DXY): R501 at
+    # its bottom, just up and right of pins 39/40, the switching node (L501,
+    # D501 A, U501 SW) at its top-west, C502 / D501 K / U501 OV on its east.
     #  * LED_K leaves pin 39's inner end and wraps over pin 40 (the same
-    #    wrap as before, relative to pin 39), then 45 degrees up to a column
-    #    just west of C502, up that column past C502, 45 degrees again and
-    #    level into R501 pad 2 from the west, clear of every SW-node pad.
-    #    U501 pin 3 -> R501 is left to the router (short).
-    #  * LED_A runs east from pin 40, 45 degrees up beside LED_K's diagonal
-    #    and straight up into C502 pad 2 from below, then under C502's GND
-    #    pad into D501 pad 1.
-    #  * U501 pin 5 (OV) -> D501 pad 1, west of U501's pin 6: the old link,
+    #    wrap as before, relative to pin 39), then runs 45 degrees up and
+    #    level into R501 pad 2 from the west, under L501 (the pilink-jro
+    #    shape). U501 pin 3 -> R501 is left to the router (short).
+    #  * LED_A runs east from pin 40 under R501 and C401's north side, up
+    #    the cluster's east side and 45 degrees into C502 pad 2; D501 pad 1
+    #    links straight across to C502 pad 2.
+    #  * U501 pin 5 (OV) -> D501 pad 1, east of U501's pin 6: the old link,
     #    turned with the cluster.
-    # pilink-d3o: the cluster moved up 7.5mm with the USB group (place.py
-    # BOOST_Y), so C502 / R501 are no longer level with pins 40 / 39 and both
-    # nets climb to them (before: LED_A straight across, LED_K one 45-degree
-    # run).
     j39, j40 = pad("J501", "39"), pad("J501", "40")
     r501_2 = pad("R501", "2")
     c502_2, d501_1, u501_5 = pad("C502", "2"), pad("D501", "1"), pad("U501", "5")
-    c502_x0 = pext("C502", "2")[0]                              # pad 2 west edge
-    c502_y0 = min(pext("C502", "1")[1], pext("C502", "2")[1])   # pads' top edge
-    c502_y1 = max(pext("C502", "1")[3], pext("C502", "2")[3])   # pads' bottom edge
     wrap = [(0.0, 0.0), (-0.8, 0.0), (-1.03, -0.23), (-1.03, -0.78), (-0.85, -0.97), (0.95, -0.97)]
     led = [(j39[0] + dx, j39[1] + dy) for dx, dy in wrap]
     kx, ky = led[-1]
     yk = r501_2[1]
-    xk = c502_x0 - 1.05        # LED_K's column, 0.85mm clear of C502 pad 2
-    dk = 2.0                   # LED_K's top 45-degree run into R501's row
-    assert j40[1] < j39[1] and kx + 1.0 < xk, \
-        "LED_K pre-route assumes J501 pin 40 above pin 39 and C502 well east of them"
-    assert yk + dk < c502_y0 - 0.5 and xk + dk < r501_2[0] - 0.5, \
-        "LED_K pre-route assumes R501 above C502 and east of LED_K's column"
-    led += [(xk, ky - (xk - kx)), (xk, yk + dk), (xk + dk, yk), r501_2]
+    assert j40[1] < j39[1] and yk < ky and kx + (ky - yk) < r501_2[0] - 0.5, \
+        "LED_K pre-route assumes J501 pin 40 above pin 39 and R501 up and right of them"
+    led += [(kx + (ky - yk), yk), r501_2]
     path(LED_K, F, led)
-    # LED_A's diagonal runs parallel to LED_K's, 0.74mm centre to centre
-    # (x + y differs by 0.57 + (j40 - ky) = 1.04); its level stub from pin 40
-    # passes under LED_K's wrap end as before (0.47mm centre to centre)
-    xa = kx + 0.57
-    ya = j40[1] - (c502_2[0] - xa)   # where the diagonal meets C502 pad 2's column
-    assert j40[0] < xa < xk and ya > c502_y1 + 0.5 and c502_2[0] < d501_1[0], \
-        "LED_A pre-route assumes C502 pad 2 up and right of J501 pin 40, D501 pad 1 east of it"
-    path(LED_A, F, [j40, (xa, j40[1]), (c502_2[0], ya), c502_2])
-    yb = max(pext("C502", "1")[3], pext("C502", "2")[3]) + 0.45   # 0.35mm under the pads
-    assert pext("D501", "1")[3] < yb - 0.3
-    path(LED_A, F, [c502_2, (c502_2[0], yb - 0.3), (c502_2[0] + 0.3, yb),
-                    (d501_1[0] - 0.3, yb), (d501_1[0], yb - 0.3), d501_1])
-    ku = [(0.0, 0.0), (-0.31, 0.0), (-0.93, 0.62), (-0.93, 2.58)]
-    assert abs(u501_5[0] - 0.51 - d501_1[0]) < 0.01 and abs(u501_5[1] + 3.0 - d501_1[1]) < 0.01, \
-        "U501 pin 5 -> D501 link assumes the turned boost cluster geometry"
+    xa = c502_2[0] - 1.05         # LED_A's column up the cluster's east side
+    assert (j40[1] > pext("R501", "2")[3] + 0.5 and max(pext("U501", "5")[2], pext("D501", "1")[2]) < xa - 0.6
+            and abs(d501_1[1] - c502_2[1]) < 0.01 and d501_1[0] < c502_2[0]), \
+        "LED_A pre-route assumes R501 above pin 40 and C502 east of D501 / U501, level with D501"
+    path(LED_A, F, [j40, (xa, j40[1]), (xa, c502_2[1] + 1.05), c502_2])
+    path(LED_A, F, [d501_1, c502_2])
+    ku = [(0.0, 0.0), (0.31, 0.0), (0.93, -0.62), (0.93, -2.58)]
+    assert abs(u501_5[0] + 0.51 - d501_1[0]) < 0.01 and abs(u501_5[1] - 3.0 - d501_1[1]) < 0.01, \
+        "U501 pin 5 -> D501 link assumes the unturned boost cluster geometry"
     path(LED_A, F, [(u501_5[0] + dx, u501_5[1] + dy) for dx, dy in ku] + [d501_1])
     # ---- SW101 / SW102 BOOTSEL / RESET (pilink-a8i) ------------------------
     # The Alps SKRTLAE010 no-copper area (sw_keepout.py) boxes in pad 2 (GND)
@@ -571,19 +553,20 @@ def main():
 
     # ---- +3V3 branch to the backlight boost (pilink-e4b, pilink-jro) -------
     # The router fed U501/L501 through ~35mm of 0.2mm track, ~149 mOhm from
-    # U1, so the boost gets a locked branch off the trunk. Since pilink-jro
-    # the cluster sits right under the trunk: 0.8mm straight down from it
-    # into L501 pad 2 (+3V3, the cluster's east pad), then 0.6mm down, west
-    # over C501's GND pad and into C501 pad 2 (the old shape, turned with
-    # the cluster). C501.2 -> U501.6 stays with the router and widen.py.
+    # U1, so the boost gets a locked branch off the trunk: 0.8mm straight
+    # down from it into L501 pad 2 (+3V3, the cluster's west pad since
+    # pilink-d3o), and a 0.6mm tee east from it, over C501's GND pad and
+    # into C501 pad 2 from above. C501.2 -> U501.6 stays with the router and
+    # widen.py.
     l5_2 = pad("L501", "2")
     c501_2 = pad("C501", "2")
     y_c = min(pext("C501", "1")[1], pext("C501", "2")[1]) - 0.6   # 0.6mm track 0.3mm above C501
-    assert c501_2[0] < l5_2[0] < v3a[0] - 0.55 and y2 < pext("L501", "2")[1] and l5_2[1] < y_c - 0.6, \
-        "+3V3 boost branch assumes L501 pad 2 under the trunk, C501 below L501 and pad 2 west"
+    assert (l5_2[0] < c501_2[0] - 1.0 and l5_2[0] < v3a[0] - 0.55 and y2 < y_c - 0.6
+            and y_c < pext("L501", "2")[1] - 0.6), \
+        "+3V3 boost branch assumes L501 pad 2 under the trunk, C501 east of it and above L501"
     path("+3V3", F, [(l5_2[0], y2), l5_2], width=0.8)
-    path("+3V3", F, [l5_2, (l5_2[0], y_c - 0.6), (l5_2[0] - 0.6, y_c), (c501_2[0], y_c),
-                     c501_2], width=0.6)
+    path("+3V3", F, [(l5_2[0], y_c), (c501_2[0] - 0.6, y_c), (c501_2[0], y_c + 0.6), c501_2],
+         width=0.6)
     # ---- +5V F401 -> U1 (pilink-jro) ----------------------------------------
     # The whole board's input current (0.8mm, Supply class). Before pilink-jro
     # the router ran it on F.Cu west from F401 along y 39.7 and diagonally up

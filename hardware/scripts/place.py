@@ -159,17 +159,27 @@ J401_X, J401_Y = 61.25 + J401_DX, 37.0 - J401_RAISE
 # from C501 in the old (unturned) layout, with each part's old rotation;
 # BOOST_X/Y: where C501 goes. BOOST_Y - 1 = 23.35 puts C502 and D501 level
 # with J501 pin 40 (LED_A), so LED_A runs straight across (preroute.py).
-# pilink-d3o: the raised USB group lands on the cluster (at its old spot C401
-# would sit on U501, U401 on D501), so the cluster moves up by the same
-# J401_RAISE as a rigid block: every cluster-to-USB-group distance the
-# pilink-jro routing worked with is kept, and the cluster's own geometry
-# (backlight_sw_vs_fb, preroute.py's internal links) is unchanged. Its top
-# (R501's courtyard, y 9.33) stays 4.5mm below the +3V3 trunk (y 4.0) and
-# inside the panel shadow. Cost: C502 / D501 are no longer level with J501
-# pin 40, so preroute.py now runs LED_A and LED_K up to them (~7.5mm more each).
-BOOST_X, BOOST_Y = 75.0, 24.35 - J401_RAISE
+# pilink-d3o: the raised USB group lands on the cluster's pilink-jro spot
+# (C401 would sit on U501, U401 on D501), so the cluster goes above the USB
+# group, x 61..77, y 12.1..20.7. A first cut moved the turned cluster up
+# 7.5mm as it was: R501 then sat at the top (y 9.85), 14mm above J501 pin 39,
+# and LED_K / LED_A climbed a wall of F.Cu up to it; 30 Freerouting attempts
+# gave no accepted routing. Now the cluster is placed UNTURNED (BOOST_DXY as
+# is), so the feedback resistor R501 is at the BOTTOM, just above C401
+# (courtyards 0.23mm apart) and ~4mm from pin 39: LED_K is one short 45-degree
+# run plus a level stub. U501 (rot 0) has FB at its south-west corner next to
+# R501, SW at its north-west corner toward L501, so the switching node is
+# still the far side from LED_K (L501 nudged up L501_DY for >= 1.2mm,
+# backlight_sw_vs_fb). LED_A goes east under the cluster and up its east side
+# into C502 / D501 K / U501 OV (preroute.py). R501 and C502 are turned so
+# their LED_K / LED_A pad faces west, toward their links.
+# BOOST_X/Y: C501's position, from R501's: R501_Y = C401's y - 1.25.
+R501_Y = (J401_Y - 8.1) - 1.25
+BOOST_X, BOOST_Y = 65.0, R501_Y - 7.0
+L501_DY = -0.65
 BOOST_DXY = {"C501": (0.0, 0.0, 0), "L501": (-1.5, 4.0, 180), "D501": (5.0, 1.0, 180),
              "U501": (5.0, 4.0, 0), "C502": (10.0, 1.0, 0), "R501": (5.0, 7.0, 0)}
+BOOST_ROT = {"R501": 180, "C502": 180}   # pilink-d3o overrides (pad 2 west)
 
 # ref: (x, y, rot) ; rot None/str => auto-orient so pad 1 faces `face`
 P = {
@@ -443,7 +453,7 @@ P = {
     # 180" note: it predates the flip and would reverse the pin order again.
     "J501": (PANEL["x"][0] + J501_INSET + J501_ANCHOR_TO_ENTRY, PANEL_TAIL_CY, 270),
     # Backlight boost cluster C501/L501/D501/U501/C502/R501: added below from
-    # BOOST_DXY (turned 180 degrees about C501, placed at BOOST_X/Y).
+    # BOOST_DXY (unturned since pilink-d3o, placed at BOOST_X/Y).
     # pilink-4qc history: L501 shifted 1.5mm further from U501 than a naive
     # mirror of the older layout would put it: at (70,41) its own pin 1 (SW
     # node) landed only 1.0mm from U501 pin 3 (FB), short of the custom DRU
@@ -519,9 +529,10 @@ P = {
     # and the encoder's courtyard above it in the same ~12mm-tall pocket.
     "J101": (20.0, 46.0, 180),
 }
-# boost cluster, turned 180 degrees as a group (see BOOST_DXY)
+# boost cluster, unturned since pilink-d3o (see BOOST_DXY)
 for _ref, (_dx, _dy, _rot) in BOOST_DXY.items():
-    P[_ref] = (BOOST_X - _dx, BOOST_Y - _dy, (_rot + 180) % 360)
+    P[_ref] = (BOOST_X + _dx, BOOST_Y + _dy + (L501_DY if _ref == "L501" else 0.0),
+               BOOST_ROT.get(_ref, _rot))
 
 REF_TEXT = {"L101": (CX + 3.0, L101_CRT_BOTTOM - 2 * L101_CRT - 0.8),
             "R104": (CX + 7.4, CY - 7.14), "C105": (CX + 7.4, CY - 6.11),
