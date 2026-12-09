@@ -748,14 +748,16 @@ gap). What 6 changes:
   scad echo, feet ignored, so the real figure is a little more).
 - The printed part is 59.7mm tall standing on its fins (was 53.7).
 - The bottom fill (`pilink-8hx.11`) reaches down to the bed and closes
-  the float under the body, as documented below. (Since `pilink-72x` the
+  the float under the body, as documented below. Its rear face sticks
+  out 6mm behind the rear-bottom edge at the bed, and it weighs more:
+  body 87 g, was 85; fins 10.5 g, was 9.0. (Since `pilink-72x` the
   fill is off by default and the float is open again; see "Printing".
   Without it, `check_fit.sh` 2026-12-08: body 82 g, CoG Q 28.28 / bz
   10.79, 37.3mm above the table; front margin 3.40mm (5.35 with the
-  fins), 5.2° to tip forward; back 41.50mm; button press to tip back
-  3.65 N; knob roll 3.28x / 1.93x. The table below is with the fill.) Its rear face now sticks
-  out 6mm behind the rear-bottom edge at the bed, and it weighs more:
-  body 87 g, was 85; fins 10.5 g, was 9.0.
+  fins), 5.2° to tip forward; back 41.50mm (the scad's own echo gives
+  43.45mm here -- the two use different contact models, and this
+  predates `pilink-72x`); button press to tip back 3.65 N; knob roll
+  3.28x / 1.93x. The table below is with the fill.)
 - Static tip-over from the `check_fit.sh` mass model (CoG vs the feet,
   the shroud's mass included), run 2026-12-08 on master and on this branch:
 
