@@ -59,7 +59,11 @@ cleanup() {
 trap cleanup EXIT
 PCB_HOST="hardware/pico-link-hw.kicad_pcb"   # relative to $ROOT
 PCB_DOCKER="hardware/pico-link-hw.kicad_pcb" # relative to /work
-if [[ "$REV" == A ]]; then
+if [[ "$USER_PCB" == 1 ]]; then
+  # The user's --pcb (in "$@") is the only one passed on.
+  PCB_HOST=""
+  PCB_DOCKER=""
+elif [[ "$REV" == A ]]; then
   REF="${FITCHECK_REV_A_REF:-rev-a}"
   mkdir -p "$CACHE"
   PCBDIR="$(mktemp -d "$CACHE/pilink-fitcheck-pcb.XXXXXX")"
@@ -72,6 +76,8 @@ if [[ "$REV" == A ]]; then
   PCB_DOCKER="/revpcb/rev-a.kicad_pcb"
 fi
 REVARGS=(--board-rev "$REV")
+PCBARGS=()
+[[ -n "$PCB_HOST" ]] && PCBARGS=(--pcb "$PCB_HOST")
 if [[ "$USER_PCB" == 1 ]]; then src="your --pcb"
 elif [[ "$REV" == A ]]; then src="git ref $REF"
 else src="the working tree"; fi
@@ -83,7 +89,7 @@ if [[ " $* " == *" --orientation-only "* ]] && python3 -c "import pcbnew" >/dev/
   cd "$ROOT"
   status=0
   python3 enclosure/scripts/check_fit.py --enclosure enclosure \
-    --pcb "$PCB_HOST" "${REVARGS[@]}" "$@" || status=$?
+    "${PCBARGS[@]}" "${REVARGS[@]}" "$@" || status=$?
   exit $status
 fi
 if command -v openscad >/dev/null 2>&1 && \
@@ -91,7 +97,7 @@ if command -v openscad >/dev/null 2>&1 && \
   cd "$ROOT"
   status=0
   python3 enclosure/scripts/check_fit.py --enclosure enclosure \
-    --pcb "$PCB_HOST" "${REVARGS[@]}" --work "${FITCHECK_WORK:-$(mktemp -d)}" "$@" || status=$?
+    "${PCBARGS[@]}" "${REVARGS[@]}" --work "${FITCHECK_WORK:-$(mktemp -d)}" "$@" || status=$?
   exit $status
 fi
 PYDEPS="${FITCHECK_PYDEPS:-$CACHE/pilink-fitcheck-pydeps}"
@@ -113,6 +119,6 @@ export PYTHONPATH=/pydeps${PYTHONPATH:+:$PYTHONPATH}
 python3 -c "import manifold3d, scipy, rtree" 2>/dev/null || \
   pip install --break-system-packages -q --no-cache-dir --target /pydeps manifold3d scipy rtree 2>&1 | grep -v WARNING || true
 cd /work
-python3 enclosure/scripts/check_fit.py --enclosure enclosure --pcb "$PCB_DOCKER" --work "$([ -d /fitwork ] && echo /fitwork || mktemp -d)" "$@"
+python3 enclosure/scripts/check_fit.py --enclosure enclosure ${PCB_DOCKER:+--pcb "$PCB_DOCKER"} --work "$([ -d /fitwork ] && echo /fitwork || mktemp -d)" "$@"
 ' bash "${REVARGS[@]}" "$@" || status=$?
 exit $status

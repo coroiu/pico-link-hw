@@ -554,8 +554,13 @@ PANEL_TAIL_TOL = 0.5      # photo reading
 RIBBON_DROP_RUN = 4.0
 # The envelope's last mm cross the 0402s next to J501's entry face (C111, C112,
 # C118) and U101's courtyard edge: whether the real tail clears them hangs on
-# J501's slot height (unknown) and the bend; tracked by this bead, "" = FAIL.
-TAIL_KNOWN = "pilink-1gi"
+# J501's slot height (unknown) and the bend. Only THESE refs report KNOWN, and
+# only while their overlap stays within what the bead recorded (in total
+# 1.74 mm3, 0.40mm deep, + rounding); any other ref in the tail's path, or a
+# bigger overlap, FAILs. A listed ref that no longer overlaps WARNs, so the
+# fix removes it.
+TAIL_KNOWN = {"refs": {"C111", "C112", "C118", "U101"}, "bead": "pilink-1gi",
+              "max_vol": 1.75, "max_depth": 0.41}
 # J-fold reach (product-layout proposal 6c, pilink-0o2): 33.05mm of free FPC
 # from the frame edge to the tail end, ~5.5mm of it in the fold, so J501's
 # insertion face sits ~24mm in from the panel's ribbon edge, +/-2mm of slack
@@ -1543,22 +1548,45 @@ def main():
         if "RIBBON_TAIL" in parts:   # pilink-u01, Rev B only
             check("Rev B display tail run (fold -> J501) vs front shell", part("RIBBON_TAIL"), front, dist=True,
                   note="(envelope, S-bend ASSUMED)")
-            # The tail over the board's own F-side parts is a PCB-layout
-            # question on an assumed S-bend, tracked by TAIL_KNOWN: an overlap
-            # reports KNOWN (not a FAIL), a clear run WARNs to drop the entry.
+            # The tail over the board's own F-side parts, one ref at a time: a
+            # PCB-layout question on an assumed S-bend. Refs in TAIL_KNOWN
+            # report KNOWN within the recorded overlap; anything else FAILs.
+            tail = part("RIBBON_TAIL")
+            hits = {}   # ref -> [volume, depth]
+            for n, (m, sd, _) in parts.items():
+                ref = n.split(".")[0]
+                if sd != "F" or not non_screw(n) or ref in ("RIBBON", "RIBBON_TAIL", "DISPLAY", "J501"):
+                    continue
+                v, _ = inter(tail, m)
+                if v > 1e-3:
+                    h = hits.setdefault(ref, [0.0, 0.0])
+                    h[0] += v
+                    h[1] = max(h[1], last_thickness[0])
+            known, kb = TAIL_KNOWN["refs"], TAIL_KNOWN["bead"]
+
+            def fmt(refs):
+                return ", ".join("%s %.3f mm3 / %.2fmm" % (r, hits[r][0], hits[r][1]) for r in sorted(refs)) or "none"
+            other = [r for r in hits if r not in known]
+            listed = [r for r in hits if r in known]
             nm = "Rev B display tail run (fold -> J501) vs other F-side parts"
-            v, loc = inter(part("RIBBON_TAIL"),
-                           group(lambda n, s: non_screw(n) and s == "F" and n not in ("RIBBON", "RIBBON_TAIL", "DISPLAY", "J501")))
-            if v > 1e-3:
-                rec(nm, "KNOWN" if TAIL_KNOWN else "FAIL",
-                    "overlap %.3f mm3 (depth %.3fmm) at (X,Q,Z)~%s (J501 itself excluded; S-bend ASSUMED)%s" % (
-                        v, last_thickness[0], loc, " -- tracked by " + TAIL_KNOWN if TAIL_KNOWN else ""))
-                if not TAIL_KNOWN:
-                    failed.append(nm)
+            if other:
+                rec(nm, "FAIL", "overlaps %s (not in TAIL_KNOWN); known (%s): %s; S-bend ASSUMED" % (fmt(other), kb, fmt(listed)))
+                failed.append(nm)
             else:
-                rec(nm, "WARN" if TAIL_KNOWN else "OK",
-                    "no overlap (J501 itself excluded)" + ("; still listed as known (%s): clear TAIL_KNOWN" % TAIL_KNOWN
-                                                           if TAIL_KNOWN else ""))
+                rec(nm, "OK", "no overlap with any part outside TAIL_KNOWN %s (J501 itself excluded)" % sorted(known))
+            vol, depth = sum(hits[r][0] for r in listed), max([hits[r][1] for r in listed] or [0.0])
+            nm_k = "Rev B display tail run vs TAIL_KNOWN parts (%s)" % kb
+            if listed and (vol > TAIL_KNOWN["max_vol"] or depth > TAIL_KNOWN["max_depth"]):
+                rec(nm_k, "FAIL", "%s: %.3f mm3 / %.2fmm deep in all, more than recorded (%.2f mm3 / %.2fmm)" % (
+                    fmt(listed), vol, depth, TAIL_KNOWN["max_vol"], TAIL_KNOWN["max_depth"]))
+                failed.append(nm_k)
+            elif listed:
+                rec(nm_k, "KNOWN", "%s (%.3f mm3, %.2fmm deep in all; S-bend ASSUMED) -- tracked by %s" % (
+                    fmt(listed), vol, depth, kb))
+            gone = sorted(known - set(hits))
+            if gone:
+                rec("Rev B display tail run: TAIL_KNOWN refs now clear", "WARN",
+                    "%s no longer overlap the tail envelope: remove them from TAIL_KNOWN (%s)" % (", ".join(gone), kb))
         if front_rigid is not None and clip_beams is not None:
             display_insertion_checks(rec, failed, fv, ev, front_rigid, clip_beams,
                                      union([m for n, (m, s, _) in parts.items() if n.startswith("insert_")]))

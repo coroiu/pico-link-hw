@@ -1729,10 +1729,13 @@ three J501/panel-outline orientation checks `pilink-jro` fixed for Rev B
 report `KNOWN` (`ORIENT_KNOWN_REV`). On Rev B the display tail's run from
 the fold to J501 (flat on the panel's back, then an assumed 4mm S-bend down
 to the slot) is an envelope checked against the front shell and the other
-F-side parts. Against the parts it overlaps the 0402s next to J501's entry
+F-side parts, one ref at a time. It overlaps the 0402s next to J501's entry
 (C111/C112/C118) and U101's courtyard edge; whether the real tail clears them
-depends on J501's slot height, so it reports `KNOWN` (`TAIL_KNOWN`,
-`pilink-1gi`), a PCB question, not a shell one.
+depends on J501's slot height (a PCB question, not a shell one), so those
+four refs report `KNOWN` (`TAIL_KNOWN`, `pilink-1gi`) as long as their
+overlap stays within what the bead recorded (1.74 mm³, 0.40mm deep). Any
+other ref in the tail's path, or a bigger overlap, FAILs; a listed ref that
+comes clear WARNs so the fix removes it.
 
 It exits non-zero on any FAIL.
 
