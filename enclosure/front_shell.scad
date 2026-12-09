@@ -80,6 +80,12 @@
 // start in a printed 1.7mm pilot, so the heat-set inserts stay; their hole
 // is 3.1 (3.25 was slightly loose on the user's printer) and PANEL_DROP
 // 0.85 (was 1.0: the screen 0.15mm higher).
+//
+// REVISION pilink-1c1 (2026-12-09): two snap clips in the side walls' seam
+// lip hold the PCB down on the standoffs before the back shell goes on (user
+// feedback: the board moved around while the back shell was fitted). This
+// revisits the 2026-11-18 "no snap tabs" decision (user decision; see "PCB
+// retention clips" below and enclosure/README.md). The screws stay the clamp.
 // =================================================================
 
 /* [Fasteners] */
@@ -111,6 +117,16 @@ CLIP_PRELOAD = 0.1; // [0:0.05:0.3]
 CLIP_BARB = 0.4; // [0.2:0.05:0.6]
 // Flex clips: beam thickness across the edge, mm (0.8 = two 0.4mm lines). Thicker = stiffer and more strain.
 CLIP_BEAM_T = 0.8; // [0.6:0.1:1.2]
+
+/* [PCB retention clips] */
+// pilink-1c1: two snap clips, one in the seam lip of each side wall, hold the PCB down on the standoffs once it is pressed in, so it stays put while the back shell goes on. An assembly aid only: the four back-shell screws stay the clamp. false = the plain lip, as before.
+PCB_CLIP_ENABLED = true;
+// Free length of each clip beam along the side wall, mm. Longer = softer and less strain (worst case asserted <= 2.5%), but a longer bridge to print.
+PCB_CLIP_LEN = 22; // [20:1:30]
+// How far each barb reaches over the board's back face past its nominal edge, mm. The board has BOARD_CLEARANCE_X (0.5) of play each way, so pushed fully to the other side it keeps this - 0.5 of grip.
+PCB_CLIP_BARB = 0.7; // [0.6:0.05:0.9]
+// Gap between a barb and the back of a nominal 1.6mm board at its nominal edge, mm: how far the board can lift before the clips catch it. A board at the +0.16 thickness limit takes up 0.16 of it and deflects the beams by the rest (they must stay clear of the back shell's rabbet, asserted).
+PCB_CLIP_PLAY = 0.05; // [0:0.05:0.3]
 
 /* [Styling] */
 // pilink-4pk: "gem-cut" corners: a 45-degree plan-view clip on all four vertical corners (carried on through back_shell.scad), a bevel round the whole face perimeter and a facet across each face corner. Dimensions are shared with the back shell in common.scad ("Faceted corners"). false = the plain CORNER_RADIUS rounds. Keep back_shell.scad's FACETED_CORNER_ENABLED the same, or the outline steps at the seam.
@@ -628,7 +644,7 @@ module antenna_zone_marker() {
 // Concentric with the outer corners, like the cavity, so it is LIP_T thick
 // round them too; the board's square corners clear the cavity's 1mm inner
 // corner radius by 0.5mm.
-LIP_TOP_Z = FRONT_SHELL_DEPTH + LIP_H; // 10.0
+LIP_TOP_Z = FRONT_SHELL_DEPTH + LIP_H; // 10.75 (10.0 before pilink-crd)
 assert(LIP_TOP_Z >= Z_PCB_BACK + 0.5, "seam lip must cover the PCB edge over its whole thickness, plus a lead-in");
 // pilink-4pk: with FACETED_CORNER_ENABLED the lip is built by shell_solid()
 // (outer prism, faceted_outline() inset WALL - LIP_T) and shell_cavity()
@@ -644,6 +660,140 @@ module seam_lip() {
                     rounded_rect(FACE_W - 2 * WALL, FACE_H - 2 * WALL,
                                  max(CORNER_RADIUS - WALL, 0.1));
                 }
+}
+
+/* ===================== PCB retention clips (pilink-1c1) =====================
+   User feedback 2026-12-09: with the shell face down the PCB only sits on the
+   standoffs inside the lip, so it moves around while the back shell is fitted.
+   This revisits the 2026-11-18 "no snap tabs / crush ribs" decision (user
+   decision, enclosure/README.md "Shell fasteners and assembly"): two small
+   snap clips hold the board down on the standoffs until the screws go in. The
+   screws stay the clamp; the clips only have to survive handling, and the
+   board comes out again with a deliberate pull (45-degree catch ramps) or by
+   spreading the two beams outward.
+
+   Where: one clip in the seam lip of each SIDE wall, centred on the board's
+   horizontal centreline (Q 28), facing each other. Side walls because their
+   board clearance is the smaller one (BOARD_CLEARANCE_X 0.5, vs 1.0 at the top
+   and bottom), so the barb reaches less far, and because nothing else is in
+   the lip there: the top wall carries the pigtail notch, the SW101/SW102
+   pinholes, the antenna mount and H4 (fused into it and cut back to the panel
+   pocket); the bottom wall has H1/H3 close by. The pair is opposed because a
+   barb must out-reach the board's lateral play: pushed away from one clip the
+   board runs into the other's ramp, which pushes it back to the centre.
+
+   How (the display flex clips' pattern, display_mount.scad: a beam printed as
+   a bridge, bending IN the face plane so its strain runs along the printed
+   lines; hooks standing up off the plate were rejected there for strain
+   across layers, and the PCB edge here is ~6mm from the plate anyway):
+     - beam: the seam lip itself over PCB_CLIP_LEN of the wall, PCB_CLIP_BEAM_T
+       thick (inner face still flush with the cavity wall, so the board keeps
+       its BOARD_CLEARANCE_X), freed from the rim below by a PCB_CLIP_FLOAT slot
+       and held only by the lip at its two ends. It bends outward, where there
+       is nothing but air until the back shell goes on; afterwards its outer
+       face is PCB_CLIP_RIM_CLEAR inside the back shell's rabbet rim.
+     - barb, PCB_CLIP_BARB_LEN long at mid-span: a 45-degree catch ramp
+       underneath that passes PCB_CLIP_PLAY above the board's back edge at its
+       nominal position (so a nominal board does not preload the beams and
+       the PCB slab never overlaps the shell), a flat tip PCB_CLIP_REACH in
+       from the cavity wall, and a 45-degree lead-in on top that the board's
+       edge pushes aside on the way in. Above the lip's top (LIP_TOP_Z) the
+       barb keeps PCB_CLIP_TOP_CLEAR off the cavity wall, where the back
+       shell's wall comes back to full thickness above its rabbet.
+   Print (face down): the beam is a PCB_CLIP_LEN bridge over the slot, the
+   ramp a 45-degree overhang, the lead-in and the beam's chamfered top face up.
+   No supports. */
+PCB_T_TOL = 0.16;             // JLCPCB thickness tolerance of the 1.6mm board (+/-10%)
+PCB_CLIP_BEAM_T = 0.8;        // beam thickness across the wall, X (two 0.4mm lines)
+PCB_CLIP_FLOAT = 0.7;         // slot between the rim and the beam's underside (the bridge)
+PCB_CLIP_BARB_LEN = 4.0;      // barb length along the wall, at mid-span
+PCB_CLIP_TIP_FLAT = 0.2;      // flat between ramp and lead-in at the barb tip
+PCB_CLIP_TOP_CLEAR = 0.25;    // barb above LIP_TOP_Z: kept this far in from the cavity wall
+PCB_CLIP_CHAMFER = 0.4;       // 45-degree chamfer on the beam's top outer edge (lead-in for the back shell's rim)
+PCB_CLIP_QC = QTOP - BOARD_H / 2;                        // 28: board centreline, face Q
+PCB_CLIP_Q0 = PCB_CLIP_QC - PCB_CLIP_LEN / 2;            // 17
+PCB_CLIP_Q1 = PCB_CLIP_QC + PCB_CLIP_LEN / 2;            // 39
+PCB_CLIP_Z0 = FRONT_SHELL_DEPTH + PCB_CLIP_FLOAT;        // 8.95: beam underside
+PCB_CLIP_Z1 = LIP_TOP_Z;                                 // 10.75: beam top = lip top
+PCB_CLIP_REACH = BOARD_CLEARANCE_X + PCB_CLIP_BARB;      // 1.2: barb tip, in from the cavity wall
+PCB_CLIP_ZC = Z_PCB_BACK + PCB_CLIP_PLAY;                // 9.9: ramp height over the board's nominal edge
+PCB_CLIP_ZR0 = PCB_CLIP_ZC - BOARD_CLEARANCE_X;          // 9.4: ramp foot, on the beam's inner face
+PCB_CLIP_ZT0 = PCB_CLIP_ZC + PCB_CLIP_BARB;              // 10.6: tip, bottom
+PCB_CLIP_ZT1 = PCB_CLIP_ZT0 + PCB_CLIP_TIP_FLAT;         // 10.8: tip, top
+PCB_CLIP_ZPEAK = PCB_CLIP_ZT1 + PCB_CLIP_REACH - PCB_CLIP_TOP_CLEAR; // 11.75: top of the lead-in
+// Fixed-fixed beam, load at mid-span: strain = 12 * deflection * thickness / length^2.
+// Board centred, it pushes each barb out by PCB_CLIP_BARB on the way in; pushed
+// against one beam, that one goes all the way out (PCB_CLIP_REACH).
+PCB_CLIP_STRAIN = 12 * PCB_CLIP_BARB * PCB_CLIP_BEAM_T / (PCB_CLIP_LEN * PCB_CLIP_LEN);
+PCB_CLIP_STRAIN_WORST = 12 * PCB_CLIP_REACH * PCB_CLIP_BEAM_T / (PCB_CLIP_LEN * PCB_CLIP_LEN);
+// Seated: a board at the thickness limit, centred, holds each beam out by this.
+PCB_CLIP_REST_DEFL = max(0, PCB_T_TOL - PCB_CLIP_PLAY);  // 0.11
+// ... leaving this to the back shell's rabbet rim (LIP_CLEARANCE from the lip's outer face).
+PCB_CLIP_RIM_CLEAR = LIP_T + LIP_CLEARANCE - PCB_CLIP_BEAM_T - PCB_CLIP_REST_DEFL; // 0.09
+PCB_CLIP_GRIP_MIN = PCB_CLIP_BARB - BOARD_CLEARANCE_X;   // 0.2: barb over the board, board pushed to the far wall
+// Plan footprint of a clip (left wall; the right one is its mirror image).
+PCB_CLIP_X0 = WALL - LIP_T;
+PCB_CLIP_X1 = WALL + PCB_CLIP_REACH;
+if (PCB_CLIP_ENABLED) {
+    assert(PCB_CLIP_BEAM_T <= LIP_T, "PCB clip beam thicker than the seam lip it is cut from");
+    assert(PCB_CLIP_FLOAT >= 0.6, "PCB clip beam too close to the rim (needs a gap to flex over)");
+    assert(PCB_CLIP_ZR0 >= PCB_CLIP_Z0 + 0.2, "PCB clip catch ramp starts below the beam");
+    assert(PCB_CLIP_ZPEAK >= PCB_CLIP_Z1, "PCB clip lead-in ends below the lip top");
+    assert(PCB_CLIP_GRIP_MIN > 0, "PCB clip barb does not out-reach the board's lateral play (PCB_CLIP_BARB <= BOARD_CLEARANCE_X)");
+    assert(PCB_CLIP_STRAIN_WORST <= 0.025, str("PCB clip beam strain ", PCB_CLIP_STRAIN_WORST * 100, "% over 2.5%: lengthen PCB_CLIP_LEN or shorten PCB_CLIP_BARB"));
+    assert(PCB_CLIP_RIM_CLEAR >= 0.05, str("PCB clip beam ", PCB_CLIP_RIM_CLEAR, " from the back shell's rabbet rim with a thick board: raise PCB_CLIP_PLAY"));
+    assert(PCB_CLIP_TOP_CLEAR - PCB_CLIP_REST_DEFL >= 0.1, "PCB clip barb too close to the back shell's wall above the rabbet");
+    assert(PCB_CLIP_Q0 >= WALL + FACET_CLIP + 5 && PCB_CLIP_Q1 <= FACE_H - WALL - FACET_CLIP - 5, "PCB clip runs into a cavity corner");
+    // >= 1mm of air to every standoff, both walls.
+    for (i = [0 : len(STANDOFF_POSITIONS) - 1]) {
+        p = STANDOFF_POSITIONS[i];
+        assert(min(range_dist(p, PCB_CLIP_X0, PCB_CLIP_X1, PCB_CLIP_Q0, PCB_CLIP_Q1),
+                   range_dist(p, FACE_W - PCB_CLIP_X1, FACE_W - PCB_CLIP_X0, PCB_CLIP_Q0, PCB_CLIP_Q1)) >= standoff_od(p) / 2 + 1.0,
+               str("PCB clip within 1mm of the H", i + 1, " standoff"));
+    }
+    echo(str("[pilink-1c1] PCB clips x2 (side walls, Q ", PCB_CLIP_Q0, "..", PCB_CLIP_Q1, "): beam ", PCB_CLIP_BEAM_T, " x Z ",
+             PCB_CLIP_Z0, "..", PCB_CLIP_Z1, ", barb tip ", PCB_CLIP_REACH, " in from the wall (", PCB_CLIP_BARB,
+             " over the board, ", PCB_CLIP_GRIP_MIN, " with it pushed across), ramp ", PCB_CLIP_PLAY, " above the PCB back (Z ",
+             Z_PCB_BACK, "), barb top Z ", PCB_CLIP_ZPEAK, "; strain ", PCB_CLIP_STRAIN * 100, "% (worst ",
+             PCB_CLIP_STRAIN_WORST * 100, "%), thick-board deflection ", PCB_CLIP_REST_DEFL, ", ", PCB_CLIP_RIM_CLEAR,
+             " to the back rabbet rim"));
+} else {
+    echo("[pilink-1c1] PCB retention clips OFF");
+}
+
+// Applies its children (built at the left wall) to both side walls.
+module pcb_clip_both_walls() {
+    children();
+    translate([FACE_W, 0, 0]) mirror([1, 0, 0]) children();
+}
+
+// Prism along Q from q0 to q1 with cross-section pts = [[X, Z], ...].
+module pcb_clip_prism(q0, q1, pts) {
+    translate([0, q1, 0]) rotate([90, 0, 0]) linear_extrude(height = q1 - q0) polygon(pts);
+}
+
+// Cut from the shell: the slot under the beam, the strip of lip outside it,
+// and the chamfer on its top outer edge.
+module pcb_clip_cuts() {
+    pcb_clip_both_walls() {
+        xo = WALL - PCB_CLIP_BEAM_T;   // beam outer face
+        translate([PCB_CLIP_X0 - 0.01, PCB_CLIP_Q0, FRONT_SHELL_DEPTH])
+            cube([LIP_T + 0.02, PCB_CLIP_LEN, PCB_CLIP_FLOAT]);
+        translate([PCB_CLIP_X0 - 0.01, PCB_CLIP_Q0, FRONT_SHELL_DEPTH])
+            cube([xo - PCB_CLIP_X0 + 0.01, PCB_CLIP_LEN, LIP_H + 0.01]);
+        pcb_clip_prism(PCB_CLIP_Q0, PCB_CLIP_Q1,
+                       [[xo - 0.01, PCB_CLIP_Z1 - PCB_CLIP_CHAMFER - 0.01], [xo - 0.01, PCB_CLIP_Z1 + 0.01],
+                        [xo + PCB_CLIP_CHAMFER + 0.01, PCB_CLIP_Z1 + 0.01]]);
+    }
+}
+
+// The barbs, added after the shell's cutouts. Each overlaps its beam by 0.1.
+module pcb_clip_barbs() {
+    pcb_clip_both_walls()
+        pcb_clip_prism(PCB_CLIP_QC - PCB_CLIP_BARB_LEN / 2, PCB_CLIP_QC + PCB_CLIP_BARB_LEN / 2,
+                       [ for (p = [[-0.1, PCB_CLIP_ZR0], [0, PCB_CLIP_ZR0], [PCB_CLIP_REACH, PCB_CLIP_ZT0],
+                                   [PCB_CLIP_REACH, PCB_CLIP_ZT1], [PCB_CLIP_TOP_CLEAR, PCB_CLIP_ZPEAK],
+                                   [PCB_CLIP_TOP_CLEAR, PCB_CLIP_Z1], [-0.1, PCB_CLIP_Z1]]) [WALL + p[0], p[1]] ]);
 }
 
 // beams = false leaves out the two flex clip beams (check_fit.py's insertion
@@ -667,7 +817,11 @@ module front_shell(beams = true) {
         insert_pockets();
         if (FACETED_CORNER_ENABLED)
             facet_cuts();                // pilink-4pk: perimeter bevel + corner facets
+        if (PCB_CLIP_ENABLED)
+            pcb_clip_cuts();             // pilink-1c1: free the two side-wall lip beams
     }
+    if (PCB_CLIP_ENABLED)
+        pcb_clip_barbs();                // pilink-1c1: PCB retention barbs
     if (beams)
         display_clip_beams();            // pilink-crd: flex clips (barbs reach into the panel by CLIP_PRELOAD)
     antenna_zone_marker();
@@ -742,4 +896,9 @@ front_shell_printable();
       corners"), FACETED_CORNER_ENABLED = false reverts it. Needs a
       printed check that the 45.6-degree facet and 50-degree bevel really
       print face-down without support on the user's printer, and a look.
+  10. pilink-1c1: PCB retention clips (two side-wall lip beams with barbs,
+      see "PCB retention clips"); PCB_CLIP_ENABLED = false reverts to the
+      plain lip. Needs a printed check: the 22mm beam bridges, press-in and
+      pull-out force, and whether they hold the board while the back shell
+      goes on.
 */

@@ -325,6 +325,15 @@ fasteners). This replaces the old scheme, where screws went in from the
 front into inserts in the back-shell bosses. Snap tabs and crush ribs were
 ruled out (user decision).
 
+**Revisited 2026-12-09 (`pilink-1c1`, user decision):** the "no snap tabs"
+part of that decision is lifted for PCB retention. Assembling face-down, the
+board only sat on the standoffs inside the lip, so it moved around while the
+back shell was being fitted ("pretty awkward trying to attach the backplate
+while PCB moves around"). The user chose small snap clips over a taller lip or
+a light interference catch. The screws are unchanged and still the clamp: the
+clips only hold the board down until they go in (see "PCB retention clips"
+below). Crush ribs are still out.
+
 **Hardware (BOM / assembly).** These are the parts the user already has:
 
 | Qty | Part | Notes |
@@ -425,17 +434,68 @@ screws always clamp the board, even at JLCPCB's ±0.16mm thickness tolerance.
 With a zero gap, a thin board would rattle. The result is a 0.2mm parting
 line.
 
+**PCB retention clips (`pilink-1c1`, 2026-12-09).** Two snap clips, one in
+the seam lip of each side wall, hold the board down on the standoffs once it
+is pressed in, so it stays put while the back shell goes on. They're an
+assembly aid; the four screws are still the clamp. Rationale and every number
+are in `front_shell.scad` ("PCB retention clips"); the Customizer has a
+**PCB retention clips** group (`PCB_CLIP_ENABLED`, `PCB_CLIP_LEN`,
+`PCB_CLIP_BARB`, `PCB_CLIP_PLAY`).
+- *Where:* both side walls, centred on the board's horizontal centreline
+  (face Q 17..39), facing each other. The side walls have the smaller board
+  clearance (0.5mm vs 1.0mm), so the barb doesn't have to reach as far, and
+  nothing else uses their lip. The top wall has the pigtail notch, the
+  pinholes, the antenna mount and H4; the bottom wall has H1 and H3 close
+  by. Each clip is at least 1mm from every standoff (asserted). The pair has
+  to be opposed: each barb reaches 0.7mm over the board's nominal edge, only
+  0.2mm more than the board's 0.5mm lateral play, so a board pushed away from
+  one clip runs into the other's ramp, which pushes it back.
+- *Beam:* the lip itself over 22mm of wall, 0.8mm thick, with its inner face
+  still flush with the cavity wall (so the board keeps its 0.5mm clearance).
+  A 0.7mm slot frees it from the rim below; only the lip at its two ends
+  holds it. Like the display clips, it bends in the face plane, so the strain
+  runs along the printed lines: 1.4% with the board centred, 2.4% worst case
+  (board pushed against that beam; asserted <= 2.5%). It bends outward, where
+  there is only air until the back shell goes on. Seated, its outer face is
+  0.09mm inside the back shell's rabbet rim, even with a board at the +0.16mm
+  thickness limit. The top outer edge is chamfered as a lead-in for that rim.
+- *Barb*, 4mm long at mid-span: a 45-degree catch ramp underneath that passes
+  0.05mm (`PCB_CLIP_PLAY`) above the back of a nominal board at its nominal
+  edge, a tip 0.7mm in over the board, and a 45-degree lead-in on top that
+  the board's edge pushes aside on the way in. A nominal board doesn't preload
+  the beams; a thick one deflects them by up to 0.11mm. Above the lip's top
+  the barb stays 0.25mm in from the cavity wall, clear of the back shell's
+  wall above its rabbet. It stands up to Z 11.75 (1.9mm behind the PCB back).
+  No back-side courtyard on either board revision comes within 6mm of the
+  side edges there (read off both `.kicad_pcb` files), and `check_fit.py`'s
+  envelope check covers the rest.
+- *Removing the board* (back shell off): pull it straight out with some
+  force, since the 45-degree ramps push the beams aside, or spread the two
+  beams outward with a fingernail or spudger first.
+- *Print:* face down like the rest of the shell. The beam is a 22mm bridge
+  over the slot (the display clips' bridges are 18mm), the ramp is a
+  45-degree overhang, and everything else faces up. No supports.
+- `check_fit.py` checks that the seated board doesn't touch the clips, that
+  lifting it `PCB_CLIP_PLAY` + 0.1mm runs it into both barbs and nothing
+  else, and that each barb reaches over the board from behind.
+
+**Not verified yet (needs a print):** how hard the board is to press in and
+pull out, whether 22mm bridges print cleanly on the user's printer, and how
+well the clips hold the board while the back shell goes on.
+
 **Assembly sequence.**
 1. Front shell: press the four inserts flush into the standoffs with a
    soldering iron (insert tip), shell face-down on the bench. Let them cool.
 2. Keep the front shell face-down. Drop the four button plungers into their
    bores.
-3. Lower the PCB, component side down, into the lip until it sits on the
-   four standoffs. The lip holds it laterally. Route the antenna pigtail
-   through the top-wall notch. (The display panel goes in before the PCB,
-   after the inserts: see "Insertion sequence" in the display panel
-   section.)
-4. Put the back shell on. The front lip goes into its rabbet.
+3. Lower the PCB, component side down, into the lip and press it onto the
+   four standoffs until the two side clips snap over its short edges
+   (`pilink-1c1`). The lip holds it laterally and the clips hold it down.
+   Route the antenna pigtail through the top-wall notch. (The display panel
+   goes in before the PCB, after the inserts: see "Insertion sequence" in the
+   display panel section.)
+4. Put the back shell on. The front lip, clip beams included, goes into its
+   rabbet.
 5. Drive four M2 x 12 socket head screws through the back-shell
    counterbores and the PCB holes into the inserts (1.5mm hex key). Snug
    them, don't overtighten: they bear on printed bosses.
