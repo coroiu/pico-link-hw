@@ -105,11 +105,54 @@ export_pcb() {
   fi
 }
 
+REV_A_REF="${PREVIEW_REV_A_REF:-rev-a}"
+export_rev_a_pcb() {
+  # The enclosure page shows the back shell and the assembly for each board
+  # revision (back_shell.scad's BOARD_REV, pilink-kko). The working tree holds
+  # the newest layout (Rev B); Rev A, the board as fabricated, is the
+  # $REV_A_REF tag's copy of the same file (as enclosure/scripts/check_fit.sh
+  # does for --board-rev A). Its raw GLB goes to $WORK_DIR/pcb-rev-a-raw.glb
+  # for export_enclosure.py, which puts each board in the assembly of the
+  # revision its J401 position matches -- so it doesn't matter which revision
+  # is checked out. Skipped (Rev A assembly then has no PCB) when ../.git is
+  # not mounted as a directory (a git worktree: see GIT_DIR_MOUNT in the
+  # README), the tag is missing, or the tag's board is the working tree's.
+  local pcb rel
+  pcb=$(find "$HARDWARE_DIR" -maxdepth 1 -name '*.kicad_pcb' 2>/dev/null | sort | head -n1)
+  [[ -n "$pcb" ]] || return 0
+  if [[ ! -d /work/gitdir ]]; then
+    echo "[export] no git directory at /work/gitdir; no $REV_A_REF board for the Rev A assembly"
+    return 0
+  fi
+  rel="hardware/$(basename "$pcb")"
+  if ! git --git-dir=/work/gitdir -c safe.directory='*' show "$REV_A_REF:$rel" \
+      > "$WORK_DIR/rev-a.kicad_pcb" 2>/dev/null; then
+    echo "[export] WARNING: could not read $rel at $REV_A_REF; the Rev A assembly has no PCB" >&2
+    rm -f "$WORK_DIR/rev-a.kicad_pcb"
+    return 0
+  fi
+  if cmp -s "$WORK_DIR/rev-a.kicad_pcb" "$pcb"; then
+    echo "[export] $REV_A_REF board is the working tree's; exported once"
+    rm -f "$WORK_DIR/rev-a.kicad_pcb"
+    return 0
+  fi
+  if kicad-cli pcb export glb --subst-models -f \
+      --include-tracks --include-pads --include-zones \
+      -o "$WORK_DIR/pcb-rev-a-raw.glb" "$WORK_DIR/rev-a.kicad_pcb" >/dev/null 2>&1; then
+    echo "[export] exported the $REV_A_REF board for the Rev A assembly"
+  else
+    echo "[export] WARNING: kicad-cli glb export failed for the $REV_A_REF board" >&2
+    rm -f "$WORK_DIR/pcb-rev-a-raw.glb"
+  fi
+}
+
 export_enclosure() {
   # Renders every enclosure part (not just one .scad file) and builds one
-  # GLB per part plus assembly.glb (all parts in place, with the PCB when
-  # $WORK_DIR/pcb-raw.glb exists) -- see export_enclosure.py for the frames
-  # and placements. Each GLB is then meshopt-compressed the same way as
+  # GLB per part plus one assembly per board revision (all parts in place,
+  # with that revision's PCB when one was exported: $WORK_DIR/pcb-raw.glb
+  # from the working tree, $WORK_DIR/pcb-rev-a-raw.glb from the rev-a tag)
+  # -- see export_enclosure.py for the frames, placements and revisions.
+  # Each GLB is then meshopt-compressed the same way as
   # pcb.glb. Built in a staging dir and swapped in at the end so the page
   # never sees a half-written set.
   if ! find "$ENCLOSURE_DIR" -maxdepth 1 -name '*.scad' 2>/dev/null | grep -q .; then
@@ -119,8 +162,13 @@ export_enclosure() {
   local stage="$WORK_DIR/enclosure" out="$SITE_DIR/models/enclosure" pcb f
   mkdir -p "$stage/raw" "$stage/opt"
   pcb=$(find "$HARDWARE_DIR" -maxdepth 1 -name '*.kicad_pcb' 2>/dev/null | sort | head -n1)
+  local pcbargs=()
+  [[ -n "$pcb" && -f "$WORK_DIR/pcb-raw.glb" ]] && \
+    pcbargs+=(--pcb "$WORK_DIR/pcb-raw.glb" "$pcb" "the working tree")
+  [[ -f "$WORK_DIR/pcb-rev-a-raw.glb" ]] && \
+    pcbargs+=(--pcb "$WORK_DIR/pcb-rev-a-raw.glb" "$WORK_DIR/rev-a.kicad_pcb" "git tag $REV_A_REF")
   if ! python3 /preview/scripts/export_enclosure.py "$ENCLOSURE_DIR" "$stage/raw" \
-      "$WORK_DIR/pcb-raw.glb" "$pcb" 2>&1; then
+      ${pcbargs[@]+"${pcbargs[@]}"} 2>&1; then
     echo "[export] WARNING: some enclosure parts failed to render (see above)" >&2
   fi
   [[ -f "$stage/raw/parts.json" ]] || return 0
@@ -236,6 +284,7 @@ prune_fab_stl() {
 
 FAB_STATUS=skipped
 export_pcb
+export_rev_a_pcb
 export_enclosure
 export_schematic
 export_fab

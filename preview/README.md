@@ -45,8 +45,9 @@ compose changes).
   runs `scripts/export_enclosure.py`, which renders every enclosure part
   (front shell, back shell + fins, knob, button plunger,
   antenna mount) to STL via `openscad` (in parallel), converts them with
-  `trimesh` into one coloured GLB per part plus `assembly.glb` -- every part
-  in its assembled position, with the PCB placed using the .scad files' own
+  `trimesh` into one coloured GLB per part (the back shell once per board
+  revision, see "Board revisions" below) plus one assembly GLB per board
+  revision -- every part in its assembled position, with the PCB placed using the .scad files' own
   face mapping (`X = board_x + 2.5`, `Q = 53 - board_y`, from `enclosure/common.scad`; PCB front surface
   7.5mm behind the outer face) and the back shell's `LEAN_DEG` lean -- and a
   `parts.json` manifest the page's part picker is built from. Each GLB is
@@ -89,6 +90,43 @@ compose changes).
   timestamp and cache-busts the `<model-viewer>`/image/PDF URLs when it
   changes, so the page updates live without a manual refresh (a plain
   refresh works too).
+
+## Board revisions (Rev A / Rev B switch)
+
+`enclosure/back_shell.scad` has a `BOARD_REV` Customizer toggle (`"A"`, the
+default, or `"B"`; `pilink-u01`) that moves the USB-C opening between the
+Rev A and Rev B J401 positions. Every export renders the back shell once per
+revision listed in that toggle's `// [A, B]` annotation (`-D BOARD_REV=...`),
+as `back_shell_rev_a.glb` / `back_shell_rev_b.glb`, and builds one assembly
+per revision (`assembly_rev_a.glb` / `assembly_rev_b.glb`). Parts that don't
+read `BOARD_REV` (front shell, knob, button plunger, antenna mount: every
+part not in `export_enclosure.py`'s `REV_PARTS`) are rendered once, as
+before. `parts.json` lists the revisions (`board_revs`,
+`default_board_rev`) and gives the back shell and the assembly a `variants`
+map; the page's **Rev A / Rev B** switch (next to the part picker, default
+Rev A, remembered per browser) picks which variant is shown. Both are
+rebuilt on every export, so switching needs no restart and never shows a
+stale copy. The served print STL (`stl/back_shell.stl`, in the Files
+section) is the default revision's. Labelled (`// [A:Rev A, B:Rev B]`) and
+quoted entries are read by their value. If the value list can't be read,
+the export doesn't fail: only the default revision is rendered (the switch
+disappears) and the page shows a warning. Such warnings go into
+`parts.json`'s `warnings`.
+
+Each assembly gets the board of its own revision. `export.sh` exports the
+working tree's `hardware/*.kicad_pcb` (Rev B now) and the same file at the
+`rev-a` git tag (the board as fabricated, read with `git show` from the
+mounted `../.git`; `PREVIEW_REV_A_REF` overrides the ref), and
+`export_enclosure.py` places each board in the assembly of the revision its
+J401 position matches (`back_shell.scad`'s `J401_BOARD_REV_<rev>`, the check
+`check_fit.py` also makes). A board that fits no rendered shell is left
+out, with a warning, never put in the wrong one. That still holds when only
+the default revision was rendered. A revision with no matching board gets
+an enclosure-only assembly, labelled "no Rev X PCB found" on the page. That is
+what happens when the stack runs from a git worktree (`.git` is a file
+there, so the tag can't be read): point `GIT_DIR_MOUNT` at the main
+checkout's `.git` to get the Rev A board. The top "PCB (3D)" card and the 2D
+renders still show the working-tree board only.
 
 ## Adding enclosure parts
 
