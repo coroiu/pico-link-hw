@@ -1035,6 +1035,58 @@ def display_retention_checks(rec, failed, check, fv, ev, front, part):
             failed.append("panel retention " + nm)
 
 
+def pcb_retention_checks(rec, failed, fv, front, pcb):
+    """pilink-1c1: two snap clips in the side walls' seam lip hold the PCB
+    down on the standoffs before the back shell goes on (front_shell.scad,
+    "PCB retention clips"). The seated nominal board must not touch them (the
+    "PCB slab vs front shell" check), and lifted just past PCB_CLIP_PLAY it
+    must run into BOTH barbs, one at each side edge, and nothing else."""
+    if not fv.get("PCB_CLIP_ENABLED", False):
+        rec("PCB retention clips", "INFO", "PCB_CLIP_ENABLED = false: board held only laterally by the lip")
+        return
+    play = fv["PCB_CLIP_PLAY"]
+    qc, bl = fv["PCB_CLIP_QC"], fv["PCB_CLIP_BARB_LEN"]
+    mid = fv["FACE_W"] / 2
+    for lift, want in ((max(play - 0.03, 0.0), 0), (play + 0.1, 2)):
+        if want == 0 and play < 0.04:
+            continue
+        lifted = pcb.copy()
+        lifted.apply_translation([0, 0, lift])
+        r = trimesh.boolean.intersection([lifted, front], engine="manifold")
+        pieces = [] if r is None or len(r.faces) == 0 else [c for c in r.split(only_watertight=False) if mesh_volume(c) > 1e-4]
+        sides, bad = set(), []
+        for c in pieces:
+            lo, hi = c.bounds
+            if lo[1] >= qc - bl / 2 - 0.02 and hi[1] <= qc + bl / 2 + 0.02 and (hi[0] < mid or lo[0] > mid):
+                sides.add("left" if hi[0] < mid else "right")
+            else:
+                bad.append("(%.2f..%.2f, %.2f..%.2f, Z %.2f..%.2f)" % (lo[0], hi[0], lo[1], hi[1], lo[2], hi[2]))
+        ok = not bad and len(sides) == want and len(pieces) == want
+        what = ("PCB lifted %.2f (inside PCB_CLIP_PLAY %.2f) clears the clips" % (lift, play) if want == 0 else
+                "PCB lifted %.2f (PCB_CLIP_PLAY %.2f + 0.1) is caught by both side clips" % (lift, play))
+        rec(what, "OK" if ok else "FAIL",
+            "%d overlap piece(s) (%s)%s" % (len(pieces), ", ".join(sorted(sides)) or "none",
+                                            ("; OUTSIDE the barbs: " + ", ".join(bad)) if bad else ""))
+        if not ok:
+            failed.append(what)
+    # Barb reach over the board, measured: a ray up from just under the PCB
+    # back, PCB_CLIP_BARB - 0.05 in from each nominal side edge, must meet the
+    # barb's catch ramp, within the ramp's rise above the board there.
+    MX, bw = fv["MARGIN_X"], fv["BOARD_W"]
+    zb = fv["Z_PCB_BACK"]
+    reach_in = fv["PCB_CLIP_BARB"] - 0.05
+    for side, x in (("left", MX + reach_in), ("right", MX + bw - reach_in)):
+        d = ray_hit(front, [x, qc, zb - 0.5], [0, 0, 1])
+        hit_z = None if d is None else zb - 0.5 + d
+        lim = zb + play + reach_in + 0.02
+        ok = hit_z is not None and zb < hit_z <= lim
+        rec("PCB clip barb over the board, %s edge" % side, "OK" if ok else "FAIL",
+            "first shell surface behind the PCB %.2f in from the edge: Z %s (PCB back %.2f, ramp limit %.2f)" % (
+                reach_in, "none" if hit_z is None else "%.2f" % hit_z, zb, lim))
+        if not ok:
+            failed.append("PCB clip barb " + side)
+
+
 def display_insertion_checks(rec, failed, fv, ev, rigid, beams, inserts):
     """pilink-crd (review of PR #118): the panel has to GET into the seated
     pose, from the open back, past everything already in the shell (H4's
@@ -1545,6 +1597,7 @@ def main():
         shell_fastener_checks(rec, failed, check, fv, bv, ev, meta, front, back, fins, pcb, parts)
         check("display panel (seated, less clip preload) vs front shell", part("DISPLAY"), front, dist=True)
         display_retention_checks(rec, failed, check, fv, ev, front, part)
+        pcb_retention_checks(rec, failed, fv, front, pcb)
         if "RIBBON_TAIL" in parts:   # pilink-u01, Rev B only
             check("Rev B display tail run (fold -> J501) vs front shell", part("RIBBON_TAIL"), front, dist=True,
                   note="(envelope, S-bend ASSUMED)")
