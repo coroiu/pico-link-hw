@@ -2007,6 +2007,435 @@
       )
     )
   )
+	(symbol "Connector_Generic:Conn_02x06_Odd_Even"
+		(pin_names
+			(offset 1.016) hide)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(property "Reference" "J"
+			(at 1.27 7.62 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "Conn_02x06_Odd_Even"
+			(at 1.27 -10.16 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 0 0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" "~"
+			(at 0 0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Generic connector, double row, 02x06, odd/even pin numbering scheme (row 1 odd numbers, row 2 even numbers), script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 0 0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "ki_keywords" "connector"
+			(at 0 0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "ki_fp_filters" "Connector*:*_2x??_*"
+			(at 0 0 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(symbol "Conn_02x06_Odd_Even_1_1"
+			(rectangle
+				(start -1.27 -7.493)
+				(end 0 -7.747)
+				(stroke
+					(width 0.1524)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(rectangle
+				(start -1.27 -4.953)
+				(end 0 -5.207)
+				(stroke
+					(width 0.1524)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(rectangle
+				(start -1.27 -2.413)
+				(end 0 -2.667)
+				(stroke
+					(width 0.1524)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(rectangle
+				(start -1.27 0.127)
+				(end 0 -0.127)
+				(stroke
+					(width 0.1524)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(rectangle
+				(start -1.27 2.667)
+				(end 0 2.413)
+				(stroke
+					(width 0.1524)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(rectangle
+				(start -1.27 5.207)
+				(end 0 4.953)
+				(stroke
+					(width 0.1524)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(rectangle
+				(start -1.27 6.35)
+				(end 3.81 -8.89)
+				(stroke
+					(width 0.254)
+					(type default)
+				)
+				(fill
+					(type background)
+				)
+			)
+			(rectangle
+				(start 3.81 -7.493)
+				(end 2.54 -7.747)
+				(stroke
+					(width 0.1524)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(rectangle
+				(start 3.81 -4.953)
+				(end 2.54 -5.207)
+				(stroke
+					(width 0.1524)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(rectangle
+				(start 3.81 -2.413)
+				(end 2.54 -2.667)
+				(stroke
+					(width 0.1524)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(rectangle
+				(start 3.81 0.127)
+				(end 2.54 -0.127)
+				(stroke
+					(width 0.1524)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(rectangle
+				(start 3.81 2.667)
+				(end 2.54 2.413)
+				(stroke
+					(width 0.1524)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(rectangle
+				(start 3.81 5.207)
+				(end 2.54 4.953)
+				(stroke
+					(width 0.1524)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(pin passive line
+				(at -5.08 5.08 0)
+				(length 3.81)
+				(name "Pin_1"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "1"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 7.62 -5.08 180)
+				(length 3.81)
+				(name "Pin_10"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "10"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at -5.08 -7.62 0)
+				(length 3.81)
+				(name "Pin_11"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "11"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 7.62 -7.62 180)
+				(length 3.81)
+				(name "Pin_12"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "12"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 7.62 5.08 180)
+				(length 3.81)
+				(name "Pin_2"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "2"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at -5.08 2.54 0)
+				(length 3.81)
+				(name "Pin_3"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "3"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 7.62 2.54 180)
+				(length 3.81)
+				(name "Pin_4"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "4"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at -5.08 0 0)
+				(length 3.81)
+				(name "Pin_5"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "5"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 7.62 0 180)
+				(length 3.81)
+				(name "Pin_6"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "6"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at -5.08 -2.54 0)
+				(length 3.81)
+				(name "Pin_7"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "7"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 7.62 -2.54 180)
+				(length 3.81)
+				(name "Pin_8"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "8"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at -5.08 -5.08 0)
+				(length 3.81)
+				(name "Pin_9"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "9"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+		)
+	)
 	(symbol "Connector_Generic:Conn_01x03"
 			(pin_names
 				(offset 1.016) hide)
@@ -6377,5 +6806,212 @@
   (text "R106/R107 (pilink-8rz): 27R series termination on USB D-/D+, required by\nRP2350 datasheet section 1.2.2 (USB_DM/USB_DP pin description) and the\nRP2350 hardware design guide section 5.1, \"placed close to the chip\".\n0402, UNI-ROYAL 0402WGF270JTCE, LCSC C25100. On the PCB they sit on B.Cu\nunder U101, ~2-4mm of copper from pins 66/67. TP101/TP102 (pilink-brf):\nbare B.Cu test pads for +1V1 and GND (no part, excluded from BOM/CPL)." (at 289.56 160.02 0)
     (effects (font (size 1.0 1.0)) (justify left top))
     (uuid c539bf0c-4556-4410-b805-d28a66daba2d)
+  )
+  (symbol (lib_id "Connector_Generic:Conn_02x06_Odd_Even") (at 320.04 220.98 0) (unit 1)
+    (in_bom yes) (on_board yes) (dnp yes)
+    (uuid 521fbca0-9f3b-4ccf-9c32-23c43375c2db)
+    (property "Reference" "J102" (at 321.31 210.82 0)
+      (effects (font (size 1.27 1.27)))
+    )
+    (property "Value" "GPIO_EXPANSION_2x6" (at 321.31 231.14 0)
+      (effects (font (size 1.27 1.27)))
+    )
+    (property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_2x06_P2.54mm_Vertical" (at 320.04 220.98 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+    (property "Datasheet" "~" (at 320.04 220.98 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+    (pin "1" (uuid 3da2ac68-7b65-4fc5-a7cd-d936cb2d1a27))
+    (pin "2" (uuid 8f58b488-46c5-47ce-a518-2fa992889e12))
+    (pin "3" (uuid dade4bd8-a3fb-42d3-816e-cb263296c559))
+    (pin "4" (uuid 90b87baa-4180-46df-abff-80fb3b245f02))
+    (pin "5" (uuid ff69038c-20de-4ec0-8484-59d27ed2936a))
+    (pin "6" (uuid b5275942-00b6-425b-9e51-690615cddb62))
+    (pin "7" (uuid a9666832-76f7-48c3-845a-18d4524f88db))
+    (pin "8" (uuid dc84ff57-e667-4d42-bc4c-f45b73e23cb3))
+    (pin "9" (uuid 40ba6766-5386-43a3-b1ee-755de98b51c4))
+    (pin "10" (uuid 569db964-6785-4f77-bc53-014a93f4b799))
+    (pin "11" (uuid fd63edf2-9b6f-4739-8b0c-329e3d2a22f4))
+    (pin "12" (uuid 39bda1ee-139e-45a2-bf3b-809076444c9a))
+    (instances
+      (project "pico-link-hw"
+        (path "/130cc37a-fa96-4c5f-8ea3-bd251e4a10af/f1860524-9b6a-41dc-814e-76e5cac2088b"
+          (reference "J102") (unit 1)
+        )
+      )
+    )
+  )
+  (wire (pts (xy 314.96 215.9) (xy 309.88 215.9))
+    (stroke (width 0) (type default))
+    (uuid 952de9e0-204f-429c-b49b-41671c5634ae)
+  )
+  (symbol (lib_id "power:+3V3") (at 309.88 215.9 0) (unit 1)
+    (in_bom yes) (on_board yes) (dnp no)
+    (uuid fff906c1-3f7e-437f-866e-eddc7f570645)
+    (property "Reference" "#PWR174" (at 309.88 219.71 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+    (property "Value" "+3V3" (at 309.88 212.09 0)
+      (effects (font (size 1.27 1.27)))
+    )
+    (property "Footprint" "" (at 309.88 215.9 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+    (property "Datasheet" "" (at 309.88 215.9 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+    (pin "1" (uuid c4dbaf7d-83f2-49b9-aaf8-16a4676e7932))
+    (instances
+      (project "pico-link-hw"
+        (path "/130cc37a-fa96-4c5f-8ea3-bd251e4a10af/f1860524-9b6a-41dc-814e-76e5cac2088b"
+          (reference "#PWR174") (unit 1)
+        )
+      )
+    )
+  )
+  (wire (pts (xy 314.96 228.6) (xy 309.88 228.6))
+    (stroke (width 0) (type default))
+    (uuid 9734f895-4345-4c6d-a895-29a2056ddbd9)
+  )
+  (symbol (lib_id "power:+3V3") (at 309.88 228.6 0) (unit 1)
+    (in_bom yes) (on_board yes) (dnp no)
+    (uuid 24f7c9c3-9136-420d-ad7f-f9a6432cca5d)
+    (property "Reference" "#PWR175" (at 309.88 232.41 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+    (property "Value" "+3V3" (at 309.88 224.79 0)
+      (effects (font (size 1.27 1.27)))
+    )
+    (property "Footprint" "" (at 309.88 228.6 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+    (property "Datasheet" "" (at 309.88 228.6 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+    (pin "1" (uuid 48f11688-5e02-4183-9db6-3680e851ba03))
+    (instances
+      (project "pico-link-hw"
+        (path "/130cc37a-fa96-4c5f-8ea3-bd251e4a10af/f1860524-9b6a-41dc-814e-76e5cac2088b"
+          (reference "#PWR175") (unit 1)
+        )
+      )
+    )
+  )
+  (wire (pts (xy 327.66 215.9) (xy 332.74 215.9))
+    (stroke (width 0) (type default))
+    (uuid 71383316-04bf-4218-940c-a8e578f4d785)
+  )
+  (symbol (lib_id "power:GND") (at 332.74 215.9 0) (unit 1)
+    (in_bom yes) (on_board yes) (dnp no)
+    (uuid 13b0fd6a-59b3-4f71-a67a-5b2320976055)
+    (property "Reference" "#PWR176" (at 332.74 212.09 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+    (property "Value" "GND" (at 332.74 219.71 0)
+      (effects (font (size 1.27 1.27)))
+    )
+    (property "Footprint" "" (at 332.74 215.9 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+    (property "Datasheet" "" (at 332.74 215.9 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+    (pin "1" (uuid 7a9ba7ea-2ccf-4464-b2e6-6af65551f374))
+    (instances
+      (project "pico-link-hw"
+        (path "/130cc37a-fa96-4c5f-8ea3-bd251e4a10af/f1860524-9b6a-41dc-814e-76e5cac2088b"
+          (reference "#PWR176") (unit 1)
+        )
+      )
+    )
+  )
+  (wire (pts (xy 327.66 228.6) (xy 332.74 228.6))
+    (stroke (width 0) (type default))
+    (uuid 786c2e14-e9d9-4692-92a7-8090dfef431f)
+  )
+  (symbol (lib_id "power:GND") (at 332.74 228.6 0) (unit 1)
+    (in_bom yes) (on_board yes) (dnp no)
+    (uuid 64287654-f6fb-4d41-8d2d-4acc6aad03be)
+    (property "Reference" "#PWR177" (at 332.74 224.79 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+    (property "Value" "GND" (at 332.74 232.41 0)
+      (effects (font (size 1.27 1.27)))
+    )
+    (property "Footprint" "" (at 332.74 228.6 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+    (property "Datasheet" "" (at 332.74 228.6 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+    (pin "1" (uuid 9ae16bdc-9572-4bb2-89d6-bf83acbe5552))
+    (instances
+      (project "pico-link-hw"
+        (path "/130cc37a-fa96-4c5f-8ea3-bd251e4a10af/f1860524-9b6a-41dc-814e-76e5cac2088b"
+          (reference "#PWR177") (unit 1)
+        )
+      )
+    )
+  )
+  (global_label "GPIO12" (shape bidirectional) (at 314.96 218.44 180) (fields_autoplaced)
+    (effects (font (size 1.27 1.27)) (justify right))
+    (uuid 3a9b9cde-96db-49d3-8ad3-924790124ca0)
+    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 314.96 218.44 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+  )
+  (global_label "GPIO13" (shape bidirectional) (at 327.66 218.44 0) (fields_autoplaced)
+    (effects (font (size 1.27 1.27)) (justify left))
+    (uuid 066443f1-e082-4886-9d35-1269413d8545)
+    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 327.66 218.44 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+  )
+  (global_label "GPIO14" (shape bidirectional) (at 314.96 220.98 180) (fields_autoplaced)
+    (effects (font (size 1.27 1.27)) (justify right))
+    (uuid f7a78b83-9d80-462f-92e6-95cf0ce8f9dd)
+    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 314.96 220.98 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+  )
+  (global_label "GPIO15" (shape bidirectional) (at 327.66 220.98 0) (fields_autoplaced)
+    (effects (font (size 1.27 1.27)) (justify left))
+    (uuid 1bbebb6d-66d0-4ae7-87a3-095ba18962a3)
+    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 327.66 220.98 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+  )
+  (global_label "GPIO16" (shape bidirectional) (at 314.96 223.52 180) (fields_autoplaced)
+    (effects (font (size 1.27 1.27)) (justify right))
+    (uuid 8ebf8ad2-3c09-4ec6-a6ee-2e1e1f896dad)
+    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 314.96 223.52 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+  )
+  (global_label "GPIO17" (shape bidirectional) (at 327.66 223.52 0) (fields_autoplaced)
+    (effects (font (size 1.27 1.27)) (justify left))
+    (uuid fd35f519-07f2-48d5-8eee-afdcdd99e8e1)
+    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 327.66 223.52 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+  )
+  (global_label "GPIO18" (shape bidirectional) (at 314.96 226.06 180) (fields_autoplaced)
+    (effects (font (size 1.27 1.27)) (justify right))
+    (uuid bd2a80c1-1d24-4f71-a468-edcce5d758d6)
+    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 314.96 226.06 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+  )
+  (global_label "GPIO19" (shape bidirectional) (at 327.66 226.06 0) (fields_autoplaced)
+    (effects (font (size 1.27 1.27)) (justify left))
+    (uuid 971142da-d314-41d1-83e0-d01d00ddc825)
+    (property "Intersheetrefs" "${INTERSHEET_REFS}" (at 327.66 226.06 0)
+      (effects (font (size 1.27 1.27)) hide)
+    )
+  )
+  (text "J102, GPIO expansion header (pilink-ogk): GPIO12-GPIO19, eight spare RP2350B\nGPIOs on U101's west edge, plus +3V3 (pins 1, 11) and GND (pins 2, 12).\n2x6 2.54mm, DNP like J101: pads only, hand-fitted with the shell open.\nNone is a boot strap (the RP2350 bootrom samples QSPI_SS and QSPI_SD1).\nGPIO19 carries XIP_CS1 only if firmware or OTP selects it; the PSRAM uses GPIO47.\nLeft unrouted on purpose: GPIO2/3, GPIO8-11, GPIO35-39 and the ADC pins\nGPIO42-46 (pilink-0q3 revision strap, pilink-q4q status LED). See hardware/README.md." (at 289.56 241.3 0)
+    (effects (font (size 1.27 1.27)) (justify left top))
+    (uuid 9bd50d11-c608-4009-8a52-2d84e1bc0df8)
   )
 )

@@ -51,7 +51,8 @@ HOLE_CLEAR = 0.25              # via copper to an NPTH hole edge
 EDGE = 0.5                     # via copper to the board edge
 SKIP = {("U101", "62"), ("U101", "81"), ("C103", "2"), ("C104", "2"),
         ("SW101", "2"), ("SW102", "2"),
-        ("U201", "39")}     # U201's exposed pad: its own 9 thermal vias
+        ("U201", "39"),     # U201's exposed pad: its own 9 thermal vias
+        ("C116", "2")}      # pilink-ogk: shares C106's via (LINKS below)
 SKIP_REFS = {"J501"}
 # high-current / switching returns: (ref, pad) -> number of vias
 EXTRA = {("U1", "1"): 3, ("C2", "1"): 2, ("C1", "1"): 2,
@@ -66,12 +67,24 @@ EXTRA = {("U1", "1"): 3, ("C2", "1"): 2, ("C1", "1"): 2,
 # EP only the long way round; this spot is south-west of the pad, west of
 # the D- diagonal (0.24mm clear) and of C112.1 (0.4mm), inside
 # plane_keepout's EP_E channel to the EP.
-PREFER = {("C112", "2"): (-0.23, 0.85)}
+PREFER = {("C112", "2"): (-0.23, 0.85),
+          # pilink-ogk: C106's via is shared with C116 (LINKS below); this
+          # spot, as far south as the QSPI_SS B.Cu run (y 22.94) allows,
+          # keeps it within zones.py's 1.0mm of C116's GND pad too.
+          ("C106", "2"): (-0.67, 0.53)}
 # locked F.Cu GND links between pads, laid before the vias: C118's GND pad
 # sits east of the USB pair's D+ diagonal (no B.Cu way to the EP channel and
 # no room for a via west of the pair), so it joins C112's GND pad, 1.5mm
 # straight down, and shares its via.
-LINKS = [(("C118", "2"), ("C112", "2"), 0.4)]
+# pilink-ogk: C116's GND pad sits on top of the QSPI_SS/QSPI_SD2 B.Cu runs
+# (y 22.9/23.5), so its only legal via spots were south of the pad, in the
+# B.Cu lane GPIO12/13 need to reach J102 under the west decoupler column.
+# Gap A above it (between C106 and C116) carries nothing since GPIO8-11 are
+# not routed, so C116's GND pad joins C106's, 2mm straight up, and shares
+# its via (no own via: SKIP above). West column: reported, not gated, by
+# gnd_paths.py.
+LINKS = [(("C118", "2"), ("C112", "2"), 0.4),
+         (("C116", "2"), ("C106", "2"), 0.4)]
 # pads whose via may not be found (nothing depends on it): a miss is a
 # warning, not an error. Everything else (every capacitor, every IC) must
 # get its via or the script fails.

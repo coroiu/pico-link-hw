@@ -81,7 +81,10 @@ ORIGIN = 100.0   # board-local (0,0) on the KiCad page; keep in sync with place.
 PREROUTE_NETS = ["USB_DP", "USB_DM", DP_MCU, DM_MCU, VBUS, "/USB-C/CC2", "+5V",
                  XIN, XOUT, LED_K, LED_A,
                  BOOT_NET, RESET_NET, "GND", "+1V1", "+3V3", "ESP32_EN",
-                 LX_NET, AVDD_NET, PSRAM_CS, GPIO41] + QSPI_NETS
+                 LX_NET, AVDD_NET, PSRAM_CS, GPIO41,
+                 "GPIO12", "GPIO13", "GPIO14", "ESP32_HCI_RXD", "ESP32_HCI_TXD",
+                 "ESP32_HCI_RTS", "ESP32_HCI_CTS", "ESP32_FLASH_TXD0",
+                 "ESP32_FLASH_RXD0"] + QSPI_NETS
 
 
 def main():
@@ -285,7 +288,11 @@ def main():
     v3a = (c202_1[0], c202_1[1] - 1.01)       # both on C202 pad 1's vertical
     v3b = (c202_1[0], c202_1[1] - 1.91)       # +3V3 link to C201
     y1, y2 = ORIGIN + 6.0, ORIGIN + 4.0     # corridor y, board-local 6.0 / 4.0
-    path("+3V3", F, [(tx, ty - 1.4), (tx, y1), (ORIGIN + 55.0, y1), (ORIGIN + 57.0, y2),
+    y_trunk = y1                            # (y1 is reused below; J102 taps this)
+    # (pilink-ogk: a vertex at J102's x, so J102's +3V3 stub, below, ends on
+    # a track end rather than mid-segment)
+    path("+3V3", F, [(tx, ty - 1.4), (tx, y1), (pad("J102", "1")[0], y1),
+                     (ORIGIN + 55.0, y1), (ORIGIN + 57.0, y2),
                      (v3a[0] - 0.55, y2), v3a, v3b], width=0.8)
     via("+3V3", *v3a)
     via("+3V3", *v3b)
@@ -607,6 +614,115 @@ def main():
                  [(x0 + 100.0, y0 + 100.0), (x1 + 100.0, y1 + 100.0)], width=w)
         for x, y in d["vias"]:
             via(net, x + 100.0, y + 100.0)
+
+    # ---- GPIO12-14 escape toward J102 (pilink-ogk) --------------------------
+    # U101's west decoupler column (C116 / C107, pads x 36.04..37.56) leaves
+    # one F.Cu gap, between C116 and C107, for pins 11-13 (GPIO12-14). Left
+    # to itself Freerouting ran GPIO15/17 through that gap first and boxed
+    # GPIO12-14 in (most finished attempts). So the three get the gap:
+    # straight west from the pins, a shallow parallel jog (+0.18 over 0.5mm,
+    # keeping >= 0.15mm between the lanes and off the +1V1 run at y 23.8)
+    # into lanes 0.4mm apart, then each ends in a via west of the column,
+    # staggered so the other lanes pass it, where the router picks it up.
+    # V12 stays >= 0.6 south of the QSPI_SD2 B.Cu run (y 23.5).
+    c116g, c107g = pext("C116", "2"), pext("C107", "2")
+    xw = c116g[0]                          # caps' west edge
+    lane0 = c116g[3] + 0.27                # 0.17 below C116's pads
+    ogk = []
+    for k, (num, net) in enumerate((("11", "GPIO12"), ("12", "GPIO13"), ("13", "GPIO14"))):
+        xp, yp = pad("U101", num)
+        ogk.append((net, xp, yp, lane0 + 0.4 * k))
+    assert abs(ogk[0][3] - ogk[0][2] - 0.18) < 0.01 and ogk[2][3] + 0.1 + 0.2 <= c107g[1], \
+        "GPIO12-14 escape assumes the current U101 / C116 / C107 positions"
+    x_jog = pext("U101", "11")[0] - 0.11   # jog starts just west of the pads
+    # (lane end x, via dx, via dy) per lane, from the caps' west edge
+    ends = [(xw - 0.44, -0.30, -0.30), (xw - 1.09, -0.30, 0.30), (xw - 0.29, -0.30, 0.30)]
+    for (net, xp, yp, yl), (xe, vdx, vdy) in zip(ogk, ends):
+        v = (xe + vdx, yl + vdy)
+        path(net, F, [(xp, yp), (x_jog, yp), (x_jog - 0.5, yl), (xe, yl), v])
+        via(net, *v)
+    # J102's +3V3 pins (1 top, 11 bottom), locked: left to the router, they
+    # were fed from C106 / U101 pin 5 across U101's north-west corner and the
+    # B.Cu diagonals the ESP32 UART nets need (ESP32_HCI_TXD then failed).
+    # Instead pin 11 takes
+    # +3V3 from R304.1 (the encoder pull-up, on the +3V3 run south of C119)
+    # under J102's GND pin 12, and pin 1 from pin 11 up the west side of the
+    # header, between its pads (0.4mm) and SW303's switch pads (0.9mm).
+    j1, j11, r304 = pad("J102", "1"), pad("J102", "11"), pad("R304", "1")
+    j12 = pext("J102", "12")
+    xw3 = pext("J102", "1")[0] - 0.55
+    yb = j11[1] + 1.3
+    assert j1[0] == j11[0] and r304[0] > j12[2] + 2 and yb > r304[1] and j12[3] + 0.3 <= yb, \
+        "J102 +3V3 pre-route assumes the current J102 / R304 positions"
+    path("+3V3", F, [r304, (r304[0] - (yb - r304[1]), yb), (j11[0] + 1.3, yb), j11], width=0.3)
+    path("+3V3", F, [j11, (xw3, j11[1] - (j11[0] - xw3)), (xw3, j1[1] + (j1[0] - xw3)), j1],
+         width=0.3)
+    # ... and pin 1 straight up into the locked 0.8mm +3V3 trunk (y 6.0
+    # board, U1 -> U201, above), so the router sees J102's +3V3 already
+    # joined and doesn't run another feed across the ESP32 diagonals.
+    assert y_trunk < j1[1] - 5
+    path("+3V3", F, [j1, (j1[0], y_trunk)], width=0.3)
+    # U101 pin 5 (+3V3, with C106) used to get its +3V3 from the south-west,
+    # through the corridor west of the caps that the GPIO12-14 vias now
+    # fill; the router then fed it from the north-west, across the ESP32
+    # UART escapes, or from J102. Tie it to pin 76 (+3V3, top row) inside
+    # the pin ring instead: east along pin 5's row, north on pin 76's
+    # column (0.165mm off pins 4 and 77), clear of the EP.
+    # East of the pads the row drops 0.15mm so it passes the ESP32_HCI_CTS
+    # via (below) with 0.18mm to spare.
+    p5, p76 = pad("U101", "5"), pad("U101", "76")
+    assert pext("U101", "76")[3] < p5[1] - 2 and p5[0] < p76[0] < p5[0] + 3
+    path("+3V3", F, [p5, (p5[0] + 0.65, p5[1]), (p5[0] + 0.8, p5[1] + 0.15),
+                     (p76[0], p5[1] + 0.15), p76], width=0.25)
+
+    # ---- ESP32 UART escapes from U101's north-west corner (pilink-ogk) ------
+    # GPIO4-7 (HCI) and GPIO0/1 (ROM UART) leave U101 across the corner the
+    # +3V3 feeds also want; with J102 on the west side the router lost one
+    # of them on most attempts. Their escapes are locked here as master's
+    # accepted routing (pilink-d3o, seed 209) laid them: HCI RXD north on
+    # F.Cu to a via; RTS on F.Cu north-west to a via under U102; TXD, CTS
+    # and FLASH_TXD0 through a via each, then three parallel B.Cu diagonals
+    # under the QSPI cluster up to x ~32.3-33.1, y ~12.2-12.5 and back
+    # north-east under U102 to x 40 (RXD and RTS: their B.Cu runs east to
+    # x ~44), where the router picks them up. Board-local mm, valid for U101
+    # at (44, 24).
+    p1 = pad("U101", "1")
+    assert abs(p1[0] - ORIGIN - 39.1) < 0.005 and abs(p1[1] - ORIGIN - 20.2) < 0.005, \
+        "ESP32 escapes assume U101 at (44, 24)"
+    o = ORIGIN
+    esc = [("ESP32_HCI_RXD", [(F, [(39.1, 20.2), (39.1, 17.43)]),
+                              (B, [(39.1, 17.43), (41.43, 17.43), (44.25, 14.62), (44.25, 13.87)])],
+            [(39.1, 17.43)]),
+           ("ESP32_HCI_TXD", [(F, [(39.1, 20.6), (39.57, 20.6), (39.97, 20.21), (39.97, 20.03)]),
+                              (B, [(39.97, 20.03), (37.96, 20.03), (33.06, 15.13), (33.06, 12.49),
+                                   (36.6, 8.95), (40.0, 8.95)])],
+            [(39.97, 20.03)]),
+           ("ESP32_HCI_RTS", [(F, [(39.1, 21.0), (38.64, 21.0), (35.52, 17.89), (35.52, 16.93),
+                                   (37.86, 14.59)]),
+                              (B, [(37.86, 14.59), (38.97, 13.48), (44.1, 13.48)])],
+            [(37.86, 14.59)]),
+           ("ESP32_HCI_CTS", [(F, [(39.1, 21.4), (39.85, 21.4), (40.0, 21.25)]),
+                              (B, [(40.0, 21.25), (38.15, 21.25), (32.33, 15.43), (32.33, 12.18),
+                                   (36.83, 7.68), (40.0, 7.68)])],
+            [(40.0, 21.25)]),
+           ("ESP32_FLASH_TXD0", [(F, [(41.0, 19.1), (41.0, 20.64)]),
+                                 (B, [(41.0, 20.64), (38.05, 20.64), (32.69, 15.28), (32.69, 12.33),
+                                      (36.98, 8.05), (40.0, 8.05)])],
+            [(41.0, 20.64)]),
+           ("ESP32_FLASH_RXD0", [(F, [(41.4, 19.1), (41.4, 18.65), (40.94, 18.19), (40.07, 18.19)]),
+                                 (B, [(40.07, 18.19), (41.19, 18.19), (44.63, 14.74), (44.63, 14.02)])],
+            [(40.07, 18.19)]),
+           # R105 (PSRAM_CS pull-up) to the locked PSRAM_CS hop via at (40.27, 10.97),
+           # threading the same bundle
+           (PSRAM_CS, [(F, [(40.01, 16.6), (39.38, 15.97), (37.46, 15.97), (36.09, 17.34)]),
+                       (B, [(36.09, 17.34), (33.43, 14.68), (33.43, 12.66), (35.12, 10.97),
+                            (40.27, 10.97)])],
+            [(36.09, 17.34)])]
+    for net, runs, vias in esc:
+        for lay, pts in runs:
+            path(net, lay, [(o + x, o + y) for x, y in pts])
+        for x, y in vias:
+            via(net, o + x, o + y)
 
     # ---- GND fan-out (pilink-r1h) -------------------------------------------
     # last, so the vias go round everything locked above
