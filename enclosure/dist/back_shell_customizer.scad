@@ -134,6 +134,10 @@ USBC_SHROUD_DEPTH = 1.5; // [0.8:0.1:3]
 // Extra per side on the plug opening over the 13.2 x 7.4 it had before pilink-ipr (a max-spec 12.35 x 6.5 overmould + ~0.85), mm. 1.25 -> 15.7 x 9.9, ~1.7 per side round a max-spec overmould: the plug now runs 0.8mm further down the opening before it meets the step, and the owner, looking at the first render (0.5 -> 14.2 x 8.4, 0.93 per side), wanted the plug to read as clearly clear of the shroud, not just clear by the numbers (pilink-ipr review, 2026-12-08). The collar round the shell does not change with it.
 USBC_OPENING_GROW = 1.25; // [0:0.05:2]
 
+/* [Board] */
+// Which PCB revision the shell is for (pilink-u01). "A" = the boards fabricated and assembled (git tag rev-a): J401 (USB-C) at board (61.25, 37), on the face centreline. "B" = the unbuilt Rev B layout after pilink-jro: J401 moved 10mm toward the buttons to (71.25, 37), so the plug opening and its shroud move with it. Only the USB-C opening/shroud differ; check_fit.sh takes the same --board-rev.
+BOARD_REV = "A"; // [A, B]
+
 /* [Render] */
 // What to render: the assembly view, or the printable back shell (with its fins) alone.
 PART = "back_shell"; // [assembly, back_shell]
@@ -563,17 +567,33 @@ BOSS_OD     = 7.0;   // the head (3.8) bears on the boss end; 2.3mm wall around 
 // =====================================================================
 // Rear USB-C opening (J401, vertical-mount receptacle on the PCB back)
 // =====================================================================
-// Position: board-local (61.25, 37) after pilink-4qc (was (59, 37)), B.Cu,
-// rot 0 -- on the face's vertical centreline X = FACE_W / 2 = 63.75. pilink-3ym (2026-11-16): UPDATED for pilink-hdl's J401 raise
+// Position, B.Cu, rot 0, by BOARD_REV (pilink-u01):
+//   Rev A (the fabricated boards, tag rev-a): board-local (61.25, 37) after
+//     pilink-4qc (was (59, 37)) -- on the face's vertical centreline
+//     X = FACE_W / 2 = 63.75.
+//   Rev B (pilink-jro, unbuilt): (71.25, 37), 10mm toward the buttons, to
+//     clear J501's new spot in the panel tail band -> face X 73.75. Only x
+//     changed, so the plug height, the shroud's depth stack and the
+//     cable-vs-table numbers are the same in both; the opening and its
+//     shroud block just move sideways (the fins at FIN_X stay >= 5mm clear,
+//     asserted below; the block's boss margin is asserted too).
+// pilink-3ym (2026-11-16): UPDATED for pilink-hdl's J401 raise
 // (user decision) from (59, 45.5) to (59, 37); pilink-4qc moved it to
 // x 61.25. Plug centreline Qface is now QTOP - 37 = 53 - 37 = 16.0 (was 15.0
 // under the old Q = 52 - by mapping and 6.5 before that) -- the product-layout
 // proposal's own "~15mm up the back" intent (section 6c). The old (59, 45.5) -> face (61, 6.5)
 // position is history; every pilink-8ry table/strip number computed for
 // it is recomputed in enclosure/README.md.
-J401_FACE = board_to_face(61.25, 37); // -> (63.75, 16) in (Pface, Qface)
+// check_fit.py reads J401_BOARD_REV_A / _B and checks the one selected by
+// its --board-rev against J401 on the board it is given.
+J401_BOARD_REV_A = [61.25, 37];
+J401_BOARD_REV_B = [71.25, 37];
+assert(BOARD_REV == "A" || BOARD_REV == "B", str("BOARD_REV must be \"A\" or \"B\", not ", BOARD_REV));
+J401_BOARD = BOARD_REV == "B" ? J401_BOARD_REV_B : J401_BOARD_REV_A;
+J401_FACE = board_to_face(J401_BOARD[0], J401_BOARD[1]); // Rev A (63.75, 16), Rev B (73.75, 16) in (Pface, Qface)
 USBC_PFACE = J401_FACE[0];
 USBC_QFACE = J401_FACE[1];
+echo(str("[pilink-u01] BOARD_REV ", BOARD_REV, ": J401 at board ", J401_BOARD, " -> face (P, Q) ", J401_FACE));
 
 // Connector geometry, all from USBC finding (TYPE-C-31-D-09, LCSC
 // C7463258), datasheet-confirmed there:
@@ -1570,7 +1590,8 @@ echo(str("Pigtail notch to nearest fin: ", PIGTAIL_NOTCH_X0 - (FIN_X[1] + FOOT_P
 echo(str("BODY_T (sanity check vs. ADR ~14mm): ", BODY_T));
 echo(str("Fins: X ", FIN_X, ", top corner Q ", FIN_TOP_Q, " (world Y ", FIN_TOP_Y, ", Z ", FIN_TOP_Z,
          "), bottom Y ", FIN_BOTTOM_Y, ", feet Z ", FRONT_FOOT_Z, " / ", REAR_FOOT_Z, ", pad d ", FOOT_PAD_D));
-// pilink-3ym: USB-C cable-vs-table numbers at the raised J401 (Qface 16),
+// pilink-3ym: USB-C cable-vs-table numbers at the raised J401 (Qface 16; the
+// same for both BOARD_REVs, which differ only in J401's X),
 // same method as enclosure/README.md's pilink-8ry section (boot = 2D offset
 // of the mating axis by D/2, axis LEAN_DEG below horizontal heading -bz,
 // mating face at bz = +2.5 after pilink-9i4: recessed 2.5mm behind the outer

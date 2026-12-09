@@ -327,8 +327,13 @@ KNOB_PROUD_MM = ENCODER_SHAFT_TIP_H - FRONT_SHELL_DEPTH; // informational only: 
 // the pre-pilink-2yw layout; U201's B.Cu courtyard (y:[1.75,21.95]) overlaps
 // it in XY by design -- opposite board faces, no clash. This file's
 // button bores only cut the 2.0mm face plate regardless (Z 0..FACE_T).
-// J501 (display FPC connector, F.Cu) courtyard bottom y=31.53 and the
-// raised J401 courtyard (B.Cu) y:[34.32,39.68] are not modelled here.
+// J501 (display FPC connector, F.Cu) and J401 (USB-C, B.Cu) are not
+// modelled here and no front-shell geometry depends on where they are, so
+// this file has no BOARD_REV (pilink-u01; back_shell.scad's toggle moves
+// the USB-C opening). J501 is at board (65.52, 18) on Rev A, reached through
+// the bench FPC extension, and under the panel at (56.40, 33.10) on Rev B
+// (pilink-jro), where check_fit.sh --board-rev B checks the tail's run to it
+// against this shell. J401's courtyard y:[34.31,39.69] is the same on both.
 
 // Cap size / bore clearance.
 // Source: bead description + hardware/README.md: "4 A/B/X/Y plunger

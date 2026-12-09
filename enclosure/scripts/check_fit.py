@@ -71,9 +71,14 @@ def scad_vars(path, env=None):
     return env
 
 
+# -D definitions passed to EVERY openscad call (main() adds BOARD_REV from
+# --board-rev, pilink-u01).
+GLOBAL_DEFS = []
+
+
 def run_openscad(scad, out, defs=(), cwd=None):
     cmd = ["openscad", "-o", out]
-    for d in defs:
+    for d in list(GLOBAL_DEFS) + list(defs):
         cmd += ["-D", d]
     cmd.append(scad)
     p = subprocess.run(cmd, capture_output=True, text=True, cwd=cwd)
@@ -491,6 +496,24 @@ def build_envelope(pcb_path, ev):
     behind = box(fx(px0) - 1.5, fx(px0) + 13.0, rq0, rq1, pb + 0.01, pb + 0.6)
     parts["RIBBON"] = (trimesh.boolean.union([fold, behind], engine="manifold"), "F",
                        "display ribbon folded behind the panel (photo estimate, 0.6 thick, band Q %.1f..%.1f)" % (rq0, rq1))
+    # pilink-u01: on Rev B (pilink-jro) J501 sits under the panel in the tail
+    # band, its entry face ~24mm in from the ribbon edge, and the tail runs
+    # straight to it with no FPC extension. Envelope of that run: the 20.5mm
+    # tail (PANEL_TAIL_FROM_EDGE from the panel's bottom edge) flat on the
+    # panel's back from the fold to J501's knob-side courtyard edge, then an
+    # S-bend down to J501's slot, ASSUMED to take the last RIBBON_DROP_RUN mm
+    # and to reach down to 0.5mm off the PCB. An envelope, not a solid: it is
+    # checked against the front shell and the other F-side parts, and left out
+    # of the mass model. Rev A's J501 is reached through the bench FPC
+    # extension (unmodelled), so only the fold estimate above applies there.
+    if ev.get("BOARD_REV") == "B" and "J501" in parts:
+        jx0 = parts["J501"][0].bounds[0][0]
+        tq0, tq1 = fq(py1) + PANEL_TAIL_FROM_EDGE[0], fq(py1) + PANEL_TAIL_FROM_EDGE[1]
+        flat = box(fx(px0) - 0.01, jx0, tq0, tq1, pb + 0.01, pb + 0.6)
+        drop = box(jx0 - RIBBON_DROP_RUN, jx0, tq0, tq1, pb + 0.01, ZF - 0.5)
+        parts["RIBBON_TAIL"] = (trimesh.boolean.union([flat, drop], engine="manifold"), "F",
+                                "Rev B display tail run, fold -> J501 at face X %.2f (Q %.1f..%.1f, %.1fmm S-bend down to Z %.2f; "
+                                "envelope, ASSUMED)" % (jx0, tq0, tq1, RIBBON_DROP_RUN, ZF - 0.5))
     return parts, meta, unknown
 
 
@@ -509,12 +532,35 @@ ORIENT_KNOWN = {
     "SW101 actuator faces its top-wall pinhole": "pilink-95d",
     "SW102 actuator faces its top-wall pinhole": "pilink-95d",
 }
+# pilink-u01: known on the fabricated Rev A board only (git tag rev-a), which
+# will not change; pilink-jro fixed them for Rev B. Merged into ORIENT_KNOWN
+# when checking with --board-rev A.
+ORIENT_KNOWN_REV = {
+    "A": {
+        "J501 pad row inside the panel tail band": "pilink-jro (Rev A board; fixed in Rev B)",
+        "J501 entry face within the ribbon's J-fold reach": "pilink-jro (Rev A board, needs the bench FPC extension; fixed in Rev B)",
+        "board panel outline matches the enclosure panel": "pilink-jro (Rev A board's stale place.py PANEL outline; fixed in Rev B)",
+    },
+    "B": {},
+}
 # CFAF240320A0 tail as mounted (display_mount.scad ribbon-relief comment; photo
 # of the real panel, 2026-12-05, +/-0.5): 20.5mm wide, 3.5..24mm from the
 # panel's bottom edge with the ribbon on the knob side. Turned 180 degrees
 # (ribbon on the button side), that is 3.5..24mm from the top edge.
 PANEL_TAIL_FROM_EDGE = (3.5, 24.0)
 PANEL_TAIL_TOL = 0.5      # photo reading
+# pilink-u01: run the Rev B tail takes to bend from the panel's back down to
+# J501's slot (ASSUMED, not measured; see build_envelope's RIBBON_TAIL).
+RIBBON_DROP_RUN = 4.0
+# The envelope's last mm cross the 0402s next to J501's entry face (C111, C112,
+# C118) and U101's courtyard edge: whether the real tail clears them hangs on
+# J501's slot height (unknown) and the bend. Only THESE refs report KNOWN, and
+# only while their overlap stays within what the bead recorded (in total
+# 1.74 mm3, 0.40mm deep, + rounding); any other ref in the tail's path, or a
+# bigger overlap, FAILs. A listed ref that no longer overlaps WARNs, so the
+# fix removes it.
+TAIL_KNOWN = {"refs": {"C111", "C112", "C118", "U101"}, "bead": "pilink-1gi",
+              "max_vol": 1.75, "max_depth": 0.41}
 # J-fold reach (product-layout proposal 6c, pilink-0o2): 33.05mm of free FPC
 # from the frame edge to the tail end, ~5.5mm of it in the fold, so J501's
 # insertion face sits ~24mm in from the panel's ribbon edge, +/-2mm of slack
@@ -532,10 +578,12 @@ UFL_FROM_PIN38_EDGE, UFL_FROM_ANTENNA_EDGE = 3.27, 3.07
 UFL_TOL = 0.3
 
 
-def orientation_checks(rec, failed, pcb_path, fv, bv):
+def orientation_checks(rec, failed, pcb_path, fv, bv, board_rev):
     """Expected vs actual facing direction of every direction-sensitive part
     (pilink-ebd). Board-local frame: x right, y DOWN the face, seen from the
-    front (F.Cu)."""
+    front (F.Cu). board_rev ("A"/"B", pilink-u01) picks the rev-specific
+    known failures and which J401 position the back shell was rendered for."""
+    known_map = dict(ORIENT_KNOWN, **ORIENT_KNOWN_REV[board_rev])
     import pcbnew
     b = pcbnew.LoadBoard(pcb_path)
     pts = []
@@ -576,10 +624,10 @@ def orientation_checks(rec, failed, pcb_path, fv, bv):
         return "%s [%+.2f, %+.2f]" % (names[k], d[0], d[1])
 
     def verdict(name, ok, detail):
-        known = ORIENT_KNOWN.get(name)
+        known = known_map.get(name)
         if ok:
             rec(name, "WARN" if known else "OK", detail + (
-                "; passes but is still listed as known (%s): remove it from ORIENT_KNOWN" % known if known else ""))
+                "; passes but is still listed as known (%s): remove it from ORIENT_KNOWN(_REV)" % known if known else ""))
         elif known:
             rec(name, "KNOWN", detail + " -- tracked by " + known)
         else:
@@ -652,6 +700,21 @@ def orientation_checks(rec, failed, pcb_path, fv, bv):
             continue
         got = "B" if f.IsFlipped() else "F"
         verdict("%s on %s.Cu" % (ref, side), got == side, "on %s.Cu: %s" % (got, why))
+
+    # --- J401 where back_shell.scad puts the USB-C opening for this
+    # BOARD_REV (pilink-u01): catches checking a Rev A shell against the Rev B
+    # board or the other way round, and a J401 move the shell has not followed.
+    f = get("J401", "TYPE-C-31-D", "position")
+    if f is not None:
+        jx, jy = loc(f.GetPosition())
+        want = {r: bv.get("J401_BOARD_REV_" + r) for r in ("A", "B")}
+        ax, ay = want[board_rev]
+        other = [r for r, w in want.items() if r != board_rev and w and math.hypot(jx - w[0], jy - w[1]) <= 0.05]
+        verdict("J401 where the back shell's USB-C opening is (BOARD_REV %s)" % board_rev,
+                math.hypot(jx - ax, jy - ay) <= 0.05,
+                "board J401 at (%.2f, %.2f); back_shell J401_BOARD_REV_%s (%.2f, %.2f)%s" % (
+                    jx, jy, board_rev, ax, ay,
+                    "; this board matches Rev %s: run with --board-rev %s" % (other[0], other[0]) if other else ""))
 
     # --- U201: antenna end toward the top wall (antenna mount, pigtail notch),
     # and the U.FL where back_shell.scad / antenna_mount.scad assume it.
@@ -1239,9 +1302,14 @@ def main():
     ap.add_argument("--json", help="write results to this JSON file")
     ap.add_argument("--reuse", action="store_true", help="reuse STLs already in --work (dev speed-up)")
     ap.add_argument("--keep-stl", action="store_true", help="(informational) STLs stay in --work")
+    ap.add_argument("--board-rev", choices=("A", "B"), default="A",
+                    help="PCB revision (pilink-u01): renders every .scad with BOARD_REV set to it and picks the "
+                         "rev-specific known failures. Pass the matching --pcb (check_fit.sh does: the rev-a tag's "
+                         "board for A, the working tree's for B)")
     ap.add_argument("--orientation-only", action="store_true",
                     help="only the part orientation / access direction checks (pilink-ebd); needs pcbnew, no OpenSCAD")
     args = ap.parse_args()
+    GLOBAL_DEFS[:] = ['BOARD_REV="%s"' % args.board_rev]
     enc = os.path.abspath(args.enclosure)
     results = []   # (pair, status, detail)
     failed = []
@@ -1249,6 +1317,8 @@ def main():
     def rec(pair, status, detail=""):
         results.append((pair, status, detail))
         print("%-5s %-58s %s" % (status, pair, detail), flush=True)
+
+    print("Board revision %s (BOARD_REV=\"%s\" on every render), PCB %s" % (args.board_rev, args.board_rev, args.pcb))
 
     def finish(render_fail=False):
         print("\n=== Summary ===")
@@ -1265,7 +1335,8 @@ def main():
     if args.orientation_only:
         print("\n=== Orientation / access direction (pilink-ebd) ===")
         orientation_checks(rec, failed, os.path.abspath(args.pcb),
-                           scad_vars(os.path.join(enc, "front_shell.scad")), scad_vars(os.path.join(enc, "back_shell.scad")))
+                           scad_vars(os.path.join(enc, "front_shell.scad")), scad_vars(os.path.join(enc, "back_shell.scad")),
+                           args.board_rev)
         return finish()
     if trimesh is None:
         sys.exit("check_fit.py needs numpy and trimesh (or run with --orientation-only)")
@@ -1379,6 +1450,7 @@ def main():
         "U201_UFL": bv["U201_UFL_BOARD_ASSUMED"],
         "ENCODER_BOARD": (fv["ENCODER_BOARD_CX"], fv["ENCODER_BOARD_CY"]),
         "PCB_MOUNT_HOLES_BOARD": bv["PCB_MOUNT_HOLES_BOARD"],
+        "BOARD_REV": args.board_rev,
     }
     for k in ("INSERT_LEN", "INSERT_OD", "SCREW_SEAT_Z", "SCREW_TIP_Z", "SCREW_HEAD_D", "SCREW_HEAD_H", "SCREW_D", "SCREW_LEN"):
         ev[k] = bv[k]   # common.scad, pilink-8hx.7
@@ -1430,7 +1502,7 @@ def main():
         return 0.0
 
     print("\n=== 3b. Orientation / access direction (pilink-ebd) ===")
-    orientation_checks(rec, failed, os.path.abspath(args.pcb), fv, bv)
+    orientation_checks(rec, failed, os.path.abspath(args.pcb), fv, bv, args.board_rev)
 
     print("\n=== 4. Interference checks (face frame) ===")
     # --- envelope vs shells
@@ -1473,6 +1545,48 @@ def main():
         shell_fastener_checks(rec, failed, check, fv, bv, ev, meta, front, back, fins, pcb, parts)
         check("display panel (seated, less clip preload) vs front shell", part("DISPLAY"), front, dist=True)
         display_retention_checks(rec, failed, check, fv, ev, front, part)
+        if "RIBBON_TAIL" in parts:   # pilink-u01, Rev B only
+            check("Rev B display tail run (fold -> J501) vs front shell", part("RIBBON_TAIL"), front, dist=True,
+                  note="(envelope, S-bend ASSUMED)")
+            # The tail over the board's own F-side parts, one ref at a time: a
+            # PCB-layout question on an assumed S-bend. Refs in TAIL_KNOWN
+            # report KNOWN within the recorded overlap; anything else FAILs.
+            tail = part("RIBBON_TAIL")
+            hits = {}   # ref -> [volume, depth]
+            for n, (m, sd, _) in parts.items():
+                ref = n.split(".")[0]
+                if sd != "F" or not non_screw(n) or ref in ("RIBBON", "RIBBON_TAIL", "DISPLAY", "J501"):
+                    continue
+                v, _ = inter(tail, m)
+                if v > 1e-3:
+                    h = hits.setdefault(ref, [0.0, 0.0])
+                    h[0] += v
+                    h[1] = max(h[1], last_thickness[0])
+            known, kb = TAIL_KNOWN["refs"], TAIL_KNOWN["bead"]
+
+            def fmt(refs):
+                return ", ".join("%s %.3f mm3 / %.2fmm" % (r, hits[r][0], hits[r][1]) for r in sorted(refs)) or "none"
+            other = [r for r in hits if r not in known]
+            listed = [r for r in hits if r in known]
+            nm = "Rev B display tail run (fold -> J501) vs other F-side parts"
+            if other:
+                rec(nm, "FAIL", "overlaps %s (not in TAIL_KNOWN); known (%s): %s; S-bend ASSUMED" % (fmt(other), kb, fmt(listed)))
+                failed.append(nm)
+            else:
+                rec(nm, "OK", "no overlap with any part outside TAIL_KNOWN %s (J501 itself excluded)" % sorted(known))
+            vol, depth = sum(hits[r][0] for r in listed), max([hits[r][1] for r in listed] or [0.0])
+            nm_k = "Rev B display tail run vs TAIL_KNOWN parts (%s)" % kb
+            if listed and (vol > TAIL_KNOWN["max_vol"] or depth > TAIL_KNOWN["max_depth"]):
+                rec(nm_k, "FAIL", "%s: %.3f mm3 / %.2fmm deep in all, more than recorded (%.2f mm3 / %.2fmm)" % (
+                    fmt(listed), vol, depth, TAIL_KNOWN["max_vol"], TAIL_KNOWN["max_depth"]))
+                failed.append(nm_k)
+            elif listed:
+                rec(nm_k, "KNOWN", "%s (%.3f mm3, %.2fmm deep in all; S-bend ASSUMED) -- tracked by %s" % (
+                    fmt(listed), vol, depth, kb))
+            gone = sorted(known - set(hits))
+            if gone:
+                rec("Rev B display tail run: TAIL_KNOWN refs now clear", "WARN",
+                    "%s no longer overlap the tail envelope: remove them from TAIL_KNOWN (%s)" % (", ".join(gone), kb))
         if front_rigid is not None and clip_beams is not None:
             display_insertion_checks(rec, failed, fv, ev, front_rigid, clip_beams,
                                      union([m for n, (m, s, _) in parts.items() if n.startswith("insert_")]))
@@ -1748,7 +1862,7 @@ def main():
         bodies = [(front, DENSITY_PRINT), (back, DENSITY_PRINT), (pcb, DENSITY_FR4)]
         bodies += [(m, DENSITY_PRINT) for m in [k, a] + list(pl.values()) if m is not None]
         for n, (m, s, _) in parts.items():
-            if n == "PCB":
+            if n in ("PCB", "RIBBON_TAIL"):   # RIBBON_TAIL: an envelope, not a solid (pilink-u01)
                 continue
             if n.startswith("screw_"):
                 bodies.append((m, DENSITY_SCREW))
