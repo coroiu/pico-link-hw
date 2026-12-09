@@ -208,13 +208,39 @@ def main():
     # U401 north pads -> R106/R107: north, west along two lanes 0.8mm apart,
     # then the 45-degree run NW to the resistors. D- (west at U401) is the
     # inner track of every turn, so the pair never crosses.
+    # pilink-d3o: the raised USB group puts the lanes (y ~20.9 / 21.7) level
+    # with the PSRAM_CS / GPIO41 B.Cu hops east of R106/R107 (y 21.0 / 21.75,
+    # x ~49.8..54.1, laid below), so they cannot run straight in. They drop
+    # 45 degrees SW past the hops' east end to a V bottom USB_V_DEPTH below
+    # R107's stub and come back up NW on the same final diagonal lines as
+    # before (the GND fan-out / plane_keepout EP_E geometry round C111/C112
+    # was tuned for those). D+ keeps the right-hand side of every turn: its
+    # V sits inside D-'s, 0.6mm centre to centre on the 45-degree legs (as
+    # on the old diagonals). USB_V_DEPTH 3.3: the D+ SW leg passes 0.74mm
+    # (centre) from the GPIO41 hop's east via and D-'s V bottom stays clear
+    # of C112's fan-out via (DRC is the judge).
     dm_lane, dp_lane = e_dm_n[1] - 1.86, e_dm_n[1] - 2.66
     dp_e = (r_dp2[0] + 1.44, r_dp2[1])            # east end of R107's stub
     dm_e = (r_dm2[0] + 0.94, r_dm2[1])
-    path("USB_DP", B, [e_dp_n, (e_dp_n[0], dp_lane + 0.5), (e_dp_n[0] - 0.5, dp_lane),
-                       (dp_e[0] + (dp_lane - dp_e[1]), dp_lane), dp_e, r_dp2])
-    path("USB_DM", B, [e_dm_n, (e_dm_n[0], dm_lane + 0.5), (e_dm_n[0] - 0.5, dm_lane),
-                       (dm_e[0] + (dm_lane - dm_e[1]), dm_lane), dm_e, r_dm2])
+    if dp_lane > dp_e[1]:
+        # lanes below the resistors (J401 at y 37 until pilink-d3o)
+        path("USB_DP", B, [e_dp_n, (e_dp_n[0], dp_lane + 0.5), (e_dp_n[0] - 0.5, dp_lane),
+                           (dp_e[0] + (dp_lane - dp_e[1]), dp_lane), dp_e, r_dp2])
+        path("USB_DM", B, [e_dm_n, (e_dm_n[0], dm_lane + 0.5), (e_dm_n[0] - 0.5, dm_lane),
+                           (dm_e[0] + (dm_lane - dm_e[1]), dm_lane), dm_e, r_dm2])
+    else:
+        USB_V_DEPTH = 3.3
+        c_dp = dp_e[0] + dp_e[1] + 2 * USB_V_DEPTH       # D+ SW leg: x + y = c_dp
+        c_dm = c_dp + 0.6 * 2 ** 0.5                     # D- SW leg, 0.6mm outside it
+        k_dm = dm_e[0] - dm_e[1]                         # D- NW leg: x - y = k_dm
+        vb_dp = (dp_e[0] + USB_V_DEPTH, dp_e[1] + USB_V_DEPTH)
+        vb_dm = ((c_dm + k_dm) / 2, (c_dm - k_dm) / 2)
+        assert c_dm - dm_lane < e_dm_n[0] - 0.5 and vb_dm[1] > dm_lane, \
+            "USB pre-route V assumes the lanes reach the hops' east end before turning"
+        path("USB_DP", B, [e_dp_n, (e_dp_n[0], dp_lane + 0.5), (e_dp_n[0] - 0.5, dp_lane),
+                           (c_dp - dp_lane, dp_lane), vb_dp, dp_e, r_dp2])
+        path("USB_DM", B, [e_dm_n, (e_dm_n[0], dm_lane + 0.5), (e_dm_n[0] - 0.5, dm_lane),
+                           (c_dm - dm_lane, dm_lane), vb_dm, dm_e, r_dm2])
     # U101 end: DP drops through a via right below pin 67 and runs B.Cu to
     # R107; DM jogs right under the body on F.Cu (crossing over DP's B.Cu
     # stub) to a via beside R106, so DP stays the north-east track.
@@ -286,27 +312,45 @@ def main():
     # B.Cu and failed backlight_sw_vs_fb (>=1.2mm from Net-(D501-A)), so
     # both nets are laid here.
     #  * LED_K leaves pin 39's inner end and wraps over pin 40 (the same
-    #    wrap as before, relative to pin 39), then runs 45 degrees up and
+    #    wrap as before, relative to pin 39), then 45 degrees up to a column
+    #    just west of C502, up that column past C502, 45 degrees again and
     #    level into R501 pad 2 from the west, clear of every SW-node pad.
     #    U501 pin 3 -> R501 is left to the router (short).
-    #  * LED_A runs straight across from pin 40 into C502 pad 2 (level with
-    #    it), then under C502's GND pad into D501 pad 1.
+    #  * LED_A runs east from pin 40, 45 degrees up beside LED_K's diagonal
+    #    and straight up into C502 pad 2 from below, then under C502's GND
+    #    pad into D501 pad 1.
     #  * U501 pin 5 (OV) -> D501 pad 1, west of U501's pin 6: the old link,
     #    turned with the cluster.
+    # pilink-d3o: the cluster moved up 7.5mm with the USB group (place.py
+    # BOOST_Y), so C502 / R501 are no longer level with pins 40 / 39 and both
+    # nets climb to them (before: LED_A straight across, LED_K one 45-degree
+    # run).
     j39, j40 = pad("J501", "39"), pad("J501", "40")
     r501_2 = pad("R501", "2")
     c502_2, d501_1, u501_5 = pad("C502", "2"), pad("D501", "1"), pad("U501", "5")
+    c502_x0 = pext("C502", "2")[0]                              # pad 2 west edge
+    c502_y0 = min(pext("C502", "1")[1], pext("C502", "2")[1])   # pads' top edge
+    c502_y1 = max(pext("C502", "1")[3], pext("C502", "2")[3])   # pads' bottom edge
     wrap = [(0.0, 0.0), (-0.8, 0.0), (-1.03, -0.23), (-1.03, -0.78), (-0.85, -0.97), (0.95, -0.97)]
     led = [(j39[0] + dx, j39[1] + dy) for dx, dy in wrap]
     kx, ky = led[-1]
     yk = r501_2[1]
-    assert j40[1] < j39[1] and yk < ky and kx + (ky - yk) < r501_2[0] - 0.5, \
-        "LED_K pre-route assumes J501 pin 40 above pin 39 and R501 up and right of them"
-    led += [(kx + (ky - yk), yk), r501_2]
+    xk = c502_x0 - 1.05        # LED_K's column, 0.85mm clear of C502 pad 2
+    dk = 2.0                   # LED_K's top 45-degree run into R501's row
+    assert j40[1] < j39[1] and kx + 1.0 < xk, \
+        "LED_K pre-route assumes J501 pin 40 above pin 39 and C502 well east of them"
+    assert yk + dk < c502_y0 - 0.5 and xk + dk < r501_2[0] - 0.5, \
+        "LED_K pre-route assumes R501 above C502 and east of LED_K's column"
+    led += [(xk, ky - (xk - kx)), (xk, yk + dk), (xk + dk, yk), r501_2]
     path(LED_K, F, led)
-    assert abs(j40[1] - c502_2[1]) < 0.01 and j40[0] < c502_2[0] < d501_1[0], \
-        "LED_A pre-route assumes C502 pad 2 level with J501 pin 40, D501 pad 1 east of it"
-    path(LED_A, F, [j40, c502_2])
+    # LED_A's diagonal runs parallel to LED_K's, 0.74mm centre to centre
+    # (x + y differs by 0.57 + (j40 - ky) = 1.04); its level stub from pin 40
+    # passes under LED_K's wrap end as before (0.47mm centre to centre)
+    xa = kx + 0.57
+    ya = j40[1] - (c502_2[0] - xa)   # where the diagonal meets C502 pad 2's column
+    assert j40[0] < xa < xk and ya > c502_y1 + 0.5 and c502_2[0] < d501_1[0], \
+        "LED_A pre-route assumes C502 pad 2 up and right of J501 pin 40, D501 pad 1 east of it"
+    path(LED_A, F, [j40, (xa, j40[1]), (c502_2[0], ya), c502_2])
     yb = max(pext("C502", "1")[3], pext("C502", "2")[3]) + 0.45   # 0.35mm under the pads
     assert pext("D501", "1")[3] < yb - 0.3
     path(LED_A, F, [c502_2, (c502_2[0], yb - 0.3), (c502_2[0] + 0.3, yb),

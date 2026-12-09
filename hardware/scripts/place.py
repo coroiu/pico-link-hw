@@ -140,8 +140,14 @@ L101_CRT_BOTTOM = CY - 7.71
 
 # USB-C group anchor (pilink-jro): J401 was (61.25, 37) from pilink-4qc until
 # J501 moved into the panel tail band; see J401's entry in P.
+# pilink-d3o (user request 2026-12-09): raised J401_RAISE up the back face
+# (board y decreases), so the cable's table-contact point is further from the
+# desk: Q 16 -> 23.5 up the back. The whole USB group and the boost cluster
+# above it move up with it (BOOST_Y). Rev B only: the Rev A boards keep
+# (61.25, 37) (git tag rev-a; back_shell.scad J401_BOARD_REV_A).
 J401_DX = 10.0
-J401_X, J401_Y = 61.25 + J401_DX, 37.0
+J401_RAISE = 7.5
+J401_X, J401_Y = 61.25 + J401_DX, 37.0 - J401_RAISE
 
 # Backlight boost cluster (pilink-jro). Same internal layout as before
 # (pilink-4qc / pilink-rqd: L501 1.5mm further from U501 for the
@@ -153,7 +159,15 @@ J401_X, J401_Y = 61.25 + J401_DX, 37.0
 # from C501 in the old (unturned) layout, with each part's old rotation;
 # BOOST_X/Y: where C501 goes. BOOST_Y - 1 = 23.35 puts C502 and D501 level
 # with J501 pin 40 (LED_A), so LED_A runs straight across (preroute.py).
-BOOST_X, BOOST_Y = 75.0, 24.35
+# pilink-d3o: the raised USB group lands on the cluster (at its old spot C401
+# would sit on U501, U401 on D501), so the cluster moves up by the same
+# J401_RAISE as a rigid block: every cluster-to-USB-group distance the
+# pilink-jro routing worked with is kept, and the cluster's own geometry
+# (backlight_sw_vs_fb, preroute.py's internal links) is unchanged. Its top
+# (R501's courtyard, y 9.33) stays 4.5mm below the +3V3 trunk (y 4.0) and
+# inside the panel shadow. Cost: C502 / D501 are no longer level with J501
+# pin 40, so preroute.py now runs LED_A and LED_K up to them (~7.5mm more each).
+BOOST_X, BOOST_Y = 75.0, 24.35 - J401_RAISE
 BOOST_DXY = {"C501": (0.0, 0.0, 0), "L501": (-1.5, 4.0, 180), "D501": (5.0, 1.0, 180),
              "U501": (5.0, 4.0, 0), "C502": (10.0, 1.0, 0), "R501": (5.0, 7.0, 0)}
 
@@ -253,14 +267,16 @@ P = {
     # touch, no overlap), rot 90 so D-/D+ flow straight through it north-south:
     # west column pins 3/4 = USB_DM (from J401 B7), east column 1/6 = USB_DP
     # (from B6), GND (pin 2) on the J401 side, VBUS (pin 5) away from it.
-    "U401": (J401_X, 32.2, 90),
+    # pilink-d3o: y relative to J401_Y (was 32.2 = 37 - 4.8), so the group
+    # stays rigid when J401 moves.
+    "U401": (J401_X, J401_Y - 4.8, 90),
     # pilink-uqt: C401 100nF on U401's VBUS pin (ST DocID 11265 Fig. 18), on
     # F.Cu right over U401, pad 1 (VBUS_RAW) east on the VBUS via preroute.py
     # drops from pin 5. B.Cu has no room: the USB pair's lanes and U401's
     # courtyard box the via in, and east of U401 the D+ column is in the way.
     # x 61.05 kept its courtyard off J501's (x >= 62.17) before pilink-jro;
     # it now moves with the USB group.
-    "C401": (J401_X - 0.2, 28.9, 180),
+    "C401": (J401_X - 0.2, J401_Y - 8.1, 180),
     # pilink-8rz: 27R series resistors on B.Cu under U101, next to the vias
     # that take pins 67 (DP) / 66 (DM) down from F.Cu; pad 1 (MCU side) west.
     # preroute.py lays the copper; the via/pad geometry is derived there.
@@ -509,7 +525,7 @@ for _ref, (_dx, _dy, _rot) in BOOST_DXY.items():
 
 REF_TEXT = {"L101": (CX + 3.0, L101_CRT_BOTTOM - 2 * L101_CRT - 0.8),
             "R104": (CX + 7.4, CY - 7.14), "C105": (CX + 7.4, CY - 6.11),
-            "U401": (J401_X + 3.75, 31.6)}
+            "U401": (J401_X + 3.75, J401_Y - 5.4)}
 # B.Cu parts packed too tightly for a readable reference on B.SilkS (every
 # spot overlaps a neighbour's pad or silk): reference hidden on silk, it is
 # still on B.Fab and in the CPL.
