@@ -1085,8 +1085,8 @@ at LEAN 30, from the rendered STL (downward-facing triangles grouped by
 surface angle from horizontal), not from a slicer.
 
 - **Bottom wall (outside): slicer support, onto a bed-parallel flat
-  (`pilink-72x`, default since 2026-12-08). EXPERIMENTAL, NOT YET
-  PRINT-TESTED.** The user turned the bottom fill off: at `FLOAT_GAP` 6
+  (`pilink-72x`, default since 2026-12-08). Print-tested by the owner
+  (reported 2026-12-09): it worked.** The user turned the bottom fill off: at `FLOAT_GAP` 6
   it is an 11.2mm-tall, 123.5mm-wide 45° ramp under the body, and the
   restyling options (pleats, an arcade, hip ends) weren't wanted. So the
   underside needs slicer support again, which is the configuration that
@@ -1109,10 +1109,13 @@ surface angle from horizontal), not from a slicer.
     mm², all at 30°, starting at the sharp edge (Y 0). Everything else
     under the body prints: the bottom corner clips (52°), the back wall
     (60°). The interior list below is unchanged.
-  - **Not verified:** whether supports onto the flat print and come off
-    any better than in the 2026-12-02 test. The flat is itself a 0° face,
-    so it needs support; the change is only in what the support grips.
-    That needs the user's test print.
+  - **Test print (owner, reported 2026-12-09):** printed with slicer
+    support under the bottom wall (fill off, flat in place), it worked, and
+    the owner decided to drop the bottom fill. That is one print on one
+    printer/slicer setup; nobody compared the flat against the plain sharp
+    edge, so how much of the improvement over 2026-12-02 is the flat is not
+    known. The flat is itself a 0° face, so it needs support; the change is
+    only in what the support grips.
   - **Fin fronts:** with the fill gone, the runner's front end (an upright
     rounded nose at Z 0, 3.95mm tall) stands free under the body. At
     FLOAT_GAP 0 it was inside the body's corner, and at FLOAT_GAP 6 with
@@ -1184,10 +1187,10 @@ surface angle from horizontal), not from a slicer.
 - A brim is advisable: a ~55mm-tall part standing on two 3mm fins and four
   small pads.
 
-Not verified: real feet, a printed fit, whether slicer support onto the
-`pilink-72x` bottom-rear flat prints the bottom wall acceptably (the
-default; needs a test print), how the bottom fill's 45° chamfer and the
-corner-round strips print when it is switched on, print
+Not verified: real feet, a printed fit, how the bottom fill's 45° chamfer
+and the corner-round strips print when it is switched on (the default,
+fill off with slicer support onto the `pilink-72x` flat, was test-printed
+by the owner, reported working 2026-12-09), print
 quality of the supported interior, and the mass model (estimated densities,
 not a weighed part).
 

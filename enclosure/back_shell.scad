@@ -110,9 +110,9 @@ SEAM_GAP = 0.2; // [0:0.05:0.4]
 /* [Printing] */
 // Steepest overhang the printer handles without support, degrees from vertical (45 = the usual FDM rule). Sets the angle of the bottom fill's chamfer faces.
 PRINT_MAX_OVERHANG = 45; // [30:5:60]
-// Fill under the bottom wall (pilink-8hx.11): the shell prints upright on its fins, and the bottom wall's underside rises off the bed at LEAN_DEG (30 deg from horizontal), which needs support. The fill is a solid wedge from the bed up to that underside, ending in a chamfer at PRINT_MAX_OVERHANG that meets the rim's bottom edge, so it prints with no support. With FLOAT_GAP > 0 it reaches down to the bed and closes the float under the body. OFF BY DEFAULT since pilink-72x (user decision 2026-12-08: at FLOAT_GAP 6 the wedge is an 11.2mm-tall full-width ramp): the underside then needs slicer support, with REAR_EDGE_FLAT as the support interface. EXPERIMENTAL: support under this underside printed badly once (2026-12-02, before the fill and before the flat); the flat is an attempt to fix that, not yet verified by a print.
+// Fill under the bottom wall (pilink-8hx.11): the shell prints upright on its fins, and the bottom wall's underside rises off the bed at LEAN_DEG (30 deg from horizontal), which needs support. The fill is a solid wedge from the bed up to that underside, ending in a chamfer at PRINT_MAX_OVERHANG that meets the rim's bottom edge, so it prints with no support. With FLOAT_GAP > 0 it reaches down to the bed and closes the float under the body. OFF BY DEFAULT since pilink-72x (user decision 2026-12-08: at FLOAT_GAP 6 the wedge is an 11.2mm-tall full-width ramp): the underside then needs slicer support, with REAR_EDGE_FLAT_W's flat as the support interface. Support under this underside printed badly once (2026-12-02, before the fill and before the flat); the owner's test print of the fill-off configuration with the flat and slicer support worked (reported 2026-12-09).
 BOTTOM_FILL = false;
-// pilink-72x, EXPERIMENTAL / UNVERIFIED: width (front to back) of a flat facet, parallel to the print bed, that replaces the sharp bottom-rear edge, mm, so slicer support under the bottom wall has a flat face to start on instead of a knife edge. Only applied with BOTTOM_FILL off. 0 = the sharp edge. Max ~3.5 at LEAN 30: wider leaves under 1.2mm over the cavity corner (asserted).
+// pilink-72x (owner test print with slicer support worked, 2026-12-09): width (front to back) of a flat facet, parallel to the print bed, that replaces the sharp bottom-rear edge, mm, so slicer support under the bottom wall has a flat face to start on instead of a knife edge. Only applied with BOTTOM_FILL off. 0 = the sharp edge. Max ~3.5 at LEAN 30: wider leaves under 1.2mm over the cavity corner (asserted).
 REAR_EDGE_FLAT_W = 2.5; // [0:0.1:3.5]
 
 /* [Styling] */
@@ -1201,7 +1201,7 @@ echo(FILL_ON
           " deg vs the ", FILL_ANGLE, " deg limit)"));
 
 // =====================================================================
-// Bottom-rear edge flat (pilink-72x) -- EXPERIMENTAL, NOT YET PRINT-TESTED
+// Bottom-rear edge flat (pilink-72x) -- print-tested by the owner 2026-12-09
 // =====================================================================
 // With BOTTOM_FILL off (the default since pilink-72x) the bottom wall's
 // underside is a 30 deg overhang (LEAN_DEG from horizontal, see "Bottom
@@ -1229,8 +1229,11 @@ echo(FILL_ON
 // WALL_T cos(LEAN) + BACK_WALL_T sin(LEAN) - REAR_FLAT_H, is 1.65mm at 2.5
 // (assert >= 1.2, the same floor as the faceted corners' FACET_BACK_WALL).
 //
-// UNVERIFIED: nothing here shows the support now prints well -- only a test
-// print can. The flat itself is a 0 deg (horizontal) face, so it needs
+// PRINT-TESTED (owner, reported 2026-12-09): a test print of this
+// configuration (BOTTOM_FILL off, slicer support under the bottom wall)
+// worked, and the owner chose to drop the fill for good. That is one print
+// on one printer/slicer setup, not a measured comparison of the flat against
+// the sharp edge. The flat itself is a 0 deg (horizontal) face, so it needs
 // support by definition; the change is only in what the support grips. Also
 // not changed: the 30 deg underside forward of the flat still needs support
 // (overhang areas: enclosure/README.md, "Printing").
@@ -1249,7 +1252,7 @@ module rear_edge_flat_cut() {
         translate([-1, -big, -big]) cube([FACE_W + 2, big + REAR_FLAT_H, 2 * big]);
 }
 echo(REAR_FLAT_ON
-    ? str("[pilink-72x] bottom-rear flat (EXPERIMENTAL): world Y ", REAR_FLAT_H, ", Z ",
+    ? str("[pilink-72x] bottom-rear flat: world Y ", REAR_FLAT_H, ", Z ",
           -REAR_FLAT_H * tan(LEAN_DEG), " .. ", REAR_FLAT_H / tan(LEAN_DEG), " (", REAR_EDGE_FLAT_W,
           " wide), ", REAR_FLAT_WALL, " mm left over the cavity corner")
     : "[pilink-72x] bottom-rear flat off");
