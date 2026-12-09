@@ -107,7 +107,11 @@ map; the page's **Rev A / Rev B** switch (next to the part picker, default
 Rev A, remembered per browser) picks which variant is shown. Both are
 rebuilt on every export, so switching needs no restart and never shows a
 stale copy. The served print STL (`stl/back_shell.stl`, in the Files
-section) is the default revision's.
+section) is the default revision's. Labelled (`// [A:Rev A, B:Rev B]`) and
+quoted entries are read by their value. If the value list can't be read,
+the export doesn't fail: only the default revision is rendered (the switch
+disappears) and the page shows a warning. Such warnings go into
+`parts.json`'s `warnings`.
 
 Each assembly gets the board of its own revision. `export.sh` exports the
 working tree's `hardware/*.kicad_pcb` (Rev B now) and the same file at the
@@ -115,8 +119,10 @@ working tree's `hardware/*.kicad_pcb` (Rev B now) and the same file at the
 mounted `../.git`; `PREVIEW_REV_A_REF` overrides the ref), and
 `export_enclosure.py` places each board in the assembly of the revision its
 J401 position matches (`back_shell.scad`'s `J401_BOARD_REV_<rev>`, the check
-`check_fit.py` also makes). A revision with no matching board gets an
-enclosure-only assembly, labelled "no Rev X PCB found" on the page. That is
+`check_fit.py` also makes). A board that fits no rendered shell is left
+out, with a warning, never put in the wrong one. That still holds when only
+the default revision was rendered. A revision with no matching board gets
+an enclosure-only assembly, labelled "no Rev X PCB found" on the page. That is
 what happens when the stack runs from a git worktree (`.git` is a file
 there, so the tag can't be read): point `GIT_DIR_MOUNT` at the main
 checkout's `.git` to get the Rev A board. The top "PCB (3D)" card and the 2D

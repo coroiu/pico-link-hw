@@ -107,6 +107,11 @@
     font-size: 0.8rem;
     color: var(--muted);
   }
+  #enclosure-warn p {
+    margin: 6px 0 0;
+    font-size: 0.8rem;
+    color: #c0392b;
+  }
   .legend {
     display: flex;
     flex-wrap: wrap;
@@ -197,6 +202,7 @@
       alt="Enclosure 3D model"></model-viewer>
     <div id="enclosure-legend" class="legend"></div>
     <div id="enclosure-note"></div>
+    <div id="enclosure-warn"></div>
   </div>
 
   <div class="card render">
@@ -255,6 +261,7 @@
   const legend = document.getElementById('enclosure-legend');
   const revSwitch = document.getElementById('enclosure-rev');
   const encNote = document.getElementById('enclosure-note');
+  const encWarn = document.getElementById('enclosure-warn');
   const REV_KEY = 'pilink-preview-board-rev';
   let encEntries = [];
   let boardRevs = [];
@@ -364,6 +371,10 @@
       if (!res.ok) throw new Error('status ' + res.status);
       const m = await res.json();
       setRevs(m);
+      // Non-fatal export problems (e.g. an unreadable BOARD_REV value list,
+      // a board that fits no rendered shell): shown, not just logged.
+      encWarn.innerHTML = '';
+      for (const w of (Array.isArray(m.warnings) ? m.warnings : [])) encWarn.appendChild(el('p', 'Warning: ' + w));
       encEntries = (m.assembly ? [m.assembly] : []).concat(m.parts || []);
       const keep = partSelect.value;
       partSelect.innerHTML = '';
@@ -379,6 +390,7 @@
       partSelect.innerHTML = '<option value="">no enclosure export yet</option>';
       revSwitch.hidden = true;
       encNote.textContent = '';
+      encWarn.innerHTML = '';
     }
   }
 

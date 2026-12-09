@@ -22,7 +22,11 @@ parts in REV_PARTS; the other parts don't read BOARD_REV and are rendered
 once. Each --pcb board is matched to a revision by where its J401 sits
 (back_shell.scad's J401_BOARD_REV_<r>, the same test check_fit.py makes), so
 an assembly never shows a shell with the other revision's board in it; a
-revision with no matching board gets an enclosure-only assembly.
+revision with no matching board gets an enclosure-only assembly. If the
+value list can't be read, only the default revision is rendered (the page's
+switch then disappears) and boards are still matched against it. Such
+problems never stop the export: they are listed in parts.json "warnings",
+which the page shows.
 
 Everything is placed in back_shell.scad's "world" frame (X = across the
 face, left -> right seen from the front; Y = up; Z = forward, toward the
@@ -91,16 +95,37 @@ J401_TOL = 0.05
 
 
 def board_revs(scad):
-    """(revisions, default) from back_shell.scad's Customizer line
+    """(revisions, default, warnings) from back_shell.scad's Customizer line
     `BOARD_REV = "A"; // [A, B]`, so a revision added there is rendered here
-    without a second list to keep in sync. (None, None) without the toggle."""
+    without a second list to keep in sync. Labelled entries (`[A:Rev A, ...]`)
+    and quoted ones count by their value. Never fails the export: without a
+    readable value list only the default revision is rendered (with a
+    warning), and a default missing from the list is added to it.
+    (None, None, []) when the file has no BOARD_REV at all."""
     with open(scad) as f:
         for line in f:
-            m = re.match(r'^BOARD_REV\s*=\s*"([^"]*)"\s*;\s*//\s*\[([^\]]*)\]', line)
+            m = re.match(r'^\s*BOARD_REV\s*=\s*"([^"]*)"\s*;(.*)$', line)
             if m:
-                revs = [r.strip() for r in m.group(2).split(",") if r.strip()]
-                return revs, m.group(1)
-    return None, None
+                break
+        else:
+            return None, None, []
+    default, rest = m.group(1), m.group(2)
+    warnings = []
+    lst = re.search(r"//\s*\[([^\]]*)\]", rest)
+    revs = []
+    for entry in (lst.group(1).split(",") if lst else []):
+        value = entry.split(":", 1)[0].strip().strip("\"'").strip()
+        if value and value not in revs:
+            revs.append(value)
+    if not revs:
+        warnings.append("back_shell.scad: no readable Customizer value list on the BOARD_REV line "
+                        "(expected `// [A, B]`); only the default, Rev %s, was rendered" % default)
+        revs = [default]
+    elif default not in revs:
+        warnings.append("back_shell.scad: BOARD_REV default %r is not in its Customizer list %r; "
+                        "rendered it as well" % (default, revs))
+        revs.append(default)
+    return revs, default, warnings
 
 
 def scad_vars(path, env=None):
@@ -233,14 +258,25 @@ def footprint_board_xy(pcb_file, ref):
     return None
 
 
+def shell_j401(bv, rev):
+    """Board (x, y) where back_shell.scad puts the USB-C opening for `rev`:
+    J401_BOARD_REV_<rev>, or plain J401_BOARD for a file without BOARD_REV
+    (rev None). None if the file doesn't say (no board then matches)."""
+    w = bv.get("J401_BOARD_REV_" + rev) if rev else bv.get("J401_BOARD")
+    if isinstance(w, (list, tuple)) and len(w) >= 2 and all(isinstance(c, (int, float)) for c in w[:2]):
+        return w[0], w[1]
+    return None
+
+
 def board_rev_of(pcb_file, bv, revs):
-    """Which BOARD_REV a board is: the revision whose J401_BOARD_REV_<r> (from
-    back_shell.scad) its J401 sits on, within J401_TOL. None if none match."""
+    """Which of the rendered shell revisions `revs` a board fits: the one whose
+    USB-C opening (shell_j401) its J401 sits on, within J401_TOL -- the same
+    test check_fit.py makes. Returns (rev or None if none match, J401 xy)."""
     j = footprint_board_xy(pcb_file, "J401")
     if j is None:
         return None, None
     for r in revs:
-        w = bv.get("J401_BOARD_REV_" + r)
+        w = shell_j401(bv, r)
         if w and math.hypot(j[0] - w[0], j[1] - w[1]) <= J401_TOL:
             return r, j
     return None, j
@@ -298,16 +334,21 @@ def main():
 
     # Board revisions to render. Without the toggle (an older back_shell.scad)
     # there is a single variant, rev None: no -D, no _rev_ suffix in names.
-    revs, default_rev = board_revs(src("back_shell"))
-    if revs and default_rev not in revs:
-        sys.exit("back_shell.scad: BOARD_REV default %r is not in its Customizer list %r" % (default_rev, revs))
+    # Problems that don't stop the export are listed in parts.json
+    # ("warnings") so the page shows them, not just the container log.
+    revs, default_rev, warnings = board_revs(src("back_shell"))
+    for w in warnings:
+        print("[enclosure] WARNING: " + w, file=sys.stderr)
     variant_revs = revs or [None]
 
     def suffix(rev):
-        return "" if rev is None else "_rev_" + rev.lower()
+        return "" if rev is None else "_rev_" + re.sub(r"[^a-z0-9]+", "_", rev.lower())
 
     def rev_name(rev):
         return "" if rev is None else "Rev " + rev
+
+    def shell_name(rev):
+        return "the %s shell" % rev_name(rev) if rev else "the back shell"
 
     # Face frame -> world: mirror Z into the back shell's local frame, then lean.
     face_to_world = rot_x(-LEAN) @ mat3([[1, 0, 0], [0, 1, 0], [0, 0, -1]], (0, 0, BODY_T))
@@ -420,6 +461,7 @@ def main():
     # "board_revs"/"default_board_rev": the page's Rev switch; a part or the
     # assembly with a "variants" map ({rev: {"file": ...}}) follows it, and
     # its "file" is the default revision's (what an older page shows).
+    # "warnings" (added at the end): non-fatal problems, shown on the page.
     manifest = {"assembly": None, "parts": [], "all_parts": [k for k, _, _ in PARTS],
                 "board_revs": revs or [], "default_board_rev": default_rev}
     for key, label, rgba in PARTS:
@@ -448,28 +490,37 @@ def main():
     # F.Cu (bottom surface at Y = 0). Map to the back shell's local frame:
     #   X = bx + MARGIN_X, Q = QTOP - by, bz = BODY_T - Z_PCB_FRONT - PCB_T + h
     # (a proper rotation: F side faces forward, toward the viewer).
-    # Each board goes to the revision its J401 matches (see board_rev_of);
-    # without a BOARD_REV toggle, the first board goes into the one assembly.
+    # A board goes only into the assembly of a rendered shell whose USB-C
+    # opening its J401 sits on (board_rev_of), never into another: that
+    # holds in the single-variant fallback too (only the default revision
+    # rendered, or no BOARD_REV at all), so a mismatched board is left out
+    # rather than shown in the wrong shell.
+    def warn(msg):
+        print("[enclosure] WARNING: " + msg, file=sys.stderr)
+        warnings.append(msg)
+
     boards = {}   # rev -> (raw_glb, pcb_file, source)
     for raw, pcb_file, source in args.pcb:
         if not (os.path.exists(raw) and os.path.exists(pcb_file)):
             print("[enclosure] WARNING: PCB %s (%s) not available; not placed" % (pcb_file, source), file=sys.stderr)
             continue
-        rev = None
-        if revs:
-            try:
-                rev, j = board_rev_of(pcb_file, bv, revs)
-            except Exception as e:
-                print("[enclosure] WARNING: could not read J401 from %s: %s" % (source, e), file=sys.stderr)
-                continue
-            if rev is None:
-                print("[enclosure] WARNING: PCB from %s: J401 at %s matches no BOARD_REV in back_shell.scad "
-                      "(J401_BOARD_REV_<r>); not placed in any assembly" % (source, j), file=sys.stderr)
-                continue
-            print("[enclosure] PCB from %s is %s (J401 at %.2f, %.2f)" % (source, rev_name(rev), j[0], j[1]))
+        try:
+            rev, j = board_rev_of(pcb_file, bv, variant_revs)
+        except Exception as e:
+            warn("could not read J401 from the PCB from %s (%s); not placed" % (source, e))
+            continue
+        if j is None:
+            warn("the PCB from %s has no J401; not placed" % source)
+            continue
+        if rev is None:
+            want = ", ".join("%s (%.2f, %.2f)" % ((rev_name(r) or "shell",) + shell_j401(bv, r))
+                             for r in variant_revs if shell_j401(bv, r)) or "none known"
+            warn("the PCB from %s has J401 at (%.2f, %.2f), which matches no rendered shell's USB-C "
+                 "opening (%s); not placed" % (source, j[0], j[1], want))
+            continue
+        print("[enclosure] PCB from %s fits %s (J401 at %.2f, %.2f)" % (source, shell_name(rev), j[0], j[1]))
         if rev in boards:
-            print("[enclosure] WARNING: PCB from %s is also %s; keeping the one from %s"
-                  % (source, rev_name(rev), boards[rev][2]), file=sys.stderr)
+            warn("the PCB from %s also fits %s; keeping the one from %s" % (source, shell_name(rev), boards[rev][2]))
             continue
         boards[rev] = (raw, pcb_file, source)
 
@@ -508,8 +559,8 @@ def main():
                 for i, m in enumerate(pm):
                     scene.add_geometry(m, node_name="pcb_%d" % i, geom_name="pcb_%d" % i)
                 with_pcb = True
-                print("[enclosure] %s PCB (%s) placed in assembly (board origin %.1f, %.1f)"
-                      % (rev_name(rev) or "the", source, ox, oz))
+                print("[enclosure] PCB from %s placed in the assembly with %s (board origin %.1f, %.1f)"
+                      % (source, shell_name(rev), ox, oz))
             except Exception as e:  # keep the enclosure-only assembly
                 print("[enclosure] WARNING: could not place PCB from %s in assembly: %s" % (source, e), file=sys.stderr)
         name = "assembly" + suffix(rev)
@@ -517,7 +568,7 @@ def main():
         if with_pcb:
             what = "with PCB" + (" from " + source if rev else "")
         else:
-            what = ("no %s PCB found" % rev_name(rev)) if rev else ""
+            what = "no %s PCB found" % (rev_name(rev) or "matching")
         if missing:
             what += ("; " if what else "") + "missing: " + ", ".join(missing)
         alabel = "Assembly" + (", " + rev_name(rev) if rev else "") + (" (%s)" % what if what else "")
@@ -528,6 +579,7 @@ def main():
         manifest["assembly"] = {"key": "assembly", "label": d["label"], "file": d["file"], "pcb": d["pcb"]}
         if None not in assemblies:
             manifest["assembly"]["variants"] = assemblies
+    manifest["warnings"] = warnings
     with open(os.path.join(out_dir, "parts.json"), "w") as f:
         json.dump(manifest, f, indent=1)
     print("[enclosure] wrote %d part GLBs + %d assemblies (%s) to %s" % (
