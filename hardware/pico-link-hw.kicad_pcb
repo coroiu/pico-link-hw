@@ -1083,7 +1083,7 @@
 		(descr "Resistor SMD 0402 (1005 Metric), square (rectangular) end terminal, IPC_7351 nominal, (Body size source: IPC-SM-782 page 72, https://www.pcb-3d.com/wordpress/wp-content/uploads/ipc-sm-782a_amendment_1_and_2.pdf), generated with kicad-footprint-generator")
 		(tags "resistor")
 		(property "Reference" "R501"
-			(at 0 -1.17 180)
+			(at 2.8 0 90)
 			(layer "F.SilkS")
 			(uuid "7eeb2f2a-4bf8-4263-ba64-e44886d7b69e")
 			(effects

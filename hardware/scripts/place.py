@@ -166,7 +166,7 @@ J401_X, J401_Y = 61.25 + J401_DX, 37.0 - J401_RAISE
 # and LED_K / LED_A climbed a wall of F.Cu up to it; 30 Freerouting attempts
 # gave no accepted routing. Now the cluster is placed UNTURNED (BOOST_DXY as
 # is), so the feedback resistor R501 is at the BOTTOM, just above C401
-# (courtyards 0.23mm apart) and ~4mm from pin 39: LED_K is one short 45-degree
+# (courtyards 0.32mm apart) and ~4mm from pin 39: LED_K is one short 45-degree
 # run plus a level stub. U501 (rot 0) has FB at its south-west corner next to
 # R501, SW at its north-west corner toward L501, so the switching node is
 # still the far side from LED_K (L501 nudged up L501_DY for >= 1.2mm,
@@ -536,7 +536,10 @@ for _ref, (_dx, _dy, _rot) in BOOST_DXY.items():
 
 REF_TEXT = {"L101": (CX + 3.0, L101_CRT_BOTTOM - 2 * L101_CRT - 0.8),
             "R104": (CX + 7.4, CY - 7.14), "C105": (CX + 7.4, CY - 6.11),
-            "U401": (J401_X + 3.75, J401_Y - 5.4)}
+            "U401": (J401_X + 3.75, J401_Y - 5.4),
+            # pilink-d3o: R501's default reference (under the part) lands on
+            # C401's pads; read vertically in the gap west of R501 instead.
+            "R501": (P["R501"][0] - 2.8, P["R501"][1], 90)}
 # B.Cu parts packed too tightly for a readable reference on B.SilkS (every
 # spot overlaps a neighbour's pad or silk): reference hidden on silk, it is
 # still on B.Fab and in the CPL.

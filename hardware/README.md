@@ -2247,7 +2247,7 @@ D501's anode pad. (The feasibility note on the bead expected J401 x L501
 and U401 x L501 instead; L501 is clear in both layouts.) The cluster now
 sits above the USB group (x 61..77, y 12.1..20.7), **unturned**
 (`BOOST_DXY` as is, no 180-degree turn). R501, the feedback resistor, is at
-its bottom, 0.23mm (courtyards) above C401 and ~4mm from J501 pin 39.
+its bottom, 0.32mm (courtyards) above C401 and ~4mm from J501 pin 39.
 U501 at rot 0 has FB at its south-west corner beside R501 and SW at its
 north-west corner toward L501, so the switching node is still on the far
 side from LED_K. L501 is nudged up 0.65mm (`L501_DY`) to keep LED_K
@@ -2300,17 +2300,19 @@ with one via, as before. Ground-plane and GND-path gates pass; the antenna
 strip check passes.
 
 - `kicad-cli pcb drc --severity-all --schematic-parity --refill-zones`:
-  **76 violations, 0 errors, 0 unconnected, 0 parity**, all silkscreen
-  warnings (40 `silk_over_copper`, 34 `silk_overlap`, 2
-  `silk_edge_clearance`; master 38/34/2). `backlight_sw_vs_fb` and the J401
-  rules pass.
+  **72 violations, 0 errors, 0 unconnected, 0 parity**, all silkscreen
+  warnings (38 `silk_over_copper`, 32 `silk_overlap`, 2
+  `silk_edge_clearance`; master 38/34/2). R501's reference is set in
+  `REF_TEXT`, read vertically west of the part: its default spot fell on
+  C401's pads. `backlight_sw_vs_fb` and the J401 rules pass.
 - `kicad-cli sch erc --severity-all`: 0 errors, 24 warnings (the usual
   `isolated_pin_label`; no schematic change).
 - `netlist_check.py`: 359 pins, 0 mismatches, 0 polarity failures.
 - `check_fit.py --orientation-only` (Rev B): 15 OK, 0 FAIL, 0 WARN, 1 INFO,
   2 KNOWN.
 - `check_fit.sh --board-rev B` (this board): **146 OK, 0 FAIL**, 0 WARN, 10
-  INFO, 3 KNOWN. Tip-over front margin 3.07mm (Rev A 3.08); the USB-C cable
+  INFO, 3 KNOWN. Tip-over front margin 9.39mm (Rev A 9.40, with pilink-dfr's
+  `FRONT_FOOT_OFFSET` 6); the USB-C cable
   corridor clears the fins by 9.19mm. `--board-rev A` (tag rev-a board, same
   enclosure): **141 OK, 0 FAIL**, 0 WARN, 10 INFO, 5 KNOWN.
 
