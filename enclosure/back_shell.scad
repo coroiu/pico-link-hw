@@ -74,6 +74,8 @@ FIN_TOP_Q = 40; // [10:1:52]
 FIN_REACH = 45; // [15:1:70]
 // Radius of the fin's rounded rear tip (side view), mm: the hypotenuse rolls over this arc into the short upright heel that rises out of the rear foot pad.
 FIN_TIP_R = 6; // [2:0.5:15]
+// pilink-o9t: gap between the back plate and each fin's upper body ("wing"), mm, measured front to back (world Z) in side view. 0 = the fin is built into the back plate up to its top corner (as before). Above 0 the fin's front edge runs parallel to the back plate, this far behind it, from the top corner down to the foot rail; the rail still runs forward under the body to the front pad (FRONT_FOOT_OFFSET), and the fin meets the body only at its toe, the post rising from the rail's front into the bottom wall. The top corner keeps FIN_TOP_Q (its position along the face), so it also drops ~0.43mm per mm of setback (LEAN 30). Values between 0 and 2 are refused (a hairline slot). Default not chosen yet (side-view comparison pending).
+WING_SETBACK = 0; // [0:0.5:20]
 
 /* [Feet] */
 // Rubber foot diameter, mm.
@@ -900,6 +902,11 @@ module back_shell_local() {
 //     whose disc's front edge reaches the rear-bottom edge (Z 0), and one at
 //     the embedded corner of the two walls, so the hull fills the wedge
 //     between the vertical neck and the back plate leaning away above it.
+//   - pilink-o9t: WING_SETBACK > 0 (default 0, value still to be picked)
+//     sets the fin's upper body ("wing") back from the back plate, the rail
+//     still reaching forward to the front pad, so the fin reads as a stand
+//     the body rests on rather than a web along the back. The single hull
+//     then becomes wing + rail + post; see WING_* below.
 //   - Fin edges against the walls are embedded FIN_EMBED, deep enough that
 //     their rounding stays inside the wall (the part outside is full FIN_T);
 //     whatever the hull puts inside the cavity is clipped away.
@@ -934,9 +941,51 @@ FIN_TOE_TOP = FIN_TOE_Z >= FIN_CORNER_Z
     ? [FIN_TOE_Z, w_y(FIN_EMBED, (FIN_TOE_Z + FIN_EMBED*sin(LEAN_DEG)) / cos(LEAN_DEG))]
     : [FIN_TOE_Z, w_y((FIN_EMBED*cos(LEAN_DEG) - FIN_TOE_Z) / sin(LEAN_DEG), FIN_EMBED)];
 
+// pilink-o9t: wing set back from the back plate (WING_SETBACK > 0). The fin
+// becomes three convex pieces instead of one hull:
+//   - the wing: top corner, front edge and rear tip. Its front edge (disc
+//     front edges) runs parallel to the back plate's outer face, WING_SETBACK
+//     behind it in Z, from the top corner down to the rail's top; below that
+//     the wing's front is upright. The top corner keeps its position along
+//     the face (FIN_TOP_Q) and moves straight back along the face normal, so
+//     it ends up (WING_SETBACK + FIN_T/2) cos(LEAN) + FIN_EMBED behind its
+//     embedded position and that times sin(LEAN) lower. Keeping its Q keeps
+//     the screw-driver corridors as clear as before: they run along the
+//     normal (the H4 assert below). Holding its height instead would raise
+//     its Q by ~(WING_SETBACK + 3.6)/2 and block H4's corridor past ~8.
+//   - the rail: a FIN_T strip along the fin bottom, from the wing's front
+//     forward into the post, WING_RAIL_Y tall: the runner's ogee top
+//     (HEEL_H) plus FIN_T/2 of plain fin face, so the strip's flat top never
+//     coincides with the pad's buried top ring.
+//   - the post: the toe of the WING_SETBACK 0 fin (toe top and bottom, the
+//     walls' embedded corner, the bottom point at Z 0), i.e. the same front
+//     end, rising from the rail into the bottom wall. It is the fin's only
+//     joint to the body.
+// In side view the wing's edge, the rail's top and the post's rear face
+// bound a slot of daylight between fin and back plate, open at the top.
+// Every face of it prints upright without support: the wing's front edge
+// leans back (each layer inside the last), the post's rear face leans
+// forward, the rail's top faces up and the back plate above the slot keeps
+// its LEAN_DEG overhang. The rail's front discs sit WING_RAIL_TUCK behind the
+// post's bottom point, so the rail ends buried in the post instead of lying
+// tangent to its rear face. At 0 none of this is used: fin_plate() is the
+// single hull below, unchanged.
+WING_SETBACK_MIN = 2;
+WING_ON = WING_SETBACK > 0;
+WING_RAIL_Y = FIN_BOTTOM_Y + HEEL_H + FIN_T/2;   // rail top, world Y
+WING_RAIL_TUCK = 0.5;
+WING_RAIL_FRONT_Z = -FIN_T/2 - WING_RAIL_TUCK;  // rail's front disc centres
+// Wing front edge: disc centre Z at height y (the back plate's outer face is
+// Z = -y tan(LEAN)); in the local frame that is bz = WING_FRONT_BZ.
+function wing_front_z(y) = -y * tan(LEAN_DEG) - WING_SETBACK - FIN_T/2;
+WING_FRONT_BZ = -(WING_SETBACK + FIN_T/2) * cos(LEAN_DEG);
+WING_FOOT_Z = wing_front_z(WING_RAIL_Y);         // wing front, at the rail's top and below
+FIN_TOP_W = WING_ON ? [w_z(FIN_TOP_Q, WING_FRONT_BZ), w_y(FIN_TOP_Q, WING_FRONT_BZ)]
+                    : [FIN_TOP_Z, FIN_TOP_Y];   // top corner [Z, Y]
+
 // Rear tip: arc centre, then the tangent from the top corner onto the arc.
 HEEL_C = [REAR_FOOT_Z + FIN_TIP_R, FIN_BOTTOM_Y + HEEL_H];   // [Z, Y]
-HEEL_D = [FIN_TOP_Z, FIN_TOP_Y] - HEEL_C;
+HEEL_D = FIN_TOP_W - HEEL_C;
 HEEL_TANGENT_A = atan2(HEEL_D[1], HEEL_D[0]) + acos(FIN_TIP_R / norm(HEEL_D));  // arc runs 180 -> this
 HEEL_ARC_N = 12;
 
@@ -951,9 +1000,13 @@ assert(FOOT_PAD_D > FIN_T, "foot pad narrower than the fin");
 assert(FIN_TOP_Q <= FACE_H - WALL_T, "fin top corner above the top wall");
 assert(FIN_TOP_Y < BODY_TOP_Y, "fin top would show above the body in the front view");
 assert(FIN_OFFSET_X + FOOT_PAD_D/2 <= FACE_W/2 - CORNER_R, "fin/pad would show beside the body in the front view");
-assert(norm(HEEL_D) > FIN_TIP_R && HEEL_TANGENT_A < 180 && HEEL_C[0] < FIN_TOP_Z,
+assert(norm(HEEL_D) > FIN_TIP_R && HEEL_TANGENT_A < 180 && HEEL_C[0] < FIN_TOP_W[0],
        "fin reach too short for its height / FIN_TIP_R too large: no rounded triangle");
 assert(REAR_FOOT_Z + FOOT_PAD_D/2 < FRONT_FOOT_Z - FOOT_PAD_D/2, "front and rear pads overlap");
+assert(!WING_ON || WING_SETBACK >= WING_SETBACK_MIN,
+       str("WING_SETBACK: 0, or at least ", WING_SETBACK_MIN, "mm (a narrower slot is a hairline)"));
+assert(!WING_ON || (WING_FOOT_Z > HEEL_C[0] && WING_FOOT_Z < WING_RAIL_FRONT_Z),
+       "WING_SETBACK too large for FIN_REACH / FIN_TIP_R: no wing left ahead of the rear tip, or no rail");
 
 // Side-view hull vertices as [Z, Y].
 function fin_vertices() = concat(
@@ -967,6 +1020,25 @@ function fin_vertices() = concat(
         HEEL_C + FIN_TIP_R * [cos(a), sin(a)] ]   // heel top, rolling over into the hypotenuse
 );
 
+// pilink-o9t (WING_SETBACK > 0): the three pieces described above, [Z, Y].
+function heel_vertices() =
+    [ for (i = [0 : HEEL_ARC_N]) let(a = 180 - i * (180 - HEEL_TANGENT_A) / HEEL_ARC_N)
+        HEEL_C + FIN_TIP_R * [cos(a), sin(a)] ];
+function wing_vertices() = concat(
+    [FIN_TOP_W,                              // top corner, WING_SETBACK behind the back plate
+     [WING_FOOT_Z, WING_RAIL_Y],             // front edge meets the rail's top
+     [WING_FOOT_Z, FIN_BOTTOM_Y],
+     [REAR_FOOT_Z, FIN_BOTTOM_Y]],           // heel bottom, on the rear foot's axis
+    heel_vertices());
+function rail_vertices() =
+    [[WING_FOOT_Z,       FIN_BOTTOM_Y], [WING_FOOT_Z,       WING_RAIL_Y],
+     [WING_RAIL_FRONT_Z, FIN_BOTTOM_Y], [WING_RAIL_FRONT_Z, WING_RAIL_Y]];
+function post_vertices() =
+    [FIN_TOE_TOP,
+     [FIN_CORNER_Z, FIN_CORNER_Y],
+     [FIN_TOE_Z,    FIN_BOTTOM_Y],
+     [-FIN_T/2,     FIN_BOTTOM_Y]];
+
 // A thin horizontal disc (Ø FIN_T) at world (x, y, z). Discs on the fin
 // bottom sit on it (y up); the rest are centred.
 module fin_disc(x, z, y) {
@@ -975,7 +1047,9 @@ module fin_disc(x, z, y) {
 }
 
 module fin_plate(x) {
-    hull() for (p = fin_vertices()) fin_disc(x, p[0], p[1]);
+    hull() for (p = WING_ON ? wing_vertices() : fin_vertices()) fin_disc(x, p[0], p[1]);
+    for (piece = WING_ON ? [rail_vertices(), post_vertices()] : [])
+        hull() for (p = piece) fin_disc(x, p[0], p[1]);
 }
 
 // ---------------------------------------------------------------------
@@ -1110,7 +1184,7 @@ DRIVER_MARGIN = 1.0;
 for (i = [0 : len(PCB_MOUNT_HOLES_FACE) - 1]) {
     p = PCB_MOUNT_HOLES_FACE[i];
     clear_x = min([ for (x = FIN_X) abs(p[0] - x) ]) >= max(FIN_T, FOOT_PAD_D)/2 + CBORE_D/2 + DRIVER_MARGIN;
-    clear_q = p[1] - CBORE_D/2 >= FIN_TOP_Q + FIN_T/2 + DRIVER_MARGIN;
+    clear_q = p[1] - CBORE_D/2 >= FIN_TOP_Q + FIN_T/2 + DRIVER_MARGIN;   // also holds for a set-back wing: its corner keeps FIN_TOP_Q (pilink-o9t)
     assert(clear_x || clear_q, str("a fin blocks screw access to mounting hole H", i + 1));
 }
 // Counterbore and clearance hole vs the boss (pilink-8hx.7).
@@ -1383,8 +1457,11 @@ assert(usbc_open_left - fin_inner_left >= 5 && fin_inner_right - usbc_open_right
 echo(str("Pigtail notch to nearest fin: ", PIGTAIL_NOTCH_X0 - (FIN_X[1] + FOOT_PAD_D/2), " mm in X, ",
          FACE_H - WALL_T - FIN_TOP_Q, " mm in Q below the top wall's inner face"));
 echo(str("BODY_T (sanity check vs. ADR ~14mm): ", BODY_T));
-echo(str("Fins: X ", FIN_X, ", top corner Q ", FIN_TOP_Q, " (world Y ", FIN_TOP_Y, ", Z ", FIN_TOP_Z,
+echo(str("Fins: X ", FIN_X, ", top corner Q ", FIN_TOP_Q, " (world Y ", FIN_TOP_W[1], ", Z ", FIN_TOP_W[0],
          "), bottom Y ", FIN_BOTTOM_Y, ", feet Z ", FRONT_FOOT_Z, " / ", REAR_FOOT_Z, ", pad d ", FOOT_PAD_D));
+if (WING_ON)
+    echo(str("[pilink-o9t] wing set back ", WING_SETBACK, " (perpendicular gap ", WING_SETBACK*cos(LEAN_DEG),
+             "): wing front face at the rail top Z ", WING_FOOT_Z + FIN_T/2, ", rail top Y ", WING_RAIL_Y));
 // pilink-3ym: USB-C cable-vs-table numbers at the raised J401 (Qface 16 on
 // Rev A, 23.5 on Rev B since pilink-d3o; computed from USBC_QFACE),
 // same method as enclosure/README.md's pilink-8ry section (boot = 2D offset

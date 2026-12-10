@@ -791,6 +791,68 @@ cuts it back to 0.4mm below it, as it already did for the pad past ~11.
 estimate (assumed densities, not a weighed part); whether it fixes the
 forward tipping is for a real print to show.
 
+### Wing set back from the back plate: `WING_SETBACK` (`pilink-o9t`)
+
+**New `[Fins]` parameter, default 0 (the value is still to be picked from
+side-view renders).** The user found the fins read as bolted solidly to the
+back plate for their full height and asked for a "floating" look: the fin's
+upper body ("wing") set back from the back plate, the foot rail still
+reaching forward to the front pad. At 0 nothing changes: `PART=back_shell`
+renders the same facets as master (Rev A and Rev B, compared as sets of
+oriented facets; the STL bytes differ only in facet order, which master
+itself doesn't keep stable between two runs).
+
+Above 0 the fin is three convex pieces instead of one hull:
+
+- **Wing**: its front edge runs parallel to the back plate, `WING_SETBACK`
+  behind it (horizontal, in side view; the perpendicular gap is that times
+  cos `LEAN_DEG`), from the top corner down to the rail. The top corner
+  keeps `FIN_TOP_Q`, its position along the face, and moves straight back
+  along the face normal, so it also drops ~0.43mm per mm of setback. That
+  keeps the screw-driver corridors as clear as before, since they run along
+  the normal. Holding the corner's height instead would raise its Q by
+  ~(setback + 3.6)/2 and block H4's corridor (Q 50.5, 2.25mm from the left
+  fin in X) past a setback of ~8.
+- **Rail**: a `FIN_T` strip on the fin bottom from the wing forward, as
+  tall as the runner pad's ogee plus `FIN_T/2` (5.45mm above the fin
+  bottom, world Y -0.55 at `FLOAT_GAP` 6, just under the rear-bottom edge).
+- **Post**: the old fin's toe, unchanged (same hull points), rising from
+  the rail's front into the bottom wall. It is now the fin's **only joint
+  to the body**: ~9mm of shell outline (2mm up the back plate, 6.9mm along
+  the bottom wall), `FIN_T` wide, instead of ~47mm.
+
+Nothing in it needs support printed upright: the wing's front edge leans
+back (each layer inside the last), the post's rear face leans forward, the
+rail's top faces up, and the back plate over the slot keeps its 30°
+overhang. The step from the wing's edge onto the rail is a plain concave
+corner. It isn't an overhang, so it got no fillet; that keeps the step the
+user asked to see. Setbacks between 0 and 2 are refused (assert): the slot
+would be a hairline.
+
+LEAN 30, `FLOAT_GAP` 6, `FRONT_FOOT_OFFSET` 6, scad echo / fins-only STLs
+(1.24 g/cm³):
+
+| `WING_SETBACK` | 0 (master) | 5 | 10 | 15 |
+|---|---|---|---|---|
+| wing top, world Y | 35.53 | 31.83 | 29.66 | 27.50 |
+| slot width at the rail top (Z) | none | 3.07 | 8.07 | 13.07 |
+| both fins | 11.0 g | 9.6 g | 8.6 g | 7.8 g |
+
+The feet don't move, so the tip-over edges and the body-only margins are
+the same; only the with-fins figures shift by the lighter fins.
+
+Checked: `PART=back_shell` renders, 0 warnings, simple solid at setbacks
+2, 3, 5, 10, 15, 20, and at 10 with Rev B, `FRONT_FOOT_OFFSET` -3 / 0 / 15,
+LEAN 15 with `FLOAT_GAP` 0, LEAN 40, the bottom fill on, and the boss and
+flare foot styles; also at 5 with `FLOAT_GAP` 0. 1 is refused by the
+assert. A mid-plane section at 5 shows the slot closed cleanly by the rail
+top and the post's rear face, with no notch. `check_fit.sh` runs at the
+default, i.e. at 0.
+
+**Not print- or load-tested.** The smaller joint is the trade-off: the
+post's 9mm is what carries the body and resists a knock on a wing, in
+layer lines that run across it.
+
 ### Raised stance and USB-C shroud (`pilink-ipr`)
 
 Two changes the user asked for together (2026-12-08), both in
