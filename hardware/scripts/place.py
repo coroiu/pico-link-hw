@@ -582,6 +582,22 @@ TP_LABELS = [("TP201", "GND", -2.0, 0), ("TP202", "3V3", -2.0, 0),
              ("TP1", "5V", 0, -1.5), ("TP2", "3V3", 0, -1.5), ("TP3", "GND", 0, -1.5),
              ("TP101", "1V1", 2.0, 0), ("TP102", "GND", 2.0, 0)]
 
+# pilink-jo5: J102 (GPIO expansion header, pilink-ogk) pin names, in the same
+# B.SilkS style as TP_LABELS: the back is where the DNP header's through-hole
+# pins get soldered, and on the front there is no room (SW303's pads and silk
+# leave ~1mm left of the header, the display panel shadow starts 1.3mm right
+# of it). Each label is the pad's own net, shortened (+3V3 -> 3V3,
+# GPIOnn -> GPnn), so it follows any pin re-assignment in the schematic.
+# Odd pins (left column) are labelled on their left, even pins on their right.
+J102_LABEL_NET = {"+3V3": "3V3", "GND": "GND"}  # plus GPIOnn -> GPnn
+J102_LABEL_GAP = 0.25    # label edge to its own pad's copper, mm
+# Minimum gap from a label to any other B-side copper pad. SW303's S1/S2
+# through-hole pads sit 1.6mm left of J102's left column, level with the
+# GP12-GP18 rows, so those labels are nudged up/down (least distance first,
+# at most J102_LABEL_MAX_DY) until they clear them by this much.
+J102_LABEL_CLEAR = 0.1
+J102_LABEL_MAX_DY = 0.6  # keeps a label well inside its own 2.54mm row
+
 
 def auto_orient(fp, target):
     """Rotate fp (0/90/180/270) so its pad 1 is the pad nearest target."""
@@ -650,6 +666,56 @@ def resync(board, ref, libname, fpname):
             new.GetField(name).SetText(old.GetField(name).GetText())
     board.Remove(old)
     print(f"{ref}: reloaded from {libname}:{fpname}")
+
+
+def back_silk_text(board, label, pos):
+    """A B.SilkS label in the board's pin-label style (0.8mm, 0.12mm stroke,
+    mirrored so it reads from the back), centred on pos."""
+    t = pcbnew.PCB_TEXT(board)
+    t.SetText(label)
+    t.SetLayer(pcbnew.B_SilkS)
+    t.SetMirrored(True)
+    t.SetTextSize(pcbnew.VECTOR2I(MM(0.8), MM(0.8)))
+    t.SetTextThickness(MM(0.12))
+    t.SetPosition(pos)
+    return t
+
+
+def label_j102(board):
+    """pilink-jo5: one B.SilkS label beside each J102 pad (see J102_LABEL_*)."""
+    fp = board.FindFootprintByReference("J102")
+    pads = list(fp.Pads())
+    mid_x = sum(p.GetPosition().x for p in pads) / len(pads)
+    # other copper exposed on the back (the labels' own pads are handled by
+    # J102_LABEL_GAP; tented vias are under solder mask, so silk may cross)
+    blockers = [p.GetBoundingBox() for f in board.GetFootprints() if f is not fp
+                for p in f.Pads() if p.IsOnLayer(pcbnew.B_Cu)]
+    clear = MM(J102_LABEL_CLEAR)
+    step = MM(0.02)
+    dys = sorted((s * i * step for i in range(int(J102_LABEL_MAX_DY / 0.02) + 1)
+                  for s in (1, -1)), key=abs)
+    for pad in pads:
+        net = pad.GetNetname()
+        label = J102_LABEL_NET.get(net) or (
+            "GP" + net[4:] if net.startswith("GPIO") and net[4:].isdigit() else None)
+        if label is None:
+            sys.exit(f"J102 pad {pad.GetNumber()}: no silk label for net {net!r}")
+        t = back_silk_text(board, label, pad.GetPosition())
+        box, pb = t.GetEffectiveTextShape().BBox(), pad.GetBoundingBox()
+        if pad.GetPosition().x < mid_x:   # left column: label ends left of the pad
+            dx = pb.GetLeft() - MM(J102_LABEL_GAP) - box.GetRight()
+        else:                             # right column: label starts right of it
+            dx = pb.GetRight() + MM(J102_LABEL_GAP) - box.GetLeft()
+        for dy in dys:
+            b = pcbnew.BOX2I(box.GetPosition() + pcbnew.VECTOR2I(int(dx), int(dy)),
+                             box.GetSize())
+            b.Inflate(clear)
+            if not any(b.Intersects(k) for k in blockers):
+                break
+        else:
+            sys.exit(f"J102 pad {pad.GetNumber()}: no clear spot for its {label!r} label")
+        t.Move(pcbnew.VECTOR2I(int(dx), int(dy)))
+        board.Add(t)
 
 
 def main():
@@ -763,15 +829,9 @@ def main():
     for ref, label, dx, dy in TP_LABELS:
         fp = board.FindFootprintByReference(ref)
         fp.Reference().SetVisible(False)
-        t = pcbnew.PCB_TEXT(board)
-        t.SetText(label)
-        t.SetLayer(pcbnew.B_SilkS)
-        t.SetMirrored(True)
-        t.SetTextSize(pcbnew.VECTOR2I(MM(0.8), MM(0.8)))
-        t.SetTextThickness(MM(0.12))
         c = fp.GetPosition()
-        t.SetPosition(pcbnew.VECTOR2I(c.x + MM(dx), c.y + MM(dy)))
-        board.Add(t)
+        board.Add(back_silk_text(board, label, pcbnew.VECTOR2I(c.x + MM(dx), c.y + MM(dy))))
+    label_j102(board)
 
     # pilink-2wq: reference-designator silk around the VREG block, set
     # absolutely so it clears L101's silk/outline and the neighbours' refs.
