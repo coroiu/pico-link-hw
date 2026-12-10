@@ -2343,6 +2343,23 @@ Pin 1 is the square pad, at the top (toward the board's top edge). Each
 GPIO row is an even/odd pair, so every I2C pair (SDA even, SCL odd) sits on
 one row.
 
+**Pin labels (`pilink-jo5`).** Every pad has its name on **B.SilkS**
+(`3V3`, `GND`, `GP12`..`GP19`), in the test pads' style (0.8mm text, 0.12mm
+stroke, mirrored to read from the back): odd pins to the left of the left
+column, even pins to the right of the right column, text box 0.25mm from the pad.
+The back is the side the pins are soldered on (the front only has the pin-1
+marker): there is no room on the front, where SW303's pads and outline
+leave ~1mm left of the header and the display panel shadow starts 1.3mm to
+its right. `place.py` (`label_j102`) takes each label from the pad's own
+net, so they follow any pin swap, and nudges a label up or down, least
+distance first, until it clears other B-side copper pads by 0.1mm: SW303's
+S1/S2 through-hole pads sit 1.6mm left of the left column, level with the
+GPIO rows, which moves GP12 / GP14 / GP16 / GP18 by -0.08 / +0.56 / -0.16 /
++0.44mm (each label centre stays within its own pad's height). Measured from the
+copper: 0.117mm (GP12 to SW303.S2) is the closest any label comes to a pad
+other than its own. Several labels cross tented GND vias and B.Cu tracks,
+which are under solder mask, so DRC doesn't flag them.
+
 **Why GPIO12-GPIO19.** They are a contiguous block of spare GPIOs on U101's
 west edge (pads 11-19), facing the free strip where J102 sits, and together
 they carry every peripheral the spare pins can offer that the board isn't
@@ -2495,6 +2512,7 @@ passing, no hand finishing. The session is `routing/accepted.ses`.
 
 Still needs a human: a KiCad GUI look at J102 and the re-routed west side
 of U101 (the schematic sheet too: no rasterised check was possible here);
-the J102 silkscreen (pin 1 marker, no pin labels on the board); a printed
+the J102 silkscreen (pin 1 marker on the front; per-pin labels on the back
+since `pilink-jo5`, see above); a printed
 check that wires soldered into J102 clear the closed case, and a Rev B
 board.
