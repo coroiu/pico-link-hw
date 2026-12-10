@@ -846,8 +846,12 @@ Checked: `PART=back_shell` renders, 0 warnings, simple solid at setbacks
 LEAN 15 with `FLOAT_GAP` 0, LEAN 40, the bottom fill on, and the boss and
 flare foot styles; also at 5 with `FLOAT_GAP` 0. 1 is refused by the
 assert. A mid-plane section at 5 shows the slot closed cleanly by the rail
-top and the post's rear face, with no notch. `check_fit.sh` runs at the
-default, i.e. at 0.
+top and the post's rear face, with no notch. `check_fit.sh` checks the
+default (0): 0 FAIL for Rev A (141 OK) and Rev B (146 OK). A one-off Rev A
+run with the default set to 15 (not committed) also gave 141 OK, 0 FAIL:
+H4's driver corridor 7.75mm from the fins (7.77 at 0), front margin with
+fins 11.17mm (11.29), back-tip press 3.56 N (3.68), knob roll 3.18x / 1.87x
+(3.30x / 1.94x), all from the 3.2 g lighter fins.
 
 **Not print- or load-tested.** The smaller joint is the trade-off: the
 post's 9mm is what carries the body and resists a knock on a wing, in
