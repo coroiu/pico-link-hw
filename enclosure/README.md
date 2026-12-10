@@ -791,6 +791,93 @@ cuts it back to 0.4mm below it, as it already did for the pad past ~11.
 estimate (assumed densities, not a weighed part); whether it fixes the
 forward tipping is for a real print to show.
 
+### Floating rail: `RAIL_OVERHANG` (`pilink-o9t`)
+
+**New Customizer parameter, default 0 (no change); the value is the
+owner's pick after the comparison renders.** The fins read as bolted solidly
+to the case. What a viewer actually sees planting into the case is the
+fin's front upright, where the runner turns up into the bottom wall at the
+front pad (`FIN_TOE_Z`); the big hypotenuse panel is behind the body.
+`RAIL_OVERHANG` moves that upright back by its value while the runner and
+the front pad stay exactly where `FRONT_FOOT_OFFSET` puts them, so the rail
+reaches forward under the body on its own with daylight above it, and the
+fin rises into the case further back.
+
+How it's built (`back_shell.scad`, "Rear fin stand"): the upright's two hull
+points sit at `FIN_POST_Z = FIN_TOE_Z - RAIL_OVERHANG`, and the two points that
+carried the fin's front into the walls' corner and to Z 0 on the bottom are
+pulled back to the upright when they'd be ahead of it. The runner isn't
+touched: ahead of the upright its own ogee section (9.3mm wide on the bed,
+3.95mm tall, a 2.9mm crest) is the cantilever that carries the front pad. A
+concave fillet (`rail_root_fillet()`, radius up to 2mm, in the fins' Ø
+`FIN_T` disc language) rounds the inside corner where the rail meets the
+upright: that root carries the front foot's reaction as a bending moment,
+and a sharp inside corner is where a crack would start. The fillet is kept
+to half the daylight at the upright, so it never closes the gap. At 0 none
+of this changes anything: `PART=back_shell`, `PART=assembly` and the
+Customizer copy render the same facet set as before (8612 / 9124 / 8612
+triangles, compared vertex for vertex). Runner only: with boss or flare pads
+there's no rail to carry the front pad, so an assert stops the render.
+
+LEAN 30, FLOAT 6, `FRONT_FOOT_OFFSET` 6 (scad echo; fins rendered alone and
+weighed at 1.24 g/cm3; body 82 g, CoG world Z -4.80, 37.3mm above the table
+from `check_fit.sh`):
+
+| `RAIL_OVERHANG` | **0 (default, = before)** | 3 | 6 | 10 | 15 |
+|---|---|---|---|---|---|
+| upright's front face, world Z | 5.95 | 2.95 | -0.05 | -4.05 | -9.05 |
+| upright rises into | bottom wall | bottom wall | back wall, at the rear-bottom edge | back wall | back wall |
+| root fillet R | none | 1.5 | 1.07 | 2.0 | 2.0 |
+| fin-to-body joint, side view | 42.6mm | 39.1mm | 33.8mm | 25.8mm | 15.8mm |
+| fins (both) | 11.04 g | 10.90 g | 10.77 g | 10.47 g | 9.81 g |
+| front tip margin, no fins / with fins | 9.40 / 11.29mm | 9.40 / 11.31 | 9.40 / 11.32 | 9.40 / 11.33 | 9.40 / 11.33 |
+| rail root stress, 10 N on one front foot | none | 0.9 MPa | 2.6 MPa | 4.9 MPa | 7.7 MPa |
+
+**The tip-over margin doesn't change.** The front feet don't move, and the
+body CoG leaves the fins out. With the fins counted it rises by a few
+hundredths: the material removed is ahead of the CoG.
+
+**The daylight is small at this stance.** The rail's crest is 3.95mm above
+the fin bottom, i.e. world Y -2.05 at `FLOAT_GAP` 6, and the body's lowest
+point (the `REAR_EDGE_FLAT_W` flat on the rear-bottom edge) is at Y 1.08. So
+the slot between rail and body is about 3.1mm at the rear-bottom edge,
+growing forward as the bottom wall rises at 30° (5.5mm over the pad's front
+edge) and backward up the back wall. A lower stance leaves less: at
+`FLOAT_GAP` ~3 the crest reaches the flat, and below that the rail runs
+into the bottom wall ahead of the upright (still one solid), so only the
+stretch behind the body's rear edge stays open.
+
+**Structure.** The cantilever itself is not the problem. The runner's
+section is I = 27.6 mm4 (section modulus 17.7 mm3 at the bed side, the side
+in tension), and it lies flat on the bed, so the bending runs along the
+print lines, the strong direction. The table row is a 10 N load on one
+front foot, applied at the foot's front edge (a hand pressing down on the
+unit; standing on its own, each front foot carries ~0.4 N): 7.7 MPa at 15,
+a small fraction of PLA's ~50 MPa, with under 0.1mm of deflection at the
+tip (E 3.5 GPa). **The real cost is the fin's joint to the body.** Up to ~6 the
+upright still rises into the bottom wall and the fin keeps most of its
+joint. Past that it rises behind the body into the back wall, the wedge
+that used to fill up to the walls' corner goes, and the joint shortens by
+1 / sin(LEAN) = 2mm per mm: 42.6mm at 0, 25.8 at 10, 15.8 at 15, all of it
+high on the back wall. The whole body then hangs on that edge, including
+sideways loads (knob detent torque, a bump) that bend a 3mm-thin fin at
+its root. 10 is plausible but worth a printed sample before trusting it.
+15 is not recommended without one. Not modelled: impact (a knock on the
+rail tip now has a free lever up to the upright), and creep.
+
+**Printing.** No new overhang. The rail lies on the bed, the fillet faces
+up, and the upright's front is vertical. The bottom wall above the slot
+already needs slicer support (`BOTTOM_FILL` off). That support now also
+stands on the rail's crest inside a ~3mm slot, which may be fiddly to pick
+out and may scar the crest.
+
+Checked: `PART=back_shell` at 0.5, 3, 6, 10, 15 (LEAN 30), 8 (LEAN 40), 10
+(LEAN 15, FLOAT 0, offset 6), 3 (offset 0) and 4 (offset 12) renders with
+0 warnings as a simple solid. `check_fit.sh`'s fin sweep gained LEAN 30
+FLOAT 6 at `RAIL_OVERHANG` 6 and 15, and LEAN 15 FLOAT 0 offset 6 at 10.
+Side, close-up side, rear 3/4 and front 3/4 renders at 0 / 3 / 6 / 10 / 15
+against master were looked at (not committed). **Not print-tested.**
+
 ### Raised stance and USB-C shroud (`pilink-ipr`)
 
 Two changes the user asked for together (2026-12-08), both in
@@ -1007,7 +1094,9 @@ comes from the feet alone), `FIN_T`, `FIN_OFFSET_X`, `FIN_TOP_Q`,
 (the front pad's front edge relative to the rear-bottom edge, + =
 forward under the body; 6 by default since `pilink-dfr`, was 0 = flush
 behind it; derived from the pad diameter so it holds for any
-`FOOT_DIA`/rim/clearance and any lean; slider -10..15), `FIN_TIP_R` (6, the rear tip's round-over),
+`FOOT_DIA`/rim/clearance and any lean; slider -10..15), `RAIL_OVERHANG`
+(how far the runner reaches ahead of the fin's front upright; 0 by default,
+slider 0..15, runner only, see "Floating rail" above), `FIN_TIP_R` (6, the rear tip's round-over),
 `FOOT_H` (display only: the assembly view's rubber feet; no printed geometry
 uses it), `SHOW_FEET`, `PART`. Asserts stop a render that would put a fin
 above or beside the body in the front view, crowd the USB-C opening (< 5mm),
@@ -1023,7 +1112,8 @@ at LEAN 15 x FLOAT 0 / 5 (offset 6) and LEAN 20 x FLOAT 0 (offset 3), which
 the offset-0 pads couldn't stand at:
 all eight are watertight, the fin bottoms land at Y = -FLOAT_GAP and the rear
 end at Z = -49.65 in every case (side- and front-view PNGs were also looked
-at).
+at). Since `pilink-o9t` the sweep also covers `RAIL_OVERHANG`: LEAN 30
+FLOAT 6 at 6 and 15, and LEAN 15 FLOAT 0 (offset 6) at 10.
 
 **Front view.** The fins themselves are hidden behind the body. What a
 straight-on (horizontal) front view can see, per `check_fit.sh` (body box

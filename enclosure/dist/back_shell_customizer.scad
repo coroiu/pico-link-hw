@@ -101,6 +101,8 @@ FOOT_PAD_ROUND = 1.6; // [0.5:0.1:3]
 FOOT_FLARE_LEN = 14; // [6:0.5:30]
 // Front foot pad: position of the pad disc's FRONT edge relative to the body's rear-bottom edge, mm (+ = forward, under the body). 0 = flush behind that edge, the whole pad under the fin (user decision 2026-11-17), at any LEAN_DEG / FOOT_DIA. 6 (pilink-dfr, user decision 2026-12-09): the pad's front 6mm under the body, forward tip-over margin 9.40mm / 14.1 deg of tilt (3.40mm / 5.2 deg at 0; check_fit.sh, fill off). Each +1 adds ~1mm of margin. The fin's front edge follows the pad's front edge up into the bottom wall at any value >= 0.
 FRONT_FOOT_OFFSET = 6; // [-10:0.5:15]
+// pilink-o9t: how far the foot rail runs on ahead of the fin's front upright, mm -- the upright (where the rail turns up into the body) moves this far back, the rail and front pad stay at FRONT_FOOT_OFFSET, so the rail reaches forward under the body on its own with daylight above it. 0 = the upright rises flush from the pad's front edge, exactly as before. runner only. The rail lies on the bed, so this is not a print overhang. Past ~6 the upright is behind the body and meets the back wall higher up: the fin's joint to the body shortens by ~2mm per mm (scad echo), see enclosure/README.md.
+RAIL_OVERHANG = 0; // [0:0.5:15]
 // Rubber foot height, mm -- DISPLAY ONLY (assembly view); no printed geometry uses it.
 FOOT_H = 2.0; // [0.5:0.1:8]
 // Show the rubber feet in the assembly view.
@@ -1209,6 +1211,17 @@ module back_shell_local() {
 //     whose disc's front edge reaches the rear-bottom edge (Z 0), and one at
 //     the embedded corner of the two walls, so the hull fills the wedge
 //     between the vertical neck and the back plate leaning away above it.
+//   - pilink-o9t (RAIL_OVERHANG, default 0 = all of the above unchanged): the
+//     fins read as solidly bolted on, the user wanted a floating look. The
+//     part a viewer sees planting into the case is the upright at the front
+//     (the hypotenuse panel is behind the body), so that upright moves back
+//     RAIL_OVERHANG while the runner and the front pad stay put: the rail
+//     reaches forward under the body on its own, with daylight between it
+//     and the body, and turns up into the fin behind a small concave fillet.
+//     Past RAIL_OVERHANG ~6 (LEAN 30, FRONT_FOOT_OFFSET 6) the upright is
+//     behind the rear-bottom edge and rises into the back wall instead, the
+//     wedge fill up to the walls' corner goes, and the fin's joint to the
+//     body shortens by 1 / sin(LEAN_DEG) per mm (FIN_JOINT_LEN, echoed).
 //   - Fin edges against the walls are embedded FIN_EMBED, deep enough that
 //     their rounding stays inside the wall (the part outside is full FIN_T);
 //     whatever the hull puts inside the cavity is clipped away.
@@ -1237,11 +1250,46 @@ BODY_TOP_Y = w_y(FACE_H, 0);             // back-top edge: lowest point of the t
 // Toe top: where the vertical front end (at FIN_TOE_Z, flush with the pad's
 // front edge) meets the embed line in the bottom wall -- or in the back wall,
 // for a pad behind the corner (small/negative FRONT_FOOT_OFFSET).
+// pilink-o9t: the upright is at FIN_POST_Z = FIN_TOE_Z - RAIL_OVERHANG (the
+// same point at 0), so its top is found for any Z.
 FIN_CORNER_Z = w_z(FIN_EMBED, FIN_EMBED);
 FIN_CORNER_Y = w_y(FIN_EMBED, FIN_EMBED);
-FIN_TOE_TOP = FIN_TOE_Z >= FIN_CORNER_Z
-    ? [FIN_TOE_Z, w_y(FIN_EMBED, (FIN_TOE_Z + FIN_EMBED*sin(LEAN_DEG)) / cos(LEAN_DEG))]
-    : [FIN_TOE_Z, w_y((FIN_EMBED*cos(LEAN_DEG) - FIN_TOE_Z) / sin(LEAN_DEG), FIN_EMBED)];
+function fin_upright_top(z) = z >= FIN_CORNER_Z
+    ? [z, w_y(FIN_EMBED, (z + FIN_EMBED*sin(LEAN_DEG)) / cos(LEAN_DEG))]
+    : [z, w_y((FIN_EMBED*cos(LEAN_DEG) - z) / sin(LEAN_DEG), FIN_EMBED)];
+FIN_POST_Z   = FIN_TOE_Z - RAIL_OVERHANG;      // the fin's front upright (hull vertex Z; its face is FIN_T/2 ahead)
+FIN_POST_TOP = fin_upright_top(FIN_POST_Z);    // = the toe top at RAIL_OVERHANG 0
+
+// pilink-o9t: floating rail. With RAIL_OVERHANG > 0 nothing of the fin plate
+// lies ahead of FIN_POST_Z: the two hull points that carried its front edge
+// into the walls' corner and to Z 0 on the bottom are pulled back to the
+// upright when they would be ahead of it (FIN_FRONT_* below; at 0 they are the
+// pilink-s98 points, untouched, so the default renders the same CSG). The
+// runner (foot_form) is not changed: it still runs the full length to the
+// front pad, and ahead of the upright it carries the front pad on its own.
+// Its top there is the runner's top ring, FIN_T - 2 FOOT_HIDE wide at
+// FIN_CREST_Y (HEEL_H above the bottom). Where the rail meets the upright a
+// concave fillet of radius RAIL_ROOT_R (rail_root_fillet()) rounds the
+// inside corner: the root of the cantilever carries the front foot's whole
+// reaction as a bending moment, and a sharp corner is where a crack would
+// start. The fillet stays small enough to leave half the daylight between
+// the rail and the body open at the upright (RAIL_ROOT_WINDOW).
+FIN_FRONT_CORNER_Z = RAIL_OVERHANG > 0 ? min(FIN_CORNER_Z, FIN_POST_Z) : FIN_CORNER_Z;
+FIN_FRONT_BOTTOM_Z = RAIL_OVERHANG > 0 ? min(-FIN_T/2, FIN_POST_Z) : -FIN_T/2;
+FIN_CREST_Y = FIN_BOTTOM_Y + HEEL_H;
+// Lowest point of the body's outline at world Z (the sharp rear-bottom edge;
+// REAR_EDGE_FLAT_W's flat only raises it): bottom wall ahead of Z 0, back wall behind.
+function body_low_y(z) = z >= 0 ? z * tan(LEAN_DEG) : -z / tan(LEAN_DEG);
+RAIL_ROOT_WINDOW = body_low_y(FIN_POST_Z + FIN_T/2) - FIN_CREST_Y;   // daylight above the rail at the upright's face
+RAIL_ROOT_R_MAX = 2.0;     // style choice: about the pad's own ogee radii (FOOT_PAD_ROUND 1.6, fillet 1.55)
+RAIL_ROOT_R = min(RAIL_ROOT_R_MAX, RAIL_OVERHANG / 2, RAIL_ROOT_WINDOW / 2);
+// The fin's joint to the body in side view: the embedded edge from the top
+// corner down the back wall, plus along the bottom wall when the upright
+// meets that. Shrinks fast once the upright is behind the body's rear-bottom
+// edge (it then meets the back wall 1 / sin(LEAN_DEG) mm higher per mm).
+FIN_POST_TOP_Q = FIN_POST_Z >= FIN_CORNER_Z ? FIN_EMBED : (FIN_EMBED*cos(LEAN_DEG) - FIN_POST_Z) / sin(LEAN_DEG);
+FIN_JOINT_LEN = (FIN_TOP_Q - FIN_POST_TOP_Q)
+              + (FIN_POST_Z >= FIN_CORNER_Z ? (FIN_POST_Z - FIN_CORNER_Z) / cos(LEAN_DEG) : 0);
 
 // Rear tip: arc centre, then the tangent from the top corner onto the arc.
 HEEL_C = [REAR_FOOT_Z + FIN_TIP_R, FIN_BOTTOM_Y + HEEL_H];   // [Z, Y]
@@ -1263,14 +1311,25 @@ assert(FIN_OFFSET_X + FOOT_PAD_D/2 <= FACE_W/2 - CORNER_R, "fin/pad would show b
 assert(norm(HEEL_D) > FIN_TIP_R && HEEL_TANGENT_A < 180 && HEEL_C[0] < FIN_TOP_Z,
        "fin reach too short for its height / FIN_TIP_R too large: no rounded triangle");
 assert(REAR_FOOT_Z + FOOT_PAD_D/2 < FRONT_FOOT_Z - FOOT_PAD_D/2, "front and rear pads overlap");
+// pilink-o9t
+assert(RAIL_OVERHANG >= 0, "RAIL_OVERHANG must be >= 0");
+assert(RAIL_OVERHANG == 0 || FOOT_STYLE == "runner",
+       "RAIL_OVERHANG needs FOOT_STYLE runner: boss/flare front pads have no rail to carry them ahead of the fin");
+assert(RAIL_OVERHANG == 0 || (FIN_POST_TOP[1] <= FIN_TOP_Y - FIN_T && FIN_POST_Z > HEEL_C[0]),
+       "RAIL_OVERHANG moves the fin's upright up to its top corner: no fin left");
+assert(RAIL_OVERHANG == 0 || RAIL_ROOT_WINDOW > 0, "rail top above the body at the fin's upright");
+echo(str("[pilink-o9t] RAIL_OVERHANG ", RAIL_OVERHANG, ": fin upright face at world Z ", FIN_POST_Z + FIN_T/2,
+         " (pad front ", FRONT_FOOT_OFFSET, "), meets the ", FIN_POST_Z >= FIN_CORNER_Z ? "bottom" : "back",
+         " wall; rail top Y ", FIN_CREST_Y, ", daylight above it at the upright ", RAIL_ROOT_WINDOW,
+         ", root fillet R ", RAIL_OVERHANG > 0 ? RAIL_ROOT_R : 0, "; fin-to-body joint (side view) ", FIN_JOINT_LEN, " mm"));
 
 // Side-view hull vertices as [Z, Y].
 function fin_vertices() = concat(
     [[FIN_TOP_Z, FIN_TOP_Y],              // top corner, inside the back wall
-     FIN_TOE_TOP,                         // toe top, inside the bottom wall above the pad's front edge
-     [FIN_CORNER_Z, FIN_CORNER_Y],        // the walls' embedded corner: fills up to the back plate
-     [FIN_TOE_Z,    FIN_BOTTOM_Y],        // toe bottom, disc front edge at the pad's front edge (less FOOT_HIDE)
-     [-FIN_T/2,     FIN_BOTTOM_Y],        // bottom, disc front edge at the rear-bottom edge (Z 0)
+     FIN_POST_TOP,                        // toe top, inside the bottom wall above the pad's front edge (pilink-o9t: above the upright)
+     [FIN_FRONT_CORNER_Z, FIN_CORNER_Y],  // the walls' embedded corner: fills up to the back plate
+     [FIN_POST_Z,   FIN_BOTTOM_Y],        // toe bottom, disc front edge at the pad's front edge (less FOOT_HIDE; pilink-o9t: less RAIL_OVERHANG)
+     [FIN_FRONT_BOTTOM_Z, FIN_BOTTOM_Y],  // bottom, disc front edge at the rear-bottom edge (Z 0)
      [REAR_FOOT_Z,  FIN_BOTTOM_Y]],       // heel bottom, on the rear foot's axis
     [ for (i = [0 : HEEL_ARC_N]) let(a = 180 - i * (180 - HEEL_TANGENT_A) / HEEL_ARC_N)
         HEEL_C + FIN_TIP_R * [cos(a), sin(a)] ]   // heel top, rolling over into the hypotenuse
@@ -1285,6 +1344,26 @@ module fin_disc(x, z, y) {
 
 module fin_plate(x) {
     hull() for (p = fin_vertices()) fin_disc(x, p[0], p[1]);
+}
+
+// pilink-o9t: concave fillet between the rail's top and the fin's upright,
+// in the same Ø FIN_T disc language as the plate (its outline is the arc
+// below, pushed FIN_T/2 forward like the plate's own front face). The arc is
+// tangent to lines FOOT_HIDE inside the upright and the rail top, so it
+// never lies on either surface; the region under it is a fan of convex
+// hulls from a point inside both.
+RAIL_ROOT_N = 8;   // arc segments
+module rail_root_fillet(x) {
+    if (RAIL_OVERHANG > 0 && RAIL_ROOT_R > 0) {
+        r = RAIL_ROOT_R;
+        o = [FIN_POST_Z - FOOT_HIDE + r, FIN_CREST_Y - FOOT_HIDE + r];   // arc centre [Z, Y]
+        c = [FIN_POST_Z - 1, FIN_CREST_Y - 1];                           // fan apex, inside the upright and the rail
+        for (i = [0 : RAIL_ROOT_N - 1]) hull() {
+            fin_disc(x, c[0], c[1]);
+            for (k = [i, i + 1]) let(a = k * 90 / RAIL_ROOT_N)
+                fin_disc(x, o[0] - r * cos(a), o[1] - r * sin(a));
+        }
+    }
 }
 
 // ---------------------------------------------------------------------
@@ -1397,6 +1476,7 @@ module fins() {
             for (x = FIN_X) {
                 fin_plate(x);
                 foot_pads(x);
+                rail_root_fillet(x);   // pilink-o9t: nothing at RAIL_OVERHANG 0
             }
         }
         rotate([-LEAN_DEG, 0, 0]) {
