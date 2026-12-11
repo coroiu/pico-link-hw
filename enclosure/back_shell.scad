@@ -96,6 +96,10 @@ FOOT_FLARE_LEN = 14; // [6:0.5:30]
 FRONT_FOOT_OFFSET = 6; // [-10:0.5:15]
 // pilink-o9t: how far the foot rail runs on ahead of the fin's front upright, mm -- the upright (where the rail turns up into the body) moves this far back, the rail and front pad stay at FRONT_FOOT_OFFSET, so the rail reaches forward under the body on its own with daylight above it. 0 = the upright rises flush from the pad's front edge, exactly as before. runner only. The rail lies on the bed, so this is not a print overhang. Past ~6 the upright is behind the body and meets the back wall higher up: the fin's joint to the body shortens by ~2mm per mm (scad echo), see enclosure/README.md.
 RAIL_OVERHANG = 0; // [0:0.5:15]
+// pilink-o9t: leans the fin's front upright forward by up to this angle from vertical, degrees, above the rail's top (the pivot), so the rail still runs RAIL_OVERHANG ahead of it at rail level while the upright meets the body lower down and the fin's joint to the body grows. At RAIL_OVERHANG 10, straight style (measured fin cross-section at the back wall, per fin): 94.7 mm2 upright, 105.2 at 15 (+11%), 111.2 at 30 (+17%), 115.7 at 45 (+22%; 140.1 at RAIL_OVERHANG 0); the slot's height at the upright drops from 9.1mm to 6.2 / 4.5 / 3.3. 0 = vertical, exactly as with RAIL_OVERHANG alone. Needs RAIL_OVERHANG > 0. It is the face's print overhang, so it is capped at PRINT_MAX_OVERHANG (asserted). See enclosure/README.md.
+ROOT_RAKE = 0; // [0:1:45]
+// pilink-o9t: shape of the raked face (only with ROOT_RAKE > 0). straight: one flat face leaning ROOT_RAKE all the way up from the rail's top: the longest joint for a given overhang. curved: a circular arc, vertical at the rail's top (a square root corner, full 2mm fillet) and leaning ROOT_RAKE where it meets the body: a softer look and more slot left open, but a shorter joint at the same ROOT_RAKE (RAIL_OVERHANG 10, 45 deg: 108.9 mm2 vs 115.7 straight; 30 deg: 105.5 vs 111.2). Both print without support up to ROOT_RAKE. See enclosure/README.md.
+ROOT_RAKE_STYLE = "straight"; // [straight, curved]
 // Rubber foot height, mm -- DISPLAY ONLY (assembly view); no printed geometry uses it.
 FOOT_H = 2.0; // [0.5:0.1:8]
 // Show the rubber feet in the assembly view.
@@ -948,8 +952,43 @@ FIN_CORNER_Y = w_y(FIN_EMBED, FIN_EMBED);
 function fin_upright_top(z) = z >= FIN_CORNER_Z
     ? [z, w_y(FIN_EMBED, (z + FIN_EMBED*sin(LEAN_DEG)) / cos(LEAN_DEG))]
     : [z, w_y((FIN_EMBED*cos(LEAN_DEG) - z) / sin(LEAN_DEG), FIN_EMBED)];
-FIN_POST_Z   = FIN_TOE_Z - RAIL_OVERHANG;      // the fin's front upright (hull vertex Z; its face is FIN_T/2 ahead)
-FIN_POST_TOP = fin_upright_top(FIN_POST_Z);    // = the toe top at RAIL_OVERHANG 0
+FIN_POST_Z   = FIN_TOE_Z - RAIL_OVERHANG;      // the fin's front upright at the rail's top (hull vertex Z; its face is FIN_T/2 ahead)
+FIN_CREST_Y = FIN_BOTTOM_Y + HEEL_H;           // the rail's top (the runner's top ring)
+
+// pilink-o9t: raked root (ROOT_RAKE, ROOT_RAKE_STYLE). The upright's face
+// leans forward above the rail's top, so it meets the walls lower down: a
+// longer fin-to-body joint (FIN_JOINT_LEN). The rail's top at
+// [FIN_POST_Z, FIN_CREST_Y] stays the pivot in both styles, so the rail's
+// free length there, the slot's opening at rail level and the cantilever
+// carrying the front pad stay what RAIL_OVERHANG makes them.
+//   straight: the vertex line leans ROOT_RAKE from vertical through the
+//     pivot. Below it the line runs on back-down to the fin bottom, inside
+//     the runner (pad-wide there), so the plate's hull stays convex and
+//     nothing below the rail's top changes in view.
+//   curved: the plate keeps its vertical upright, and a web ahead of it
+//     (root_web()) carries the face along a circular arc, vertical at the
+//     pivot and leaning ROOT_RAKE where it meets the body (ROOT_ARC_*).
+// Either way ROOT_RAKE is the face's steepest lean, i.e. its print overhang.
+// fin_front_z(y): the plate's front vertex line at height y; exactly
+// FIN_POST_Z unless straight-raked.
+ROOT_STRAIGHT = ROOT_RAKE > 0 && ROOT_RAKE_STYLE == "straight";
+ROOT_CURVED   = ROOT_RAKE > 0 && ROOT_RAKE_STYLE == "curved";
+ROOT_RAKE_T = ROOT_STRAIGHT ? tan(ROOT_RAKE) : 0;
+function fin_front_z(y) = ROOT_STRAIGHT ? FIN_POST_Z + (y - FIN_CREST_Y) * ROOT_RAKE_T : FIN_POST_Z;
+// Where the line through [z0, y0] with dZ/dY = t meets the embed lines, as
+// local [Qface, bz]: the back wall's (bz = FIN_EMBED) when it passes behind
+// the walls' embedded corner, else the bottom wall's (Qface = FIN_EMBED).
+// For the upright (t 0) this is the point fin_upright_top() gives.
+function embed_hit_qb(z0, y0, t) = z0 + (FIN_CORNER_Y - y0) * t < FIN_CORNER_Z
+    ? [(FIN_EMBED*cos(LEAN_DEG) - z0 + (y0 - FIN_EMBED*sin(LEAN_DEG)) * t)
+         / (sin(LEAN_DEG) + cos(LEAN_DEG) * t), FIN_EMBED]
+    : [FIN_EMBED, (z0 + FIN_EMBED*sin(LEAN_DEG) + (FIN_EMBED*cos(LEAN_DEG) - y0) * t)
+         / (cos(LEAN_DEG) - sin(LEAN_DEG) * t)];
+FIN_POST_TOP_QB = embed_hit_qb(FIN_POST_Z, FIN_CREST_Y, ROOT_RAKE_T);
+FIN_POST_TOP = ROOT_STRAIGHT
+    ? [w_z(FIN_POST_TOP_QB[0], FIN_POST_TOP_QB[1]), w_y(FIN_POST_TOP_QB[0], FIN_POST_TOP_QB[1])]
+    : fin_upright_top(FIN_POST_Z);             // = the toe top at RAIL_OVERHANG 0
+FIN_POST_BOTTOM_Z = fin_front_z(FIN_BOTTOM_Y); // = FIN_POST_Z unless straight-raked
 
 // pilink-o9t: floating rail. With RAIL_OVERHANG > 0 nothing of the fin plate
 // lies ahead of FIN_POST_Z: the two hull points that carried its front edge
@@ -965,22 +1004,62 @@ FIN_POST_TOP = fin_upright_top(FIN_POST_Z);    // = the toe top at RAIL_OVERHANG
 // reaction as a bending moment, and a sharp corner is where a crack would
 // start. The fillet stays small enough to leave half the daylight between
 // the rail and the body open at the upright (RAIL_ROOT_WINDOW).
-FIN_FRONT_CORNER_Z = RAIL_OVERHANG > 0 ? min(FIN_CORNER_Z, FIN_POST_Z) : FIN_CORNER_Z;
-FIN_FRONT_BOTTOM_Z = RAIL_OVERHANG > 0 ? min(-FIN_T/2, FIN_POST_Z) : -FIN_T/2;
-FIN_CREST_Y = FIN_BOTTOM_Y + HEEL_H;
+// (ROOT_RAKE: the same, against the raked line at the corner's / the
+// bottom's height.)
+FIN_FRONT_CORNER_Z = RAIL_OVERHANG > 0 ? min(FIN_CORNER_Z, fin_front_z(FIN_CORNER_Y)) : FIN_CORNER_Z;
+FIN_FRONT_BOTTOM_Z = RAIL_OVERHANG > 0 ? min(-FIN_T/2, FIN_POST_BOTTOM_Z) : -FIN_T/2;
 // Lowest point of the body's outline at world Z (the sharp rear-bottom edge;
 // REAR_EDGE_FLAT_W's flat only raises it): bottom wall ahead of Z 0, back wall behind.
 function body_low_y(z) = z >= 0 ? z * tan(LEAN_DEG) : -z / tan(LEAN_DEG);
 RAIL_ROOT_WINDOW = body_low_y(FIN_POST_Z + FIN_T/2) - FIN_CREST_Y;   // daylight above the rail at the upright's face
+// ROOT_RAKE: where the face (FIN_T/2 ahead of the vertex line) meets the
+// body's outline (the same sharp-edge outline as body_low_y).
+ROOT_FACE_Z0 = FIN_POST_Z + FIN_T/2;           // the face at the rail's top
+//   straight: on the back wall if that hit is above the rear-bottom edge.
+ROOT_FACE_HIT_Y_BACK = (FIN_CREST_Y * ROOT_RAKE_T - ROOT_FACE_Z0) / (ROOT_RAKE_T + tan(LEAN_DEG));
+//   curved: the face's arc, Z = ROOT_FACE_Z0 + R (1 - cos a), Y = FIN_CREST_Y
+//   + R sin a, meets the outline at a = ROOT_RAKE; solve for R against the
+//   back wall, else the bottom wall. ROOT_ARC_END: that point on the vertex
+//   arc, from where its tangent runs on into the wall to the embed line.
+ROOT_ARC_RB = ROOT_CURVED ? (-ROOT_FACE_Z0 - FIN_CREST_Y * tan(LEAN_DEG))
+                            / (1 - cos(ROOT_RAKE) + tan(LEAN_DEG) * sin(ROOT_RAKE)) : 0;
+ROOT_ARC_R = !ROOT_CURVED ? 0
+    : FIN_CREST_Y + ROOT_ARC_RB * sin(ROOT_RAKE) >= 0 ? ROOT_ARC_RB
+    : (FIN_CREST_Y / tan(LEAN_DEG) - ROOT_FACE_Z0) / (1 - cos(ROOT_RAKE) - sin(ROOT_RAKE) / tan(LEAN_DEG));
+ROOT_ARC_N = 12;   // arc segments
+function root_arc(a) = [FIN_POST_Z + ROOT_ARC_R * (1 - cos(a)), FIN_CREST_Y + ROOT_ARC_R * sin(a)];
+ROOT_ARC_END = root_arc(ROOT_RAKE);
+ROOT_ARC_TOP_QB = embed_hit_qb(ROOT_ARC_END[0], ROOT_ARC_END[1], tan(ROOT_RAKE));
+ROOT_TOP_QB = ROOT_CURVED ? ROOT_ARC_TOP_QB : FIN_POST_TOP_QB;   // the joint's lower end
+// The slot's height at the upright: from the rail's top up the face to the
+// body. = RAIL_ROOT_WINDOW at ROOT_RAKE 0.
+ROOT_FACE_WINDOW = ROOT_CURVED ? ROOT_ARC_R * sin(ROOT_RAKE)
+    : (ROOT_STRAIGHT
+       ? (ROOT_FACE_HIT_Y_BACK >= 0 ? ROOT_FACE_HIT_Y_BACK
+          : (ROOT_FACE_Z0 - FIN_CREST_Y * ROOT_RAKE_T) * tan(LEAN_DEG) / (1 - ROOT_RAKE_T * tan(LEAN_DEG)))
+       : body_low_y(ROOT_FACE_Z0)) - FIN_CREST_Y;
+// ...and how far forward it gets there (world Z of the face's top).
+ROOT_FACE_HIT_Z = ROOT_CURVED ? ROOT_FACE_Z0 + ROOT_ARC_R * (1 - cos(ROOT_RAKE))
+                              : ROOT_FACE_Z0 + ROOT_FACE_WINDOW * ROOT_RAKE_T;
 RAIL_ROOT_R_MAX = 2.0;     // style choice: about the pad's own ogee radii (FOOT_PAD_ROUND 1.6, fillet 1.55)
-RAIL_ROOT_R = min(RAIL_ROOT_R_MAX, RAIL_OVERHANG / 2, RAIL_ROOT_WINDOW / 2);
+// Upright or curved, the fillet's corner is 90 deg (the arc starts
+// vertical) and r is kept to half the rail's free run and half the slot's
+// height (curved: also a third of the arc's radius, so it stays a small
+// round inside the big one). Straight-raked, the corner is 90 - ROOT_RAKE
+// deg; its tangent points sit r / tan(half that) from the corner and are
+// kept to half the rail's free run and half the face's free length.
+RAIL_ROOT_TAN = tan((90 - ROOT_RAKE) / 2);
+RAIL_ROOT_R = ROOT_STRAIGHT
+    ? min(RAIL_ROOT_R_MAX, RAIL_OVERHANG / 2 * RAIL_ROOT_TAN, ROOT_FACE_WINDOW / cos(ROOT_RAKE) / 2 * RAIL_ROOT_TAN)
+    : ROOT_CURVED
+    ? min(RAIL_ROOT_R_MAX, RAIL_OVERHANG / 2, ROOT_FACE_WINDOW / 2, ROOT_ARC_R / 3)
+    : min(RAIL_ROOT_R_MAX, RAIL_OVERHANG / 2, RAIL_ROOT_WINDOW / 2);
 // The fin's joint to the body in side view: the embedded edge from the top
 // corner down the back wall, plus along the bottom wall when the upright
 // meets that. Shrinks fast once the upright is behind the body's rear-bottom
-// edge (it then meets the back wall 1 / sin(LEAN_DEG) mm higher per mm).
-FIN_POST_TOP_Q = FIN_POST_Z >= FIN_CORNER_Z ? FIN_EMBED : (FIN_EMBED*cos(LEAN_DEG) - FIN_POST_Z) / sin(LEAN_DEG);
-FIN_JOINT_LEN = (FIN_TOP_Q - FIN_POST_TOP_Q)
-              + (FIN_POST_Z >= FIN_CORNER_Z ? (FIN_POST_Z - FIN_CORNER_Z) / cos(LEAN_DEG) : 0);
+// edge (it then meets the back wall 1 / sin(LEAN_DEG) mm higher per mm);
+// ROOT_RAKE brings its lower end back down.
+FIN_JOINT_LEN = (FIN_TOP_Q - ROOT_TOP_QB[0]) + (ROOT_TOP_QB[1] - FIN_EMBED);
 
 // Rear tip: arc centre, then the tangent from the top corner onto the arc.
 HEEL_C = [REAR_FOOT_Z + FIN_TIP_R, FIN_BOTTOM_Y + HEEL_H];   // [Z, Y]
@@ -1006,20 +1085,36 @@ assert(REAR_FOOT_Z + FOOT_PAD_D/2 < FRONT_FOOT_Z - FOOT_PAD_D/2, "front and rear
 assert(RAIL_OVERHANG >= 0, "RAIL_OVERHANG must be >= 0");
 assert(RAIL_OVERHANG == 0 || FOOT_STYLE == "runner",
        "RAIL_OVERHANG needs FOOT_STYLE runner: boss/flare front pads have no rail to carry them ahead of the fin");
-assert(RAIL_OVERHANG == 0 || (FIN_POST_TOP[1] <= FIN_TOP_Y - FIN_T && FIN_POST_Z > HEEL_C[0]),
+assert(RAIL_OVERHANG == 0 || (FIN_POST_TOP[1] <= FIN_TOP_Y - FIN_T && FIN_POST_BOTTOM_Z > HEEL_C[0]),
        "RAIL_OVERHANG moves the fin's upright up to its top corner: no fin left");
 assert(RAIL_OVERHANG == 0 || RAIL_ROOT_WINDOW > 0, "rail top above the body at the fin's upright");
-echo(str("[pilink-o9t] RAIL_OVERHANG ", RAIL_OVERHANG, ": fin upright face at world Z ", FIN_POST_Z + FIN_T/2,
-         " (pad front ", FRONT_FOOT_OFFSET, "), meets the ", FIN_POST_Z >= FIN_CORNER_Z ? "bottom" : "back",
-         " wall; rail top Y ", FIN_CREST_Y, ", daylight above it at the upright ", RAIL_ROOT_WINDOW,
-         ", root fillet R ", RAIL_OVERHANG > 0 ? RAIL_ROOT_R : 0, "; fin-to-body joint (side view) ", FIN_JOINT_LEN, " mm"));
+assert(ROOT_RAKE >= 0, "ROOT_RAKE must be >= 0");
+assert(ROOT_RAKE_STYLE == "straight" || ROOT_RAKE_STYLE == "curved", "ROOT_RAKE_STYLE: straight or curved");
+assert(ROOT_RAKE == 0 || RAIL_OVERHANG > 0,
+       "ROOT_RAKE needs RAIL_OVERHANG > 0: with the upright on the pad's front edge there is no slot to rake into");
+assert(ROOT_RAKE <= PRINT_MAX_OVERHANG,
+       "ROOT_RAKE: the raked face overhangs the slot above the rail beyond PRINT_MAX_OVERHANG");
+assert(ROOT_RAKE < 90 - LEAN_DEG, "ROOT_RAKE: the raked face no longer meets the bottom wall");
+assert(ROOT_RAKE == 0 || ROOT_FACE_WINDOW > 0, "ROOT_RAKE: the raked face meets the body below the rail's top");
+// With a small RAIL_OVERHANG the raked face meets the bottom wall, which
+// rises forward, so it can run on past the pad's front edge: no rail left
+// reaching ahead of the fin, the point of RAIL_OVERHANG.
+assert(ROOT_RAKE == 0 || ROOT_FACE_HIT_Z <= FRONT_FOOT_OFFSET,
+       "ROOT_RAKE: the raked face reaches ahead of the front pad (lower ROOT_RAKE or raise RAIL_OVERHANG)");
+echo(str("[pilink-o9t] RAIL_OVERHANG ", RAIL_OVERHANG, ", ROOT_RAKE ", ROOT_RAKE,
+         ROOT_RAKE > 0 ? str(" ", ROOT_RAKE_STYLE) : "",
+         ": fin upright face at world Z ", FIN_POST_Z + FIN_T/2, " at the rail top",
+         " (pad front ", FRONT_FOOT_OFFSET, "), meets the ", ROOT_TOP_QB[1] > FIN_EMBED ? "bottom" : "back",
+         " wall; rail top Y ", FIN_CREST_Y, ", daylight above it at the upright ", ROOT_FACE_WINDOW,
+         ", root fillet R ", RAIL_OVERHANG > 0 ? RAIL_ROOT_R : 0, ROOT_CURVED ? str(", face arc R ", ROOT_ARC_R) : "",
+         "; fin-to-body joint (side view) ", FIN_JOINT_LEN, " mm"));
 
 // Side-view hull vertices as [Z, Y].
 function fin_vertices() = concat(
     [[FIN_TOP_Z, FIN_TOP_Y],              // top corner, inside the back wall
      FIN_POST_TOP,                        // toe top, inside the bottom wall above the pad's front edge (pilink-o9t: above the upright)
      [FIN_FRONT_CORNER_Z, FIN_CORNER_Y],  // the walls' embedded corner: fills up to the back plate
-     [FIN_POST_Z,   FIN_BOTTOM_Y],        // toe bottom, disc front edge at the pad's front edge (less FOOT_HIDE; pilink-o9t: less RAIL_OVERHANG)
+     [FIN_POST_BOTTOM_Z, FIN_BOTTOM_Y],   // toe bottom, disc front edge at the pad's front edge (less FOOT_HIDE; pilink-o9t: less RAIL_OVERHANG, and on the raked line)
      [FIN_FRONT_BOTTOM_Z, FIN_BOTTOM_Y],  // bottom, disc front edge at the rear-bottom edge (Z 0)
      [REAR_FOOT_Z,  FIN_BOTTOM_Y]],       // heel bottom, on the rear foot's axis
     [ for (i = [0 : HEEL_ARC_N]) let(a = 180 - i * (180 - HEEL_TANGENT_A) / HEEL_ARC_N)
@@ -1043,16 +1138,50 @@ module fin_plate(x) {
 // tangent to lines FOOT_HIDE inside the upright and the rail top, so it
 // never lies on either surface; the region under it is a fan of convex
 // hulls from a point inside both.
+// ROOT_RAKE straight: the corner is 90 - ROOT_RAKE deg, so the arc runs over
+// 90 + ROOT_RAKE deg, from the raked line (angle -ROOT_RAKE, measured as
+// below) round to the rail top (90); its centre is r above the rail line,
+// r / RAIL_ROOT_TAN ahead of the corner where the two inset lines cross.
+// ROOT_RAKE curved: the fillet is tangent to the inset rail line and, from
+// inside, to the face's arc grown by FOOT_HIDE (same centre, ROOT_ARC_R +
+// FOOT_HIDE), so it runs from the rail round onto the arc, starting just
+// short of vertical.
 RAIL_ROOT_N = 8;   // arc segments
 module rail_root_fillet(x) {
     if (RAIL_OVERHANG > 0 && RAIL_ROOT_R > 0) {
         r = RAIL_ROOT_R;
-        o = [FIN_POST_Z - FOOT_HIDE + r, FIN_CREST_Y - FOOT_HIDE + r];   // arc centre [Z, Y]
-        c = [FIN_POST_Z - 1, FIN_CREST_Y - 1];                           // fan apex, inside the upright and the rail
+        h = FOOT_HIDE;
+        dz = ROOT_CURVED ? sqrt(pow(ROOT_ARC_R + h - r, 2) - pow(r - h, 2)) : 0;
+        o = ROOT_STRAIGHT                                                // arc centre [Z, Y]
+            ? [fin_front_z(FIN_CREST_Y - h) - h / cos(ROOT_RAKE) + r / RAIL_ROOT_TAN, FIN_CREST_Y - h + r]
+            : ROOT_CURVED
+            ? [FIN_POST_Z + ROOT_ARC_R - dz, FIN_CREST_Y - h + r]
+            : [FIN_POST_Z - FOOT_HIDE + r, FIN_CREST_Y - FOOT_HIDE + r];
+        a0 = ROOT_STRAIGHT ? -ROOT_RAKE : ROOT_CURVED ? atan2(h - r, dz) : 0;   // start angle, at the face
+        c = [fin_front_z(FIN_CREST_Y - 1) - 1, FIN_CREST_Y - 1];          // fan apex, inside the upright and the rail
         for (i = [0 : RAIL_ROOT_N - 1]) hull() {
             fin_disc(x, c[0], c[1]);
-            for (k = [i, i + 1]) let(a = k * 90 / RAIL_ROOT_N)
+            for (k = [i, i + 1]) let(a = ROOT_RAKE > 0 ? a0 + k * (90 - a0) / RAIL_ROOT_N
+                                                       : k * 90 / RAIL_ROOT_N)
                 fin_disc(x, o[0] - r * cos(a), o[1] - r * sin(a));
+        }
+    }
+}
+
+// pilink-o9t, ROOT_RAKE curved: the web between the plate's vertical upright
+// and the face's arc. A fan of convex hulls from the upright's top (on the
+// embed line, inside the wall) over the vertex arc from the pivot to
+// ROOT_ARC_END and on along its tangent to the embed line, all in the
+// plate's Ø FIN_T disc language, so the web's front is the arc FIN_T/2
+// ahead, like the plate's own front face.
+module root_web(x) {
+    if (ROOT_CURVED) {
+        top = [w_z(ROOT_ARC_TOP_QB[0], ROOT_ARC_TOP_QB[1]), w_y(ROOT_ARC_TOP_QB[0], ROOT_ARC_TOP_QB[1])];
+        pts = concat([ for (k = [0 : ROOT_ARC_N]) root_arc(k * ROOT_RAKE / ROOT_ARC_N) ], [top]);
+        for (i = [0 : len(pts) - 2]) hull() {
+            fin_disc(x, FIN_POST_TOP[0], FIN_POST_TOP[1]);
+            fin_disc(x, pts[i][0], pts[i][1]);
+            fin_disc(x, pts[i + 1][0], pts[i + 1][1]);
         }
     }
 }
@@ -1168,6 +1297,7 @@ module fins() {
                 fin_plate(x);
                 foot_pads(x);
                 rail_root_fillet(x);   // pilink-o9t: nothing at RAIL_OVERHANG 0
+                root_web(x);           // pilink-o9t: nothing unless ROOT_RAKE_STYLE curved
             }
         }
         rotate([-LEAN_DEG, 0, 0]) {
