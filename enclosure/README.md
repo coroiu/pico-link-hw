@@ -793,8 +793,9 @@ forward tipping is for a real print to show.
 
 ### Floating rail: `RAIL_OVERHANG` (`pilink-o9t`)
 
-**New Customizer parameter, default 0 (no change); the value is the
-owner's pick after the comparison renders.** The fins read as bolted solidly
+**New Customizer parameter. Default 22.5mm (user decision 2026-12-11, chosen
+together with `ROOT_RAKE` 36.5 straight below — see "Raked root" for why).**
+The fins read as bolted solidly
 to the case. What a viewer actually sees planting into the case is the
 fin's front upright, where the runner turns up into the bottom wall at the
 front pad (`FIN_TOE_Z`); the big hypotenuse panel is behind the body.
@@ -881,8 +882,20 @@ against master were looked at (not committed). **Not print-tested.**
 
 #### Raked root: `ROOT_RAKE`, `ROOT_RAKE_STYLE` (`pilink-o9t`)
 
-**New Customizer parameters, default 0 / straight (no change); values are
-the owner's pick after the comparison renders.** `RAIL_OVERHANG` costs joint:
+**New Customizer parameters. Default `ROOT_RAKE` 36.5, `ROOT_RAKE_STYLE`
+straight (user decision 2026-12-11), alongside `RAIL_OVERHANG` 22.5 above.**
+36.5 deg was picked to match the fin's own `FIN_TOP`-to-`FIN_POST_TOP` edge
+angle from vertical (computed directly from those two points' world
+coordinates, not estimated from a render): the raked face then reads as a
+continuation of that edge rather than an arbitrary cut. `ROOT_RAKE_STYLE`
+curved was considered but rejected at this overhang — curved's own ceiling
+(`FIN_POST_TOP[1] <= FIN_TOP_Y - FIN_T`) is `RAIL_OVERHANG` ~21 regardless of
+rake angle, well short of 22.5; straight's ceiling at 36.5 deg is ~39. At the
+chosen defaults (scad echo): fin-to-body joint (side view) 24.7mm (vs 42.6mm
+at `RAIL_OVERHANG` 0, 25.8mm at `RAIL_OVERHANG` 10 with no rake — i.e. the
+rake recovers the joint back to roughly the 10mm-overhang baseline despite
+more than doubling the overhang), daylight above the upright 13.5mm, root
+fillet R 2 (max). **Not print-tested.** `RAIL_OVERHANG` costs joint:
 past ~6 the upright rises into the back wall, and every mm further back
 moves its top 2mm up the wall. `ROOT_RAKE` leans the upright's face forward
 above the rail's top, so its top lands lower on the body, without moving the
