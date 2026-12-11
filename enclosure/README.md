@@ -791,6 +791,197 @@ cuts it back to 0.4mm below it, as it already did for the pad past ~11.
 estimate (assumed densities, not a weighed part); whether it fixes the
 forward tipping is for a real print to show.
 
+### Floating rail: `RAIL_OVERHANG` (`pilink-o9t`)
+
+**New Customizer parameter. Default 22.5mm (user decision 2026-12-11, chosen
+together with `ROOT_RAKE` 36.5 straight below — see "Raked root" for why).**
+The fins read as bolted solidly
+to the case. What a viewer actually sees planting into the case is the
+fin's front upright, where the runner turns up into the bottom wall at the
+front pad (`FIN_TOE_Z`); the big hypotenuse panel is behind the body.
+`RAIL_OVERHANG` moves that upright back by its value while the runner and
+the front pad stay exactly where `FRONT_FOOT_OFFSET` puts them, so the rail
+reaches forward under the body on its own with daylight above it, and the
+fin rises into the case further back.
+
+How it's built (`back_shell.scad`, "Rear fin stand"): the upright's two hull
+points sit at `FIN_POST_Z = FIN_TOE_Z - RAIL_OVERHANG`, and the two points that
+carried the fin's front into the walls' corner and to Z 0 on the bottom are
+pulled back to the upright when they'd be ahead of it. The runner isn't
+touched: ahead of the upright its own ogee section (9.3mm wide on the bed,
+3.95mm tall, a 2.9mm crest) is the cantilever that carries the front pad. A
+concave fillet (`rail_root_fillet()`, radius up to 2mm, in the fins' Ø
+`FIN_T` disc language) rounds the inside corner where the rail meets the
+upright: that root carries the front foot's reaction as a bending moment,
+and a sharp inside corner is where a crack would start. The fillet is kept
+to half the daylight at the upright, so it never closes the gap. At 0 none
+of this changes anything: `PART=back_shell`, `PART=assembly` and the
+Customizer copy render the same facet set as before (8612 / 9124 / 8612
+triangles, compared vertex for vertex). Runner only: with boss or flare pads
+there's no rail to carry the front pad, so an assert stops the render.
+
+LEAN 30, FLOAT 6, `FRONT_FOOT_OFFSET` 6 (scad echo; fins rendered alone and
+weighed at 1.24 g/cm3; body 82 g, CoG world Z -4.80, 37.3mm above the table
+from `check_fit.sh`):
+
+| `RAIL_OVERHANG` | **0 (default, = before)** | 3 | 6 | 10 | 15 |
+|---|---|---|---|---|---|
+| upright's front face, world Z | 5.95 | 2.95 | -0.05 | -4.05 | -9.05 |
+| upright rises into | bottom wall | bottom wall | back wall, at the rear-bottom edge | back wall | back wall |
+| root fillet R | none | 1.5 | 1.07 | 2.0 | 2.0 |
+| fin-to-body joint, side view | 42.6mm | 39.1mm | 33.8mm | 25.8mm | 15.8mm |
+| fins (both) | 11.04 g | 10.90 g | 10.77 g | 10.47 g | 9.81 g |
+| front tip margin, no fins / with fins | 9.40 / 11.29mm | 9.40 / 11.31 | 9.40 / 11.32 | 9.40 / 11.33 | 9.40 / 11.33 |
+| rail root stress, 10 N on one front foot | none | 0.9 MPa | 2.6 MPa | 4.9 MPa | 7.7 MPa |
+
+**The tip-over margin doesn't change.** The front feet don't move, and the
+body CoG leaves the fins out. With the fins counted it rises by a few
+hundredths: the material removed is ahead of the CoG.
+
+**The daylight is small at this stance.** The rail's crest is 3.95mm above
+the fin bottom, i.e. world Y -2.05 at `FLOAT_GAP` 6, and the body's lowest
+point (the `REAR_EDGE_FLAT_W` flat on the rear-bottom edge) is at Y 1.08. So
+the slot between rail and body is about 3.1mm at the rear-bottom edge,
+growing forward as the bottom wall rises at 30° (5.5mm over the pad's front
+edge) and backward up the back wall. A lower stance leaves less: at
+`FLOAT_GAP` ~3 the crest reaches the flat, and below that the rail runs
+into the bottom wall ahead of the upright (still one solid), so only the
+stretch behind the body's rear edge stays open.
+
+**Structure.** The cantilever itself is not the problem. The runner's
+section is I = 27.6 mm4 (section modulus 17.7 mm3 at the bed side, the side
+in tension), and it lies flat on the bed, so the bending runs along the
+print lines, the strong direction. The table row is a 10 N load on one
+front foot, applied at the foot's front edge (a hand pressing down on the
+unit; standing on its own, each front foot carries ~0.4 N): 7.7 MPa at 15,
+a small fraction of PLA's ~50 MPa, with under 0.1mm of deflection at the
+tip (E 3.5 GPa). **The real cost is the fin's joint to the body.** Up to ~6 the
+upright still rises into the bottom wall and the fin keeps most of its
+joint. Past that it rises behind the body into the back wall, the wedge
+that used to fill up to the walls' corner goes, and the joint shortens by
+1 / sin(LEAN) = 2mm per mm: 42.6mm at 0, 25.8 at 10, 15.8 at 15, all of it
+high on the back wall. The whole body then hangs on that edge, including
+sideways loads (knob detent torque, a bump) that bend a 3mm-thin fin at
+its root. 10 is plausible but worth a printed sample before trusting it.
+15 is not recommended without one. Not modelled: impact (a knock on the
+rail tip now has a free lever up to the upright), and creep.
+
+**Printing.** No new overhang. The rail lies on the bed, the fillet faces
+up, and the upright's front is vertical (unless `ROOT_RAKE` leans it, see
+"Raked root" below). The bottom wall above the slot
+already needs slicer support (`BOTTOM_FILL` off). That support now also
+stands on the rail's crest inside a ~3mm slot, which may be fiddly to pick
+out and may scar the crest.
+
+Checked: `PART=back_shell` at 0.5, 3, 6, 10, 15 (LEAN 30), 8 (LEAN 40), 10
+(LEAN 15, FLOAT 0, offset 6), 3 (offset 0) and 4 (offset 12) renders with
+0 warnings as a simple solid. `check_fit.sh`'s fin sweep gained LEAN 30
+FLOAT 6 at `RAIL_OVERHANG` 6 and 15, and LEAN 15 FLOAT 0 offset 6 at 10.
+Side, close-up side, rear 3/4 and front 3/4 renders at 0 / 3 / 6 / 10 / 15
+against master were looked at (not committed). **Not print-tested.**
+
+#### Raked root: `ROOT_RAKE`, `ROOT_RAKE_STYLE` (`pilink-o9t`)
+
+**New Customizer parameters. Default `ROOT_RAKE` 36.5, `ROOT_RAKE_STYLE`
+straight (user decision 2026-12-11), alongside `RAIL_OVERHANG` 22.5 above.**
+36.5 deg was picked to match the fin's own `FIN_TOP`-to-`FIN_POST_TOP` edge
+angle from vertical (computed directly from those two points' world
+coordinates, not estimated from a render): the raked face then reads as a
+continuation of that edge rather than an arbitrary cut. `ROOT_RAKE_STYLE`
+curved was considered but rejected at this overhang — curved's own ceiling
+(`FIN_POST_TOP[1] <= FIN_TOP_Y - FIN_T`) is `RAIL_OVERHANG` ~21 regardless of
+rake angle, well short of 22.5; straight's ceiling at 36.5 deg is ~39. At the
+chosen defaults (scad echo): fin-to-body joint (side view) 24.7mm (vs 42.6mm
+at `RAIL_OVERHANG` 0, 25.8mm at `RAIL_OVERHANG` 10 with no rake — i.e. the
+rake recovers the joint back to roughly the 10mm-overhang baseline despite
+more than doubling the overhang), daylight above the upright 13.5mm, root
+fillet R 2 (max). **Not print-tested.** `RAIL_OVERHANG` costs joint:
+past ~6 the upright rises into the back wall, and every mm further back
+moves its top 2mm up the wall. `ROOT_RAKE` leans the upright's face forward
+above the rail's top, so its top lands lower on the body, without moving the
+rail: the pivot is the rail's top at `FIN_POST_Z`, so the rail's free run
+there, the slot's opening at rail level and the cantilever carrying the
+front pad stay what `RAIL_OVERHANG` makes them. `ROOT_RAKE` is the face's
+steepest lean from vertical, which is also its print overhang (the fins
+print standing on their bottoms, and the face leans out over the slot), so
+an assert caps it at `PRINT_MAX_OVERHANG` (45).
+
+Two shapes (`ROOT_RAKE_STYLE`):
+
+- **straight**: the plate's front vertex line leans `ROOT_RAKE` through the
+  pivot. Below the pivot it runs on back-down to the fin bottom inside the
+  runner, so the plate's hull stays convex and nothing below the rail's top
+  changes. The inside corner between rail and face closes to 90 - `ROOT_RAKE`;
+  `rail_root_fillet()` follows it, but its radius is capped at half the
+  rail's free run and half the face's free length (2mm at 15, 1.5 at 30,
+  0.97 at 45).
+- **curved**: the plate keeps its vertical upright and `root_web()` (a fan of
+  hulls in the same disc language) fills ahead of it to a circular arc,
+  vertical at the pivot and leaning `ROOT_RAKE` where it meets the body. The
+  root corner stays 90 deg with the full 2mm fillet, made tangent to the arc.
+
+At 0 neither shape changes anything: `PART=back_shell` at `RAIL_OVERHANG` 0,
+6 and 10 and `PART=assembly` at 10 render the same facet set as before
+(8612 / 9240 / 9240 / 9752 triangles, compared vertex for vertex).
+
+LEAN 30, FLOAT 6, `FRONT_FOOT_OFFSET` 6, `RAIL_OVERHANG` 10. "Contact" is
+the fin's cross-section at the body's outer surface, measured from the
+rendered mesh (cut 0.05mm outside the back and bottom walls, per fin); the
+echoed side-view joint is the embed-line measure the `RAIL_OVERHANG` table
+uses:
+
+| | `RAIL_OVERHANG` 0 | 10, upright | straight 15 | straight 30 | straight 45 | curved 30 | curved 45 |
+|---|---|---|---|---|---|---|---|
+| contact, per fin | 140.1 mm2 | **94.7 mm2** | 105.2 (+11%) | 111.2 (+17%) | 115.7 (+22%) | 105.5 (+11%) | 108.9 (+15%) |
+| share of the area `RAIL_OVERHANG` 10 lost | | 0 | 23% | 36% | 46% | 24% | 31% |
+| side-view joint (scad echo) | 42.6mm | 25.8mm | 31.4 | 34.6 | 37.0 | 32.7 | 34.7 |
+| slot height at the upright (rail top to body) | 5.5mm | 9.1mm | 6.2 | 4.5 | 3.3 | 6.2 | 5.3 |
+| root fillet R | none | 2.0 | 2.0 | 1.5 | 0.97 | 2.0 | 2.0 |
+
+**What it buys.** Straight 30 to 45 wins back about a third to a half of
+the contact area that `RAIL_OVERHANG` 10 cost: a real gain, not a rounding
+error, but not a full recovery (115.7 vs 140.1 at 0). The added contact is
+all at the joint's lower end, nearest the rail, which is where a fin
+bending under a sideways load is most stressed. The visible cost: the slot's
+opening at rail level is unchanged (the rail still runs 10mm on its own),
+but the slot gets shallower towards the upright. At straight 45 the face
+meets the body right at the rear-bottom flat and only a small triangle of
+daylight is left behind the body's rear edge; straight 30 is a middle
+ground (the face then leans the same 30 deg as the back wall, the other
+way, so the slot behind the rear edge is a symmetric V).
+
+**Straight vs curved.** For a given overhang limit the straight face reaches
+furthest: any face that starts at the pivot and never leans more than
+`ROOT_RAKE` stays behind the straight line at `ROOT_RAKE`, so it meets the
+body higher. The arc spends its lower part near vertical, which is why
+curved 45 lands between straight 15 and 30 on contact. What it gives back:
+a deeper, softer-looking slot and a square, fully filleted root corner at
+the rail (straight 45's inside corner is a 45 deg notch with a <1mm round).
+
+**Printing.** Both shapes print without support up to `ROOT_RAKE`: the
+straight face is a constant overhang, the arc's overhang grows from 0 at
+the root to `ROOT_RAKE` at the top, and the root fillet faces up. The face
+meets the back wall in a pointed V (30 + `ROOT_RAKE` deg), whose two sides
+lean at most `ROOT_RAKE` and 30 deg, so it is self-supporting, like a
+teardrop hole's point. Rounding that top corner of the slot was considered
+and left out: any round there has a horizontal crown, i.e. a short bridge
+over the slot, which neither shape needs. The bottom wall above the slot
+still needs slicer support with `BOTTOM_FILL` off, as before.
+
+Checked: `PART=back_shell` renders with 0 warnings as a simple solid at
+`RAIL_OVERHANG` 10 with straight 15 / 30 / 45 and curved 30 / 45, at
+`RAIL_OVERHANG` 3 with straight 20 and curved 30 (the face then meets the
+bottom wall), 6 / straight 20, 15 / straight and curved 45, LEAN 40 /
+`RAIL_OVERHANG` 8 / straight 45, and LEAN 15 FLOAT 0 / 10 / curved 30. The
+asserts stop `ROOT_RAKE` with `RAIL_OVERHANG` 0, `ROOT_RAKE` past
+`PRINT_MAX_OVERHANG`, and a face that would reach the bottom wall ahead of
+the front pad's front edge (`RAIL_OVERHANG` 3 / straight 30 does: the face
+would end at Z 6.2, past the pad at 6.0). `check_fit.sh`'s fin sweep gained LEAN 30 FLOAT 6 at
+`RAIL_OVERHANG` 10 with straight and curved 45 and at 3 with straight 20,
+and LEAN 15 FLOAT 0 (offset 6) at 10 with curved 30. Close-up and full side
+views at `RAIL_OVERHANG` 10 (upright, straight 15 / 30 / 45, curved 30 / 45)
+were looked at (not committed). **Not print-tested.**
+
 ### Raised stance and USB-C shroud (`pilink-ipr`)
 
 Two changes the user asked for together (2026-12-08), both in
@@ -1007,7 +1198,12 @@ comes from the feet alone), `FIN_T`, `FIN_OFFSET_X`, `FIN_TOP_Q`,
 (the front pad's front edge relative to the rear-bottom edge, + =
 forward under the body; 6 by default since `pilink-dfr`, was 0 = flush
 behind it; derived from the pad diameter so it holds for any
-`FOOT_DIA`/rim/clearance and any lean; slider -10..15), `FIN_TIP_R` (6, the rear tip's round-over),
+`FOOT_DIA`/rim/clearance and any lean; slider -10..15), `RAIL_OVERHANG`
+(how far the runner reaches ahead of the fin's front upright; 0 by default,
+slider 0..15, runner only, see "Floating rail" above), `ROOT_RAKE` and
+`ROOT_RAKE_STYLE` (the upright's face leaned forward above the rail, 0..45
+deg, straight or curved; 0 by default, needs `RAIL_OVERHANG` > 0, see "Raked
+root" above), `FIN_TIP_R` (6, the rear tip's round-over),
 `FOOT_H` (display only: the assembly view's rubber feet; no printed geometry
 uses it), `SHOW_FEET`, `PART`. Asserts stop a render that would put a fin
 above or beside the body in the front view, crowd the USB-C opening (< 5mm),
@@ -1023,7 +1219,10 @@ at LEAN 15 x FLOAT 0 / 5 (offset 6) and LEAN 20 x FLOAT 0 (offset 3), which
 the offset-0 pads couldn't stand at:
 all eight are watertight, the fin bottoms land at Y = -FLOAT_GAP and the rear
 end at Z = -49.65 in every case (side- and front-view PNGs were also looked
-at).
+at). Since `pilink-o9t` the sweep also covers `RAIL_OVERHANG`: LEAN 30
+FLOAT 6 at 6 and 15, and LEAN 15 FLOAT 0 (offset 6) at 10; and `ROOT_RAKE`:
+LEAN 30 FLOAT 6 at `RAIL_OVERHANG` 10 with straight and curved 45 and at 3
+with straight 20, and LEAN 15 FLOAT 0 (offset 6) at 10 with curved 30.
 
 **Front view.** The fins themselves are hidden behind the body. What a
 straight-on (horizontal) front view can see, per `check_fit.sh` (body box

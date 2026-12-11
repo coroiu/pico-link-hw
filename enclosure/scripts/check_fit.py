@@ -239,17 +239,30 @@ TOUCH_TOL = 0.02  # mm
 # pilink-dfr, pads 6mm under the body; 0 = flush behind the rear-bottom edge
 # before). Offset-0 pads would tip forward below LEAN ~23, so the lower leans
 # give an explicit offset; every entry exercises the fin toe running on under
-# the bottom wall.
+# the bottom wall. pilink-o9t: an optional 4th element is RAIL_OVERHANG (the
+# fin's upright set back behind the front pad, the rail running on ahead of
+# it); 0 when left out. Optional 5th / 6th: ROOT_RAKE (the upright's face
+# raked forward, degrees; 0 when left out) and ROOT_RAKE_STYLE ("straight"
+# when left out).
 FIN_SWEEP = [(15, 0, 6), (15, 5, 6), (20, 0, 3), (25, 0, None), (25, 5, None),
-             (30, 0, None), (30, 5, None), (40, 0, None)]
+             (30, 0, None), (30, 5, None), (40, 0, None),
+             (30, 6, None, 6), (30, 6, None, 15), (15, 0, 6, 10),
+             (30, 6, None, 10, 45), (30, 6, None, 10, 45, "curved"), (30, 6, None, 3, 20),
+             (15, 0, 6, 10, 30, "curved")]
 
 
-def sweep_key(lean, gap, off):
-    return "bs_L%g_G%g" % (lean, gap) + ("" if off is None else "_F%g" % off)
+def sweep_entries():
+    return [tuple(e) + (None, None, None, 0, 0, "straight")[len(e):] for e in FIN_SWEEP]
 
 
-def sweep_label(lean, gap, off):
-    return "LEAN %g FLOAT %g" % (lean, gap) + ("" if off is None else " FRONT_FOOT_OFFSET %g" % off)
+def sweep_key(lean, gap, off, ro=0, rk=0, st="straight"):
+    return "bs_L%g_G%g" % (lean, gap) + ("" if off is None else "_F%g" % off) + ("" if not ro else "_R%g" % ro) + \
+        ("" if not rk else "_K%g%s" % (rk, "c" if st == "curved" else ""))
+
+
+def sweep_label(lean, gap, off, ro=0, rk=0, st="straight"):
+    return "LEAN %g FLOAT %g" % (lean, gap) + ("" if off is None else " FRONT_FOOT_OFFSET %g" % off) + \
+        ("" if not ro else " RAIL_OVERHANG %g" % ro) + ("" if not rk else " ROOT_RAKE %g %s" % (rk, st))
 
 # Mass model for the tip-over estimate (pilink-s98). Printed parts are taken
 # as solid (2mm walls are mostly perimeters); envelope boxes over-fill their
@@ -1413,12 +1426,16 @@ def main():
             jobs += [("back_shell[assembly]", scad, [], "bs_asm"),
                      ("back_shell[PART=back_shell]", scad, ['PART="back_shell"'], "bs_back")]
             # pilink-s98: the fin stand must regenerate from LEAN_DEG / FLOAT_GAP
-            for lean, gap, off in FIN_SWEEP:
+            for lean, gap, off, ro, rk, st in sweep_entries():
                 defs = ['PART="back_shell"', "LEAN_DEG=%g" % lean, "FLOAT_GAP=%g" % gap]
                 if off is not None:
                     defs.append("FRONT_FOOT_OFFSET=%g" % off)
-                jobs.append(("back_shell[PART=back_shell %s]" % sweep_label(lean, gap, off), scad, defs,
-                             sweep_key(lean, gap, off)))
+                if ro:
+                    defs.append("RAIL_OVERHANG=%g" % ro)
+                if rk:
+                    defs += ["ROOT_RAKE=%g" % rk, 'ROOT_RAKE_STYLE="%s"' % st]
+                jobs.append(("back_shell[PART=back_shell %s]" % sweep_label(lean, gap, off, ro, rk, st), scad, defs,
+                             sweep_key(lean, gap, off, ro, rk, st)))
         else:
             jobs.append((n, scad, [], n))
     render_fail = False
@@ -1882,8 +1899,8 @@ def main():
     # LEAN_DEG x FLOAT_GAP sweep: the fin bottoms land at Y = -FLOAT_GAP, the
     # rear end at the same Z, and the only material a straight-on front view
     # can see at FLOAT_GAP 0 is the front pads' lip under the bottom edge.
-    for lean, gap, off in FIN_SWEEP:
-        m = renders.get(sweep_key(lean, gap, off))
+    for lean, gap, off, ro, rk, st in sweep_entries():
+        m = renders.get(sweep_key(lean, gap, off, ro, rk, st))
         ffz = bv["FRONT_FOOT_Z"] if off is None else off - pad_r   # this render's front foot centre
         if m is None:
             continue
@@ -1910,11 +1927,11 @@ def main():
                 mesh_volume(vis), vlo[1], vhi[1], vhi[1] + gap, vlo[2], vhi[2],
                 " (front pads only)" if in_front_pads else " (includes fin/rear pad: float gap)")
         ok = geo_ok and vis_ok and m.is_watertight
-        rec("fin stand " + sweep_label(lean, gap, off), "OK" if ok else "FAIL",
+        rec("fin stand " + sweep_label(lean, gap, off, ro, rk, st), "OK" if ok else "FAIL",
             "watertight=%s, bottom Y %.2f (want %.2f), rear Z %.2f (want %.2f); %s" % (
                 m.is_watertight, lo[1], -gap, lo[2], rear_z, vdesc))
         if not ok:
-            failed.append("fin stand " + sweep_label(lean, gap, off))
+            failed.append("fin stand " + sweep_label(lean, gap, off, ro, rk, st))
     # Tip-over (static): CoG vs the four feet's contact rectangle, front/back.
     if front is not None and back is not None and fins is not None:
         bodies = [(front, DENSITY_PRINT), (back, DENSITY_PRINT), (pcb, DENSITY_FR4)]
